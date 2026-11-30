@@ -154,6 +154,40 @@ jobs:
             --apiKey "$APPSTORE_CONNECT_KEY_ID" \
             --apiIssuer "$APPSTORE_CONNECT_ISSUER_ID"
 
+      # The update prompt asks the staging server which build is the newest.
+      # Every staging build carries the same version (only the build number
+      # moves), so the server is told "version+build" of what was just
+      # uploaded: older staging builds offer to update, this one does not.
+      # Runs only after a successful upload. TestFlight needs some minutes to
+      # process a build, so "Update" can open TestFlight a little early.
+      - name: Tell the staging server this is the newest build
+        env:
+          SSH_HOST: ${{ secrets.STAGING_DEPLOY_SSH_HOST }}
+          SSH_PORT: ${{ secrets.STAGING_DEPLOY_SSH_PORT }}
+          SSH_USER: ${{ secrets.STAGING_DEPLOY_SSH_USER }}
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_DEPLOY_SSH_PRIVATE_KEY }}
+          TARGET_PATH: ${{ secrets.STAGING_DEPLOY_TARGET_PATH }}
+        run: |
+          set -euo pipefail
+          VERSION="$(sed -nE 's/^version: *([0-9.]+).*/\1/p' pubspec.yaml)"
+          LATEST="${VERSION}+$((1000 + GITHUB_RUN_NUMBER))"
+          echo "Newest staging build: $LATEST"
+          umask 077
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/staging_key"
+          # Unquoted heredoc on purpose: $TARGET_PATH and $LATEST are filled
+          # in here, on the runner. Same .env upsert as staging-deploy.yml,
+          # then config:cache because staging reads a cached config.
+          ssh -i "$RUNNER_TEMP/staging_key" -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
+            "${SSH_USER}@${SSH_HOST}" 'bash -se' <<REMOTE
+          set -euo pipefail
+          cd "$TARGET_PATH"
+          grep -v '^REACTI_LATEST_IOS=' .env > .env.next || true
+          mv .env.next .env
+          echo "REACTI_LATEST_IOS=$LATEST" >> .env
+          php artisan config:cache
+          REMOTE
+          rm -f "$RUNNER_TEMP/staging_key"
+
       - name: Upload IPA as workflow artifact
         if: always()
         uses: actions/upload-artifact@v4
