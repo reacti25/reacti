@@ -1,31 +1,57 @@
 {
-  "generatedAt": "2026-11-30T23:05:26Z",
+  "generatedAt": "2026-11-30T23:30:16Z",
   "runs": [
     {
-      "id": 46533336029,
-      "name": "pages build and deployment",
-      "status": "in_progress",
-      "conclusion": "",
-      "headBranch": "gh-pages",
-      "headSha": "20b8a15aa6ea567cc13e26c4b98c8cdf7d23562e",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-11-30T23:05:18Z",
-      "updatedAt": "2026-11-30T23:05:22Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46533336029",
-      "durationSec": 4
-    },
-    {
-      "id": 46533327180,
+      "id": 46537138857,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "9cff01bf45031a93a645894cbac25727d558828e",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-11-30T23:30:01Z",
+      "updatedAt": "2026-11-30T23:30:04Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46537138857",
+      "durationSec": 3
+    },
+    {
+      "id": 46533366068,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "010575a8397cb729c86e72c88096bc25fbfde513",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-11-30T23:05:29Z",
+      "updatedAt": "2026-11-30T23:06:04Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46533366068",
+      "durationSec": 35
+    },
+    {
+      "id": 46533336029,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "headBranch": "gh-pages",
+      "headSha": "20b8a15aa6ea567cc13e26c4b98c8cdf7d23562e",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-11-30T23:05:18Z",
+      "updatedAt": "2026-11-30T23:05:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46533336029",
+      "durationSec": 16
+    },
+    {
+      "id": 46533327180,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "9cff01bf45031a93a645894cbac25727d558828e",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-11-30T23:05:15Z",
-      "updatedAt": "2026-11-30T23:05:22Z",
+      "updatedAt": "2026-11-30T23:05:30Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46533327180",
-      "durationSec": 7
+      "durationSec": 15
     },
     {
       "id": 46533310686,
@@ -56,15 +82,15 @@
     {
       "id": 46533086691,
       "name": "Flutter CI",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "ci/lab-regular-iphone",
       "headSha": "3aeb51d10e944d7eb7ddc382a584490c308dd523",
       "displayTitle": "ci(lab): run the iPhone journeys on a plain iPhone, not the two-screen one",
       "createdAt": "2026-11-30T23:03:43Z",
-      "updatedAt": "2026-11-30T23:03:43Z",
+      "updatedAt": "2026-11-30T23:21:22Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46533086691",
-      "durationSec": 0
+      "durationSec": 1059
     },
     {
       "id": 46533086249,
@@ -134,15 +160,15 @@
     {
       "id": 46533079340,
       "name": "iOS Staging to TestFlight",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "9cff01bf45031a93a645894cbac25727d558828e",
       "displayTitle": "iOS Staging to TestFlight",
       "createdAt": "2026-11-30T23:03:40Z",
-      "updatedAt": "2026-11-30T23:03:44Z",
+      "updatedAt": "2026-11-30T23:16:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46533079340",
-      "durationSec": 4
+      "durationSec": 777
     },
     {
       "id": 46533078117,
@@ -212,15 +238,15 @@
     {
       "id": 46533047101,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "9cff01bf45031a93a645894cbac25727d558828e",
       "displayTitle": "fix(app): offer to update only when this phone is behind the newest b…",
       "createdAt": "2026-11-30T23:03:28Z",
-      "updatedAt": "2026-11-30T23:04:00Z",
+      "updatedAt": "2026-11-30T23:29:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46533047101",
-      "durationSec": 32
+      "durationSec": 1590
     },
     {
       "id": 46533047069,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-11-29T17:42:34Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46290975220",
       "durationSec": 85
-    },
-    {
-      "id": 46262724395,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "3f49ef607a6efbfe29082bb10c4e2bdb246c5cd7",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-11-29T12:31:30Z",
-      "updatedAt": "2026-11-29T12:31:32Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46262724395",
-      "durationSec": 2
-    },
-    {
-      "id": 46256295710,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "33db4ba5aeafbc3bb92a004a83d8c419356b02de",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-11-29T11:15:00Z",
-      "updatedAt": "2026-11-29T11:15:26Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46256295710",
-      "durationSec": 26
     }
   ]
 }
