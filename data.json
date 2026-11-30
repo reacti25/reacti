@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-11-30T21:02:13Z",
+  "generatedAt": "2026-11-30T21:26:21Z",
   "runs": [
     {
-      "id": 46512390718,
+      "id": 46516704065,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "3f49ef607a6efbfe29082bb10c4e2bdb246c5cd7",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-11-30T21:26:09Z",
+      "updatedAt": "2026-11-30T21:26:13Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46516704065",
+      "durationSec": 4
+    },
+    {
+      "id": 46514800749,
+      "name": "Insights site",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "3f49ef607a6efbfe29082bb10c4e2bdb246c5cd7",
+      "displayTitle": "Insights site",
+      "createdAt": "2026-11-30T21:15:30Z",
+      "updatedAt": "2026-11-30T21:17:07Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46514800749",
+      "durationSec": 97
+    },
+    {
+      "id": 46512427817,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "ef3c01e06ec0efdba27827d0814ba3f90190e9b6",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-11-30T21:02:16Z",
+      "updatedAt": "2026-11-30T21:02:41Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46512427817",
+      "durationSec": 25
+    },
+    {
+      "id": 46512390718,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "3f49ef607a6efbfe29082bb10c4e2bdb246c5cd7",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-11-30T21:02:03Z",
-      "updatedAt": "2026-11-30T21:02:09Z",
+      "updatedAt": "2026-11-30T21:02:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46512390718",
-      "durationSec": 6
+      "durationSec": 13
     },
     {
       "id": 46512030499,
@@ -43,15 +82,15 @@
     {
       "id": 46512030061,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "ci/lab-regular-iphone",
       "headSha": "7834ec3efda5a2c8f1a003b55d47ca3c0979c905",
       "displayTitle": "ci(lab): run the iPhone journeys on a plain iPhone, not the two-screen one",
       "createdAt": "2026-11-30T21:00:07Z",
-      "updatedAt": "2026-11-30T21:00:13Z",
+      "updatedAt": "2026-11-30T21:26:05Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46512030061",
-      "durationSec": 6
+      "durationSec": 1558
     },
     {
       "id": 46512030043,
@@ -166,9 +205,9 @@
       "headSha": "2ac2940de57483ac09f8288a10b1b411bb60fbc7",
       "displayTitle": "fix(app): offer to update only when this phone is behind the newest build",
       "createdAt": "2026-11-30T20:58:26Z",
-      "updatedAt": "2026-11-30T20:58:31Z",
+      "updatedAt": "2026-11-30T21:13:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46511736067",
-      "durationSec": 5
+      "durationSec": 890
     },
     {
       "id": 46511735977,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-11-28T11:09:52Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46136374311",
       "durationSec": 1692
-    },
-    {
-      "id": 46134109158,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "3f49ef607a6efbfe29082bb10c4e2bdb246c5cd7",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-11-28T10:13:02Z",
-      "updatedAt": "2026-11-28T10:14:38Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46134109158",
-      "durationSec": 96
-    },
-    {
-      "id": 46122720363,
-      "name": "Synthetic Perf (staging)",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "3f49ef607a6efbfe29082bb10c4e2bdb246c5cd7",
-      "displayTitle": "Synthetic Perf (staging)",
-      "createdAt": "2026-11-28T07:46:14Z",
-      "updatedAt": "2026-11-28T07:46:19Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46122720363",
-      "durationSec": 5
-    },
-    {
-      "id": 46099373917,
-      "name": "Staging Chat Prune",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "3f49ef607a6efbfe29082bb10c4e2bdb246c5cd7",
-      "displayTitle": "Staging Chat Prune",
-      "createdAt": "2026-11-28T02:42:19Z",
-      "updatedAt": "2026-11-28T02:42:29Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46099373917",
-      "durationSec": 10
     }
   ]
 }
