@@ -13,7 +13,15 @@ import 'package:provider/provider.dart';
 /// and duration labels and shrinking spacing.
 class CustomFlickPortraitControls extends StatelessWidget {
   /// Creates the portrait control overlay.
-  const CustomFlickPortraitControls({super.key});
+  const CustomFlickPortraitControls({
+    super.key,
+    this.showFullscreenToggle = true,
+  });
+
+  /// Whether the full-screen button is shown. Off in a view that is already
+  /// full screen by its own means ([FullScreenVideoViewer]): there the button
+  /// would open the player's own full screen on top of it.
+  final bool showFullscreenToggle;
 
   /// Builds the control overlay, reading the flick control and display
   /// managers from the provider scope and adapting to the available width.
@@ -97,19 +105,21 @@ class CustomFlickPortraitControls extends StatelessWidget {
                           fontSize: 12.sp,
                           color: Colors.white,
                         ),
-                      SizedBox(width: isSmall ? 5.w : 10.w),
-                      GestureDetector(
-                        onTap: () {
-                          flickControlManager.toggleFullscreen();
-                        },
-                        child: Icon(
-                          flickControlManager.isFullscreen
-                              ? Icons.fullscreen_exit
-                              : Icons.fullscreen,
-                          color: Colors.white,
-                          size: isSmall ? 24.h : 35.h,
+                      if (showFullscreenToggle) ...[
+                        SizedBox(width: isSmall ? 5.w : 10.w),
+                        GestureDetector(
+                          onTap: () {
+                            flickControlManager.toggleFullscreen();
+                          },
+                          child: Icon(
+                            flickControlManager.isFullscreen
+                                ? Icons.fullscreen_exit
+                                : Icons.fullscreen,
+                            color: Colors.white,
+                            size: isSmall ? 24.h : 35.h,
+                          ),
                         ),
-                      ),
+                      ],
                     ],
                   ),
                 ),

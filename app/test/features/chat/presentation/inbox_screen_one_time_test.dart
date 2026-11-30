@@ -25,6 +25,7 @@ import 'dart:convert';
 import 'package:camera/camera.dart';
 import 'package:dart_pusher_channels/dart_pusher_channels.dart';
 import 'package:dio/dio.dart';
+import 'package:flick_video_player/flick_video_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -40,6 +41,7 @@ import 'package:reacti_app/features/chat/data/rx_send_message/rx.dart';
 import 'package:reacti_app/features/chat/data/rx_view_inbox_image/rx.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/full_screen_image_viewer.dart';
+import 'package:reacti_app/features/chat/presentation/full_screen_video_viewer.dart';
 import 'package:reacti_app/features/chat/presentation/inbox_screen.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
@@ -410,6 +412,90 @@ void main() {
     VideoControllerCache.getFlickManager(
       url,
     ).flickDisplayManager?.handleShowPlayerControls(showWithTimeout: false);
+  });
+
+  testWidgets('a one-time video opens full screen by itself; its end closes '
+      'the view and the media', (tester) async {
+    const url = 'https://example.invalid/one-time/full/media.mp4';
+    await openChat(tester, [
+      _oneTimePhoto(mine: false).copyWith(mediaType: 'video', file: url),
+    ]);
+    await tester.tap(find.text('Tap to view once'));
+    await drain(tester);
+
+    // The patent loop ran as for any video: viewed, recorded, sent.
+    expect(fakeView.ids, [_mediaId]);
+    expect(fakeSend.callCount, 1);
+    expect(fakeSend.lastType, 'reaction');
+    expect(fakeSend.lastReplyToId, _mediaId);
+    // And the video is up full screen, in a view of its own: no button to the
+    // player's built-in full screen, which only the bubble could take down.
+    expect(find.byType(FullScreenVideoViewer), findsOneWidget);
+    expect(find.byIcon(Icons.fullscreen), findsNothing);
+    expect(secureScreen.isOn, isTrue);
+
+    // Played to its end: the view closes and "Opened" takes the media's place.
+    final controller =
+        VideoControllerCache.getFlickManager(
+          url,
+        ).flickVideoManager!.videoPlayerController!;
+    controller.value = controller.value.copyWith(
+      position: controller.value.duration,
+    );
+    await drain(tester);
+    expect(find.byType(FullScreenVideoViewer), findsNothing);
+    expect(find.byKey(const Key('one-time-opened')), findsOneWidget);
+    expect(secureScreen.isOn, isFalse);
+
+    await _stopPlayer(url);
+  });
+
+  testWidgets('closing the full-screen video early leaves it in the chat '
+      'until it ends', (tester) async {
+    const url = 'https://example.invalid/one-time/full-early/media.mp4';
+    await openChat(tester, [
+      _oneTimePhoto(mine: false).copyWith(mediaType: 'video', file: url),
+    ]);
+    await tester.tap(find.text('Tap to view once'));
+    await drain(tester);
+
+    await tester.tap(find.byIcon(Icons.close));
+    await drain(tester);
+    expect(find.byType(FullScreenVideoViewer), findsNothing);
+    expect(find.byType(FlickVideoPlayer), findsOneWidget);
+    expect(find.byKey(const Key('one-time-opened')), findsNothing);
+
+    final controller =
+        VideoControllerCache.getFlickManager(
+          url,
+        ).flickVideoManager!.videoPlayerController!;
+    controller.value = controller.value.copyWith(
+      position: controller.value.duration,
+    );
+    await drain(tester);
+    expect(find.byKey(const Key('one-time-opened')), findsOneWidget);
+
+    await _stopPlayer(url);
+  });
+
+  testWidgets('an ordinary video opens in the chat, not full screen', (
+    tester,
+  ) async {
+    const url = 'https://example.invalid/one-time/ordinary/media.mp4';
+    await openChat(tester, [
+      _oneTimePhoto(
+        mine: false,
+      ).copyWith(oneTime: false, mediaType: 'video', file: url),
+    ]);
+    await tester.tap(find.text('Click to view the media'));
+    await drain(tester);
+
+    expect(fakeSend.callCount, 1);
+    expect(find.byType(FullScreenVideoViewer), findsNothing);
+    expect(find.byType(FlickVideoPlayer), findsOneWidget);
+    expect(find.byIcon(Icons.fullscreen), findsOneWidget);
+
+    await _stopPlayer(url);
   });
 
   testWidgets('an ordinary photo opens in the chat, not full screen', (
@@ -786,6 +872,15 @@ void main() {
     expect(find.text('Reply'), findsNothing);
     expect(find.text('Forward'), findsNothing);
   });
+}
+
+/// Lets a test end with the video at [url] still open: a playing video
+/// polls its position on a timer, and the video package keeps its controls
+/// up after a video ends with a year-long one; neither may be left pending.
+Future<void> _stopPlayer(String url) async {
+  final manager = VideoControllerCache.getFlickManager(url);
+  await manager.flickVideoManager!.videoPlayerController!.pause();
+  manager.flickDisplayManager?.handleShowPlayerControls(showWithTimeout: false);
 }
 
 /// Pumps the async chain forward. The loading dialog behind mark-viewed
