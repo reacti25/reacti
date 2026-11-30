@@ -25,6 +25,22 @@ void main() {
       expect(UpdatePrompt.isNewer('', '1.8.3'), isFalse);
       expect(UpdatePrompt.isNewer('v2 beta', '1.8.3'), isFalse);
     });
+
+    test('on the same version a named build decides (staging builds)', () {
+      expect(UpdatePrompt.isNewer('1.8.3+1228', '1.8.3+1227'), isTrue);
+      expect(UpdatePrompt.isNewer('1.8.3+1228', '1.8.3+1228'), isFalse);
+      expect(UpdatePrompt.isNewer('1.8.3+1228', '1.8.3+1229'), isFalse);
+    });
+
+    test('the version still wins over the build', () {
+      expect(UpdatePrompt.isNewer('1.8.4+1', '1.8.3+999'), isTrue);
+      expect(UpdatePrompt.isNewer('1.8.3+999', '1.8.4+1'), isFalse);
+    });
+
+    test('a store version names no build, so the phone build is ignored', () {
+      expect(UpdatePrompt.isNewer('1.8.4', '1.8.3+24'), isTrue);
+      expect(UpdatePrompt.isNewer('1.8.4', '1.8.4+25'), isFalse);
+    });
   });
 
   group('the dialog', () {
@@ -95,6 +111,26 @@ void main() {
       await ask(tester);
 
       expect(find.byKey(const Key('update-prompt')), findsNothing);
+    });
+
+    testWidgets('a phone already on the newest build is not asked again', (
+      tester,
+    ) async {
+      UpdatePrompt.currentVersion = () async => '1.8.3+1228';
+      UpdatePrompt.lookup = () async => (version: '1.8.3+1228', url: 'u://x');
+
+      await ask(tester);
+
+      expect(find.byKey(const Key('update-prompt')), findsNothing);
+    });
+
+    testWidgets('a phone one build behind is asked', (tester) async {
+      UpdatePrompt.currentVersion = () async => '1.8.3+1227';
+      UpdatePrompt.lookup = () async => (version: '1.8.3+1228', url: 'u://x');
+
+      await ask(tester);
+
+      expect(find.byKey(const Key('update-prompt')), findsOneWidget);
     });
 
     testWidgets('no version from the server shows nothing', (tester) async {

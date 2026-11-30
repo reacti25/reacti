@@ -28,9 +28,12 @@ class UpdatePrompt {
   /// Where the newest version comes from; replaceable in tests.
   static LatestVersionLookup lookup = _askServer;
 
-  /// This app's own version, like `1.8.3`; replaceable in tests.
-  static Future<String> Function() currentVersion =
-      () async => (await PackageInfo.fromPlatform()).version;
+  /// This app's own version and build, like `1.8.3+24`; replaceable in
+  /// tests.
+  static Future<String> Function() currentVersion = () async {
+    final info = await PackageInfo.fromPlatform();
+    return '${info.version}+${info.buildNumber}';
+  };
 
   /// Opens the store; replaceable in tests.
   static Future<bool> Function(Uri) openStore =
@@ -81,21 +84,32 @@ class UpdatePrompt {
   /// Whether version [latest] is newer than [current], compared number by
   /// number (`1.10.0` is newer than `1.9.9`); a missing part counts as 0.
   /// Anything that is not a version is never newer.
+  ///
+  /// On the same version a build number after `+` decides, when [latest]
+  /// names one (`1.8.3+1228` is newer than `1.8.3+1227`). Staging needs this:
+  /// every staging build carries the same version, so only the build tells
+  /// an updated phone from one that is behind. A store release names no
+  /// build, so there the version alone decides.
   static bool isNewer(String latest, String current) {
     List<int>? parts(String v) {
-      final list = v.trim().split('.').map(int.tryParse).toList();
-      return list.contains(null) || list.isEmpty ? null : list.cast<int>();
+      final list = v.split('.').map(int.tryParse).toList();
+      return list.contains(null) ? null : list.cast<int>();
     }
 
-    final a = parts(latest);
-    final b = parts(current);
+    int? build(List<String> v) => v.length > 1 ? int.tryParse(v[1]) : null;
+
+    final l = latest.trim().split('+');
+    final c = current.trim().split('+');
+    final a = parts(l.first);
+    final b = parts(c.first);
     if (a == null || b == null) return false;
     for (var i = 0; i < 3; i++) {
       final x = i < a.length ? a[i] : 0;
       final y = i < b.length ? b[i] : 0;
       if (x != y) return x > y;
     }
-    return false;
+    final latestBuild = build(l);
+    return latestBuild != null && latestBuild > (build(c) ?? 0);
   }
 
   /// The server's answer for this platform.
