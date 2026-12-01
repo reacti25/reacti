@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-01T12:09:25Z",
+  "generatedAt": "2026-12-01T12:12:36Z",
   "runs": [
     {
-      "id": 46643319642,
+      "id": 46643834751,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "f3187caee73b123bf79e1f10167801dd481ff92b",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-01T12:09:17Z",
-      "updatedAt": "2026-12-01T12:09:20Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46643319642",
+      "createdAt": "2026-12-01T12:12:29Z",
+      "updatedAt": "2026-12-01T12:12:32Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46643834751",
       "durationSec": 3
+    },
+    {
+      "id": 46643350911,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "48cced37eabeada394070eb6a5cbeee65c25344f",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-01T12:09:29Z",
+      "updatedAt": "2026-12-01T12:10:03Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46643350911",
+      "durationSec": 34
+    },
+    {
+      "id": 46643319642,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "f3187caee73b123bf79e1f10167801dd481ff92b",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-01T12:09:17Z",
+      "updatedAt": "2026-12-01T12:09:30Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46643319642",
+      "durationSec": 13
     },
     {
       "id": 46639842905,
@@ -277,15 +303,15 @@
     {
       "id": 46639412613,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "f3187caee73b123bf79e1f10167801dd481ff92b",
       "displayTitle": "Merge pull request #614 from reacti25/chore/release-1.9.0",
       "createdAt": "2026-12-01T11:44:55Z",
-      "updatedAt": "2026-12-01T12:01:22Z",
+      "updatedAt": "2026-12-01T12:12:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46639412613",
-      "durationSec": 987
+      "durationSec": 1650
     },
     {
       "id": 46639124015,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-01T08:18:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46605720311",
       "durationSec": 2
-    },
-    {
-      "id": 46597680093,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "0f43c9386b9a9748d20927eba38474102573ac06",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-01T07:21:27Z",
-      "updatedAt": "2026-12-01T07:21:54Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46597680093",
-      "durationSec": 27
-    },
-    {
-      "id": 46597658965,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "8ee41471043ff2fa1eb59fdbed90eed070243765",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-01T07:21:18Z",
-      "updatedAt": "2026-12-01T07:21:28Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46597658965",
-      "durationSec": 10
     }
   ]
 }
