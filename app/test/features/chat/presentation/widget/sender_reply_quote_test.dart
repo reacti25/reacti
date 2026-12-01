@@ -7,6 +7,8 @@
 // tests in reply_to_test.dart). No `file` is set, so no network image
 // is loaded.
 
+import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
+import 'package:reacti_app/features/chat/presentation/widget/quoted_video_tile.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sender_reply_quote.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -83,6 +85,27 @@ void main() {
 
       await tester.tap(find.byType(GestureDetector));
       expect(tappedId, 42);
+    });
+
+    testWidgets('a quoted video shows a play tile, never the "no image" '
+        'placeholder', (tester) async {
+      await pumpInApp(
+        tester,
+        SenderReplyQuote(
+          replyTo: FakeReply(
+            id: 7,
+            file: 'https://example.invalid/media/clip.mp4',
+            mediaType: 'video',
+            sender: FakeSender('Gabi'),
+          ),
+        ),
+      );
+
+      expect(find.byType(QuotedVideoTile), findsOneWidget);
+      expect(find.byIcon(Icons.play_circle_outline), findsOneWidget);
+      // The video's link is never handed to the image widget, which could
+      // only fail on it.
+      expect(find.byType(InboxCustomNetworkImage), findsNothing);
     });
   });
 }
