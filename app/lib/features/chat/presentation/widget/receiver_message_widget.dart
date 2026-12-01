@@ -39,6 +39,7 @@ import '../../data/reaction_watched_api.dart';
 import '../../logic/playback_start_detector.dart';
 import '../../logic/video_watch_window.dart';
 import '../full_screen_image_viewer.dart';
+import '../full_screen_video_viewer.dart';
 import 'custom_video_controls.dart';
 import 'forwarded_label.dart';
 import 'one_time_notice.dart';
@@ -563,10 +564,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     // the actual watch — at least 5s, at most 20s, stopping when the video
     // ends / is paused / they leave. Images keep the fixed default clip.
     final isVideo = widget.fileType == 'video';
-    // A one-time photo is seen once and only while its reaction records: show
-    // it large for that time, with a countdown. [_closeOneTime] closes it.
-    if (widget.oneTime && !isVideo && mounted) {
-      _openFullScreenImage(closesIn: _photoReactionLength);
+    // One-time media is seen once and only while its reaction records: show
+    // it large for that time, a photo with a countdown, a video in its own
+    // player. [_closeOneTime] closes it.
+    if (widget.oneTime && mounted) {
+      isVideo
+          ? _openFullScreenVideo()
+          : _openFullScreenImage(closesIn: _photoReactionLength);
     }
     final recordStopwatch = Stopwatch()..start();
     _recordStartAt = DateTime.now();
@@ -1312,6 +1316,20 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     if (url == null || url.isEmpty) return;
     final route = MaterialPageRoute<void>(
       builder: (_) => FullScreenImageViewer(url: url, closesIn: closesIn),
+    );
+    _fullScreen = route;
+    Navigator.of(context).push(route);
+  }
+
+  /// Opens this bubble's video full-screen: by itself for a one-time video,
+  /// as [_openFullScreenImage] does for a one-time photo. It shows this
+  /// bubble's own player, so playback carries on; [_closeOneTime] closes it
+  /// when the watch ends. No-op when there is no player.
+  void _openFullScreenVideo() {
+    final manager = _flickManager;
+    if (manager == null) return;
+    final route = MaterialPageRoute<void>(
+      builder: (_) => FullScreenVideoViewer(flickManager: manager),
     );
     _fullScreen = route;
     Navigator.of(context).push(route);
