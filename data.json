@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-01T07:18:26Z",
+  "generatedAt": "2026-12-01T07:21:24Z",
   "runs": [
     {
-      "id": 46597248565,
+      "id": 46597658965,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "8ee41471043ff2fa1eb59fdbed90eed070243765",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-01T07:21:18Z",
+      "updatedAt": "2026-12-01T07:21:20Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46597658965",
+      "durationSec": 2
+    },
+    {
+      "id": 46597281613,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "1701436e843efb1184a983789434ea2e18c12a5c",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-01T07:18:29Z",
+      "updatedAt": "2026-12-01T07:18:55Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46597281613",
+      "durationSec": 26
+    },
+    {
+      "id": 46597248565,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "8ee41471043ff2fa1eb59fdbed90eed070243765",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-01T07:18:14Z",
-      "updatedAt": "2026-12-01T07:18:17Z",
+      "updatedAt": "2026-12-01T07:18:30Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46597248565",
-      "durationSec": 3
+      "durationSec": 16
     },
     {
       "id": 46594303770,
@@ -238,15 +264,15 @@
     {
       "id": 46594053337,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "8ee41471043ff2fa1eb59fdbed90eed070243765",
       "displayTitle": "feat(chat): a one-time video opens full screen by itself, like a phot…",
       "createdAt": "2026-12-01T06:54:11Z",
-      "updatedAt": "2026-12-01T07:08:12Z",
+      "updatedAt": "2026-12-01T07:21:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46594053337",
-      "durationSec": 841
+      "durationSec": 1623
     },
     {
       "id": 46594053336,
@@ -753,32 +779,6 @@
       "createdAt": "2026-12-01T02:00:26Z",
       "updatedAt": "2026-12-01T02:00:27Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46557755605",
-      "durationSec": 1
-    },
-    {
-      "id": 46557680439,
-      "name": "Synthetic Perf (staging)",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "9cff01bf45031a93a645894cbac25727d558828e",
-      "displayTitle": "Synthetic Perf (staging)",
-      "createdAt": "2026-12-01T01:59:54Z",
-      "updatedAt": "2026-12-01T02:00:01Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46557680439",
-      "durationSec": 7
-    },
-    {
-      "id": 46550283728,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "9cff01bf45031a93a645894cbac25727d558828e",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-01T01:03:42Z",
-      "updatedAt": "2026-12-01T01:03:43Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46550283728",
       "durationSec": 1
     }
   ]
