@@ -64,6 +64,9 @@ jobs:
       # The same production settings as the iOS release (ios-release.yml), so
       # both apps report to the same analytics and talk to the same server
       # (BASE_URL defaults to production when not defined).
+      # flag.one_time_media: the "1" switch for sending one-time media. On in
+      # the build since 1.9.0, when the production server learned one-time
+      # sends (the switch is off by default for a server that has not).
       - name: Build release bundle
         env:
           POSTHOG_KEY: ${{ secrets.POSTHOG_KEY }}
@@ -76,7 +79,8 @@ jobs:
             --dart-define=POSTHOG_KEY=$POSTHOG_KEY \
             --dart-define=POSTHOG_HOST=https://eu.i.posthog.com \
             --dart-define=SENTRY_DSN=$SENTRY_DSN_APP \
-            --dart-define=ANALYTICS_HASH_SALT=$ANALYTICS_HASH_SALT
+            --dart-define=ANALYTICS_HASH_SALT=$ANALYTICS_HASH_SALT \
+            --dart-define=flag.one_time_media=true
 
       - name: Check the bundle (signature, 16 KB pages)
         run: bash ../.github/scripts/android_bundle_checks.sh build/app/outputs/bundle/release/app-release.aab

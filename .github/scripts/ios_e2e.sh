@@ -103,7 +103,10 @@ failed=0
 for journey in "$@"; do
   file="integration_test/${journey}_test.dart"
   # A launch that hangs before the test starts (the simulator never attaches)
-  # is retried once; a test that ran and failed is not.
+  # is retried once; a test that ran and failed is not. So is an app the
+  # tooling could not start: flutter then prints "Some tests failed" although
+  # no test ran ("Xcode build is missing expected TARGET_BUILD_DIR build
+  # setting", after a finished build, lab of 2026-12-01).
   # Not piped: the API that "online" restarts would hold a pipe open forever.
   : > lab-run.log
   # Three real photos for the group batch, newest in the library, so it picks them.
@@ -116,7 +119,8 @@ for journey in "$@"; do
   # sometimes swallows its match and then never shows again (a real iPhone
   # brings Face ID back on Unlock: Achia, 2026-11-01). Drop when it stops.
   if [ "$status" -ne 0 ] && { [ "$journey" = app_lock ] ||
-    ! grep -q 'Some tests failed' lab-run.log; }; then
+    ! grep -q 'Some tests failed' lab-run.log ||
+    grep -q 'Unable to start the app on the device' lab-run.log; }; then
     echo "::warning::$journey failed or never started; retrying once"
     run_journey "$file"
     status=$?
