@@ -89,3 +89,17 @@ void _trackMediaUploaded(XFile file, int ms, String result) {
     }
   }();
 }
+
+/// Emits one step of the one-time media funnel: [Events.oneTimeSent],
+/// [Events.oneTimeOpened] or [Events.oneTimeReactionWatched], or the side
+/// step [Events.oneTimeScreenshot].
+///
+/// [scope] is `private` (1:1) or `group`.
+/// Fire-and-forget; never throws into the chat flow.
+void trackOneTimeStep(String event, {String scope = 'private'}) {
+  try {
+    analytics.track(event, {Props.scope: scope});
+  } catch (_) {
+    // Analytics must never disrupt the chat flow.
+  }
+}

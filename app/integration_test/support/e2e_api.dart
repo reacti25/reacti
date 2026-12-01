@@ -50,7 +50,11 @@ class E2eUser {
     String password = e2ePassword,
   }) async {
     final dio = Dio(
-      BaseOptions(baseUrl: baseUrl, headers: {'Accept': 'application/json'}),
+      BaseOptions(
+        baseUrl: baseUrl,
+        // Plays a current app: one that shows one-time media.
+        headers: {'Accept': 'application/json', 'X-One-Time': '1'},
+      ),
     );
     final reply = await dio.post(
       '/login',
@@ -110,6 +114,27 @@ class E2eUser {
     return reply.data['data']['chat']['id'] as int;
   }
 
+  /// Sends [receiverId] a one-time photo: sealed like any photo, erased for
+  /// both people once this user has watched the reaction to it. Returns its
+  /// message id.
+  Future<int> sendOneTimePhoto(int receiverId) async {
+    final reply = await _dio.post(
+      '/auth/chat/send/$receiverId',
+      data: _photo()..fields.add(const MapEntry('one_time', '1')),
+    );
+    return reply.data['data']['chat']['id'] as int;
+  }
+
+  /// Says this user has finished watching the one-time reaction
+  /// [reactionId], which erases it and the media it answered.
+  Future<void> finishOneTime(int reactionId) =>
+      _dio.post('/auth/chat/one-time/$reactionId/finish');
+
+  /// Says this user's iPhone took a screenshot of the one-time message
+  /// [messageId], which tells its sender.
+  Future<void> reportOneTimeScreenshot(int messageId) =>
+      _dio.post('/auth/chat/one-time/$messageId/screenshot');
+
   /// Sends [receiverId] the file [bytes] named [filename] (its extension says
   /// photo or video); the server seals it. Returns its message id.
   Future<int> sendFile(int receiverId, List<int> bytes, String filename) async {
@@ -138,6 +163,25 @@ class E2eUser {
     final reply = await _dio.post('/auth/group/$groupId/send', data: _photo());
     return reply.data['data']['message']['id'] as int;
   }
+
+  /// Sends a one-time photo to group [groupId]: each member opens it once,
+  /// and it is erased once everyone is done (or after a day). Returns its id.
+  Future<int> sendOneTimePhotoToGroup(int groupId) async {
+    final reply = await _dio.post(
+      '/auth/group/$groupId/send',
+      data: _photo()..fields.add(const MapEntry('one_time', '1')),
+    );
+    return reply.data['data']['message']['id'] as int;
+  }
+
+  /// Marks group message [messageId] viewed: opens media, or starts playing
+  /// a reaction.
+  Future<void> markGroupViewed(int messageId) =>
+      _dio.post('/auth/group/mark-viewed/$messageId');
+
+  /// Says this member watched the group one-timer [messageId] to the end.
+  Future<void> finishGroupOneTime(int messageId) =>
+      _dio.post('/auth/group/one-time/$messageId/finish');
 
   /// The messages of group [groupId].
   Future<List<Map<String, dynamic>>> groupMessages(int groupId) async {

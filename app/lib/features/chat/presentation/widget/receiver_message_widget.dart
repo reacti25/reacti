@@ -9,8 +9,8 @@ import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/helpers/call_status.dart';
 import 'package:reacti_app/helpers/cam_mic_primer.dart';
+import 'package:reacti_app/helpers/secure_screen.dart';
 import 'package:reacti_app/helpers/toast.dart';
-import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:cached_network_image/cached_network_image.dart';
@@ -22,6 +22,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:swipe_to/swipe_to.dart';
 
 import '../../../../analytics/analytics_locator.dart';
+import '../../../../analytics/chat_send_analytics.dart';
 import '../../../../analytics/events.dart';
 import '../../../../analytics/media_authenticity.dart';
 import '../../../../analytics/media_timeline.dart';
@@ -31,13 +32,17 @@ import '../../../../common_widget/inbox_custom_network_image.dart';
 import '../../../../helpers/network_status.dart';
 import '../../../../helpers/video_controller_cache.dart';
 import '../../../../networks/api_access.dart';
+import '../../data/one_time_finish_api.dart';
+import '../../data/pending_reactions.dart';
 import '../../data/reaction_recorder/recorder.dart';
 import '../../data/reaction_watched_api.dart';
 import '../../logic/playback_start_detector.dart';
 import '../../logic/video_watch_window.dart';
 import '../full_screen_image_viewer.dart';
+import '../full_screen_video_viewer.dart';
 import 'custom_video_controls.dart';
 import 'forwarded_label.dart';
+import 'one_time_notice.dart';
 import 'receiver_reply_quote.dart';
 import 'receiver_text_bubble.dart';
 
@@ -94,7 +99,29 @@ class ReceiverMessageWidget extends StatefulWidget {
     this.isHighlighted = false,
     this.isEdited = false,
     this.isForwarded = false,
+    this.oneTime = false,
+    this.oneTimeErased = false,
+    this.oneTimeTrace,
+    this.onOneTimeFinished,
   });
+
+  /// Whether this is one-time media, or the one-time reaction to it. Media is
+  /// shown only by the bubble that opened it. In 1:1 a reaction ends the
+  /// whole exchange once it has been watched; in a group it is over for this
+  /// member only, and the server erases the exchange once everyone is done.
+  final bool oneTime;
+
+  /// Whether this one-time media was erased: only its trace is left, shown as
+  /// one quiet line ("One-time photo · reacted") whatever state it was in.
+  final bool oneTimeErased;
+
+  /// The trace line to show once erased, when the chat words it itself (a
+  /// group: "One-time photo · 5 of 7 reacted"). Null uses the 1:1 line.
+  final String? oneTimeTrace;
+
+  /// Called when this one-time reaction has been watched to the end, so the
+  /// chat can drop the exchange's bubbles at once.
+  final VoidCallback? onOneTimeFinished;
 
   /// Whether the sender has edited this message (shows an "edited" label).
   final bool isEdited;
@@ -278,6 +305,34 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// time this reaction video actually plays.
   bool _reactionWatchedSent = false;
 
+  /// Whether this bubble is showing media its own tap opened. One-time media
+  /// is shown only by the bubble that opened it, and only until its reaction
+  /// is recorded ([_closeOneTime]); after that, or built again later (the chat
+  /// was left and re-entered), it shows "Opened".
+  bool _openedHere = false;
+
+  /// The full-screen view of this bubble's photo while it is open, so closing
+  /// one-time media can close it too.
+  Route<void>? _fullScreen;
+
+  /// Guards [_finishOneTime] so the exchange is ended at most once.
+  bool _oneTimeFinished = false;
+
+  /// Whether this bubble holds [secureScreen] (one-time content on screen).
+  bool _guarding = false;
+
+  /// Screenshots taken while [_guarding] (iPhone; Android blocks them).
+  StreamSubscription<void>? _screenshotWatch;
+
+  /// Whether this is one-time media the viewer has used up: opened on an
+  /// earlier visit, opened here and closed once its reaction was recorded, or
+  /// withdrawn by the server. It then shows the "Opened" tile and never loads
+  /// the file again.
+  bool get _isSpent =>
+      widget.oneTime &&
+      widget.messageType != 'reaction' &&
+      (widget.oneTimeErased || (!_isBlurred && (!_openedHere || !hasFile)));
+
   /// Initializes local blur state and, for video attachments, acquires a
   /// cached [FlickManager] and attaches the playback listener.
   @override
@@ -286,7 +341,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     // Initialize local blur state from widget
     _isBlurred = widget.isBlurred;
 
-    if (widget.fileType == "video" && widget.file != null) {
+    // Spent one-time media gets no player: its file may not be loaded again.
+    if (widget.fileType == "video" && widget.file != null && !_isSpent) {
       if (widget.fileType == 'video' && hasFile) {
         _flickManager = VideoControllerCache.getFlickManager(widget.file!);
       }
@@ -294,6 +350,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       _playbackDetector = PlaybackStartDetector(
         _flickManager?.flickVideoManager?.videoPlayerController,
         _onPlaybackStarted,
+        onEnd: () => _finishOneTime(tellParent: true),
       );
     }
   }
@@ -314,6 +371,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// cached video so only one plays at a time, and marks the reaction watched.
   /// Swallows "used after disposed" errors from controller races.
   void _onPlaybackStarted() {
+    // The peer's one-time reaction plays here, once: from its first play
+    // until it leaves the screen it is kept out of screenshots. Before that a
+    // cover hides it (see [_buildVideoMedia]), so the rest of the chat can be
+    // captured as usual.
+    if (_isOneTimeReaction) _guardOneTime();
     try {
       VideoControllerCache.pauseAllOtherVideos(widget.file!);
 
@@ -335,10 +397,104 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     }
   }
 
+  /// Ends the one-time exchange this reaction belongs to: the original sender
+  /// has watched it, so the server erases the media and the reaction. With
+  /// [tellParent] the chat also drops both bubbles now instead of waiting for
+  /// the server's signal.
+  ///
+  /// No-op unless this bubble is a one-time reaction that has started
+  /// playing, and it only ever runs once. Called when the video reaches its
+  /// end, and from [dispose] (leaving mid-watch still counts as watched),
+  /// where [tellParent] is false because the parent may be going away too.
+  void _finishOneTime({required bool tellParent}) {
+    final id = widget.messageId;
+    if (!widget.oneTime ||
+        widget.messageType != 'reaction' ||
+        !_reactionWatchedSent ||
+        _oneTimeFinished ||
+        id == null) {
+      return;
+    }
+    _oneTimeFinished = true;
+    trackOneTimeStep(Events.oneTimeReactionWatched, scope: _scope);
+    unawaited(
+      widget.isGroup ? finishGroupOneTime(id) : finishOneTimeExchange(id),
+    );
+    if (tellParent) widget.onOneTimeFinished?.call();
+  }
+
+  /// Keeps this bubble's one-time content out of screenshots while it is on
+  /// screen: Android blocks them; an iPhone reports each one, and the sender
+  /// is told. No-op for ordinary media and when already guarding.
+  void _guardOneTime() {
+    if (!widget.oneTime || _guarding) return;
+    _guarding = true;
+    secureScreen.hold();
+    _screenshotWatch = secureScreen.screenshots.listen((_) {
+      final id = widget.messageId;
+      if (id == null) return;
+      trackOneTimeStep(Events.oneTimeScreenshot, scope: _scope);
+      unawaited(
+        widget.isGroup
+            ? reportGroupOneTimeScreenshot(id)
+            : reportOneTimeScreenshot(id),
+      );
+    });
+  }
+
+  /// Whether this bubble is the peer's one-time reaction.
+  bool get _isOneTimeReaction =>
+      widget.oneTime && widget.messageType == 'reaction';
+
+  /// Ends [_guardOneTime]: the content is gone from the screen.
+  void _unguardOneTime() {
+    if (!_guarding) return;
+    _guarding = false;
+    secureScreen.release();
+    unawaited(_screenshotWatch?.cancel());
+    _screenshotWatch = null;
+  }
+
+  /// Puts the "Opened" tile in place of one-time media this bubble opened: the
+  /// reaction is recorded, so the one viewing is over. A video longer than its
+  /// reaction stays open until it ends; a pause keeps it. No-op for ordinary
+  /// media, and once the viewer has left the chat ([dispose] cleans up there).
+  Future<void> _closeOneTime() async {
+    if (!widget.oneTime) return;
+    await _watchWindow?.ended;
+    if (!mounted) return;
+    _forgetOneTimeImage();
+    final fullScreen = _fullScreen;
+    if (fullScreen != null && fullScreen.isActive) {
+      Navigator.of(context).removeRoute(fullScreen);
+    }
+    setState(() => _openedHere = false);
+    _unguardOneTime();
+  }
+
+  /// Drops a one-time photo this bubble opened from the image cache on disk,
+  /// so it does not outlive the one viewing.
+  void _forgetOneTimeImage() {
+    if (!_openedHere ||
+        !widget.oneTime ||
+        widget.fileType != 'image' ||
+        !hasFile) {
+      return;
+    }
+    unawaited(
+      CachedNetworkImage.evictFromCache(
+        widget.file!,
+      ).then<void>((_) {}, onError: (_) {}),
+    );
+  }
+
   /// Detaches the playback listener. The [FlickManager] itself is owned by
   /// [VideoControllerCache] and is intentionally not disposed here.
   @override
   void dispose() {
+    _finishOneTime(tellParent: false);
+    _unguardOneTime();
+    _forgetOneTimeImage();
     // Close the exposure window and emit authenticity metrics before tearing
     // down (fire-and-forget; never throws into dispose).
     _emitExposureMetrics();
@@ -352,14 +508,18 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     super.dispose();
   }
 
+  /// How long the reaction to a photo is recorded, which is also how long a
+  /// one-time photo stays open ([_closeOneTime]).
+  static const Duration _photoReactionLength = Duration(seconds: 4);
+
   /// Records the silent 4-second front-camera reaction. Delegates to
   /// the global [reactionRecorder] so the camera dependency can be
   /// swapped out in tests (see
   /// `app/test/features/chat/widget/patent_flow_interactive_test.dart`).
   /// Behaviour is identical to the previous inline implementation.
   Future<XFile?> recordVideoSilently({
-    Duration minDuration = const Duration(seconds: 4),
-    Duration maxDuration = const Duration(seconds: 4),
+    Duration minDuration = _photoReactionLength,
+    Duration maxDuration = _photoReactionLength,
     Future<void>? stopEarly,
   }) => reactionRecorder.record(
     minDuration: minDuration,
@@ -371,9 +531,12 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// video: it ends, is paused, or they leave the screen ([dispose]). Lets the
   /// reaction stop at the real watch length. Null controller → never completes,
   /// so the recorder falls back to the 20s cap.
+  ///
+  /// One-time video ignores pauses: it closes for good when the watch ends
+  /// ([_closeOneTime]), so only its end or leaving counts.
   Future<void> _watchEndedFuture() {
     final c = _flickManager?.flickVideoManager?.videoPlayerController;
-    final window = VideoWatchWindow(c);
+    final window = VideoWatchWindow(c, endsOnPause: !widget.oneTime);
     _watchWindow = window;
     return window.ended;
   }
@@ -400,9 +563,17 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     // Patent flow: silently capture the viewer's reaction. For a video, record
     // the actual watch — at least 5s, at most 20s, stopping when the video
     // ends / is paused / they leave. Images keep the fixed default clip.
+    final isVideo = widget.fileType == 'video';
+    // One-time media is seen once and only while its reaction records: show
+    // it large for that time, a photo with a countdown, a video in its own
+    // player. [_closeOneTime] closes it.
+    if (widget.oneTime && mounted) {
+      isVideo
+          ? _openFullScreenVideo()
+          : _openFullScreenImage(closesIn: _photoReactionLength);
+    }
     final recordStopwatch = Stopwatch()..start();
     _recordStartAt = DateTime.now();
-    final isVideo = widget.fileType == 'video';
     final videoFile =
         isVideo
             ? await recordVideoSilently(
@@ -426,6 +597,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       return;
     }
 
+    // One-time media is seen once: its reaction is recorded, so close it now
+    // instead of leaving it on screen until the viewer leaves the chat. (With
+    // no reaction, above, it stays as it was: closing would hide media the
+    // viewer had no time to see.)
+    final closed = _closeOneTime();
+    unawaited(closed);
+
     // Temporary id for the optimistic local reaction entry.
     final tempId = DateTime.now().millisecondsSinceEpoch;
 
@@ -439,6 +617,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         return;
       }
       widget.onReactionSend?.call(tempId, videoFile);
+      // Kept until the server has it, so a cut-off upload is sent again.
+      pendingReactions.begin(
+        path: videoFile.path,
+        to: groupId,
+        group: true,
+        replyTo: messageId,
+      );
       sendGroupMessageRx
           .sendMessage(
             id: groupId,
@@ -452,6 +637,15 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
             },
           )
           .then((success) {
+            pendingReactions.end(videoFile.path, sent: success);
+            // This member is done with a group one-timer once their reaction
+            // is on the server AND it has closed: told sooner, the server
+            // could erase the exchange before the reaction arrived (found by
+            // the testing lab). A failed upload says nothing: the open window
+            // ends it on the server instead.
+            if (success && widget.oneTime) {
+              unawaited(closed.then((_) => finishGroupOneTime(messageId)));
+            }
             // The group send is also echoed back to us, but the screen adopts
             // the real id now so its post-reaction re-sync can dedupe by id.
             widget.onReactionSuccess?.call(
@@ -476,6 +670,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       // Optimistically show our own reaction (with its dot) immediately —
       // Pusher doesn't echo our own message back. Mirrors the group branch.
       widget.onReactionSend?.call(tempId, videoFile);
+      // Kept until the server has it, so a cut-off upload is sent again.
+      pendingReactions.begin(
+        path: videoFile.path,
+        to: userId,
+        group: false,
+        replyTo: messageId,
+      );
       sendMessageRx
           .sendMessage(
             id: userId,
@@ -489,6 +690,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
             },
           )
           .then((success) {
+            pendingReactions.end(videoFile.path, sent: success);
             // 1:1 is NOT echoed back to the sender, so pass the real server id
             // from the send response so our optimistic reaction can adopt it
             // and the live "watched" event can match it (no re-fetch race).
@@ -819,7 +1021,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                           // blur placeholder is a sibling here, not a wrapper,
                           // so this ordering does not touch the tap target that
                           // drives mark-viewed / silent recording.
-                          if (hasFile)
+                          if (hasFile || _isSpent)
                             _buildFilePreview(context, widget.file ?? ""),
                           if (hasMessage)
                             ReceiverTextBubble(
@@ -859,6 +1061,17 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// unblurred media shows the image or video player. [file] is the media
   /// URL; returns an empty box when nothing matches.
   Widget _buildFilePreview(BuildContext context, String file) {
+    if (_isSpent) {
+      return OneTimeNotice(
+        key: const Key('one-time-opened'),
+        label:
+            widget.oneTimeErased
+                ? widget.oneTimeTrace ??
+                    oneTimeTrace(widget.fileType, opened: !_isBlurred)
+                : 'Opened',
+      );
+    }
+
     if (widget.messageType == 'reaction') {
       return _buildReactionBubble();
     }
@@ -896,6 +1109,23 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// `receiver_message_widget_tour_test.dart`.
   Widget _withSealedTourMark(Widget placeholder) {
     final id = widget.messageId;
+    // A one-timer gets its own tip instead: it opens differently (once, full
+    // screen, then gone), and that is the part to explain.
+    if (widget.oneTime) {
+      if (id == null ||
+          !FirstRunTour.claimMark(kKeyTourOneTimeReceivedSeen, id)) {
+        return placeholder;
+      }
+      return TourMark(
+        markKey: FirstRunTour.oneTimeReceivedKey,
+        showOnceKey: kKeyTourOneTimeReceivedSeen,
+        title: "One-time",
+        description:
+            "It opens once. Your reaction is captured as you watch, then the "
+            "photo is gone.",
+        child: placeholder,
+      );
+    }
     if (id == null || !FirstRunTour.claimMark(kKeyTourSealedSeen, id)) {
       return placeholder;
     }
@@ -1025,7 +1255,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                     ),
                     SizedBox(width: 4.w),
                     Text(
-                      "Reaction",
+                      widget.oneTime ? "Reaction, plays once" : "Reaction",
                       style: TextFontStyle.headline12w400CFFFFFFPoppins
                           .copyWith(
                             fontSize: 10.sp,
@@ -1077,14 +1307,32 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     );
   }
 
-  /// Opens the tapped image full-screen. No-op when there is no file. This is
-  /// the already-revealed image, so it is independent of the blur/record flow.
-  void _openFullScreenImage() {
+  /// Opens the image full-screen: on a tap, or by itself for a one-time photo,
+  /// which passes [closesIn] to show a countdown. No-op when there is no file.
+  /// This is the already-revealed image, so it never touches the blur/record
+  /// flow.
+  void _openFullScreenImage({Duration? closesIn}) {
     final url = widget.file;
     if (url == null || url.isEmpty) return;
-    Navigator.of(
-      context,
-    ).push(MaterialPageRoute(builder: (_) => FullScreenImageViewer(url: url)));
+    final route = MaterialPageRoute<void>(
+      builder: (_) => FullScreenImageViewer(url: url, closesIn: closesIn),
+    );
+    _fullScreen = route;
+    Navigator.of(context).push(route);
+  }
+
+  /// Opens this bubble's video full-screen: by itself for a one-time video,
+  /// as [_openFullScreenImage] does for a one-time photo. It shows this
+  /// bubble's own player, so playback carries on; [_closeOneTime] closes it
+  /// when the watch ends. No-op when there is no player.
+  void _openFullScreenVideo() {
+    final manager = _flickManager;
+    if (manager == null) return;
+    final route = MaterialPageRoute<void>(
+      builder: (_) => FullScreenVideoViewer(flickManager: manager),
+    );
+    _fullScreen = route;
+    Navigator.of(context).push(route);
   }
 
   /// Builds the unblurred video player using the cached [_flickManager];
@@ -1109,13 +1357,35 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                     return RepaintBoundary(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxHeight: 200.h),
-                        child: FlickVideoPlayer(
-                          key: ValueKey(_flickManager),
-                          flickManager: _flickManager!,
-                          flickVideoWithControls: const FlickVideoWithControls(
-                            videoFit: BoxFit.cover,
-                            controls: CustomFlickPortraitControls(),
-                          ),
+                        child: Stack(
+                          children: [
+                            FlickVideoPlayer(
+                              key: ValueKey(_flickManager),
+                              flickManager: _flickManager!,
+                              flickVideoWithControls:
+                                  const FlickVideoWithControls(
+                                    videoFit: BoxFit.cover,
+                                    controls: CustomFlickPortraitControls(),
+                                  ),
+                            ),
+                            // A one-time reaction shows nothing of itself
+                            // until it plays (screenshots are blocked only
+                            // from then on); taps still reach the player.
+                            if (_isOneTimeReaction && !_guarding)
+                              const Positioned.fill(
+                                child: IgnorePointer(
+                                  child: ColoredBox(
+                                    key: Key('one-time-reaction-cover'),
+                                    color: Colors.black,
+                                    child: Icon(
+                                      Icons.play_arrow_rounded,
+                                      color: Colors.white,
+                                      size: 48,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
                         ),
                       ),
                     );
@@ -1163,16 +1433,22 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         }
         if (!mounted || !_isBlurred) return;
 
-        // Just-in-time camera/mic primer (Feature 8c): a friendly one-time
-        // soft-ask right before the first real capture, so the OS prompt never
-        // appears cold. After the flag is set (the demo primes every
-        // first-timer), this block is skipped entirely and the mark-viewed →
-        // record path below is byte-for-byte unchanged — the primer is *around*
-        // the capture, never inside it.
-        if (appData.read(kKeyCamMicPrimerShown) != true) {
-          await CamMicPrimer.ensure(context);
-          if (!mounted || !_isBlurred) return;
+        // No reaction, no viewing: sealed media opens only when the camera
+        // and microphone are allowed, because the reaction is what opening
+        // costs. The first time this explains and asks (the Feature 8c
+        // primer, so the OS prompt never appears cold); a refusal keeps the
+        // media sealed and points to Settings. Nothing is marked viewed, so
+        // it opens normally once access is given. With access already given
+        // this is two status reads, and the mark-viewed → record path below
+        // is unchanged: the gate is *around* the capture, never inside it.
+        if (!await CamMicPrimer.allowsOpening(context)) {
+          _safeTrack(Events.reactionSendSkipped, {
+            Props.scope: _scope,
+            Props.reason: 'no_camera_access',
+          });
+          return;
         }
+        if (!mounted || !_isBlurred) return;
 
         // Open-timeline origin (analytics only): the tap is t=0 for the
         // tap → mark-viewed → painted → record sequence.
@@ -1209,12 +1485,19 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
             return;
           }
 
+          // One-time media: block screenshots before it is drawn.
+          if (widget.oneTime) _guardOneTime();
+
           // Drop the blur overlay as soon as the view is recorded, and notify
           // the parent to update its state.
           setState(() {
             _isBlurred = false;
+            _openedHere = true;
           });
           widget.onUnblur();
+          if (widget.oneTime) {
+            trackOneTimeStep(Events.oneTimeOpened, scope: _scope);
+          }
 
           // Start of the mark-viewed -> reaction-uploaded latency window
           // (analytics only — does not affect the flow).
@@ -1280,8 +1563,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                 SvgPicture.asset(
                   isDark ? Assets.icons.appLogo : Assets.icons.appLogoLight,
                 ),
+                if (widget.oneTime) const OneTimeBadge(),
                 Text(
-                  "Click to view the media",
+                  widget.oneTime
+                      ? "Tap to view once"
+                      : "Click to view the media",
                   style: TextFontStyle.headline14w400CCCCCCCPoppins.copyWith(
                     fontSize: 12.sp,
                     color:

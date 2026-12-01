@@ -13,6 +13,17 @@ allprojects {
             if (requested.group == "com.posthog" && requested.name == "posthog-android") {
                 useVersion("3.77.1")
             }
+            // Flutter's integration_test plugin asks for its test libraries
+            // as "1.2+" and "3.3+" (runner, rules, espresso-core). An open
+            // version makes every device-test build ask Maven for the version
+            // list too, and Maven's 429 then fails the lab before any test
+            // runs. These are the versions "+" picks (the newest 1.2.x and
+            // 3.3.x; neither line gets new releases), so nothing changes in
+            // the build. A request for any other version is left alone.
+            when ("${requested.group}:${requested.version}") {
+                "androidx.test:1.2+" -> useVersion("1.2.0")
+                "androidx.test.espresso:3.3+" -> useVersion("3.3.0")
+            }
         }
     }
 }

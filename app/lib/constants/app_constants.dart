@@ -31,6 +31,10 @@ const String kKeyDemoSeen = "kKeyDemoSeen";
 /// real Reacti open (Feature 8c).
 const String kKeyCamMicPrimerShown = "kKeyCamMicPrimerShown";
 
+/// Whether this phone has seen what one-time media means: shown the first
+/// time the "1" button is turned on, then never again (see OneTimeToggle).
+const String kKeyOneTimeExplained = "kKeyOneTimeExplained";
+
 /// Storage key for the set (JSON list) of contact identifiers the user has
 /// invited via the share sheet, so their row stays "Invited" across reopens
 /// (Feature 5).
@@ -106,6 +110,14 @@ const String kKeyTourSentMediaSeen = "kKeyTourSentMediaSeen";
 
 /// Set once the coach mark on the first sealed media received has been shown.
 const String kKeyTourSealedSeen = "kKeyTourSealedSeen";
+
+/// Set once the coach mark on the one-time "1" button has been shown (the
+/// first time it appears, on whichever sending screen).
+const String kKeyTourOneTimeSeen = "kKeyTourOneTimeSeen";
+
+/// Set once the coach mark on the first one-time media received has been
+/// shown (it takes the "Sealed" mark's place on a one-timer).
+const String kKeyTourOneTimeReceivedSeen = "kKeyTourOneTimeReceivedSeen";
 
 /// Whether App Lock is on. Absent means OFF — a security feature nobody asked
 /// for is a lockout waiting to happen.

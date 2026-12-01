@@ -52,6 +52,12 @@ final class NetworkConstants {
   /// opted out (the immediate case); the persisted flag — set via
   /// [EndPoints.analyticsOptOut] — covers the durable, cross-device case.
   static const ANALYTICS_OPT_OUT = "X-Analytics-Opt-Out";
+
+  /// Header that tells the backend this app can show one-time media. Apps
+  /// from before it do not send it, and the server gives them a line asking
+  /// to update instead of the one-time photo (see the server's
+  /// OneTimeMediaService::forOlderApps).
+  static const ONE_TIME = "X-One-Time";
 }
 
 /// Builders for every REST endpoint path, relative to [url].
@@ -120,6 +126,10 @@ final class EndPoints {
 
   /// Path to match device contacts against registered users.
   static String findContacts() => "/find-contacts";
+
+  /// Path for the newest app version per platform (public), which drives
+  /// the update prompt.
+  static String appVersion() => "/app-version";
 
   /// Path to mint (or fetch) the caller's personal invite code (Feature 5).
   static String mintInvite() => "/invites";
@@ -201,6 +211,27 @@ final class EndPoints {
   /// This is the `mark-viewed` call that gates the silent front-camera
   /// reaction recording — see the repo `CLAUDE.md` north-star feature.
   static String viewInboxImage(int id) => "/auth/chat/mark-viewed/$id";
+
+  /// Path that ends a one-time exchange: the original sender has finished
+  /// watching the one-time reaction [reactionMessageId], so the server erases
+  /// it and the media it reacted to.
+  static String finishOneTime(int reactionMessageId) =>
+      "/auth/chat/one-time/$reactionMessageId/finish";
+
+  /// Path for reporting that the viewer took a screenshot of the one-time
+  /// message [messageId] (iPhone), so its sender is told.
+  static String oneTimeScreenshot(int messageId) =>
+      "/auth/chat/one-time/$messageId/screenshot";
+
+  /// Group version of [finishOneTime]: the viewer watched the one-time media
+  /// or reaction [messageId] to the end, so it is over for them; the server
+  /// erases the exchange once every member is done.
+  static String finishGroupOneTime(int messageId) =>
+      "/auth/group/one-time/$messageId/finish";
+
+  /// Group version of [oneTimeScreenshot].
+  static String groupOneTimeScreenshot(int messageId) =>
+      "/auth/group/one-time/$messageId/screenshot";
 
   /// Path for marking every message from the peer [receiverId] read for the
   /// auth user (the 1:1 text "seen" signal; broadcasts to the sender live).

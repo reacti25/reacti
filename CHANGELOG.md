@@ -4,6 +4,66 @@ All notable user-facing and operational changes to Reacti (app + backend),
 newest first. Versions follow the app's `pubspec.yaml` marketing version.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.9.0] - Prepared 2026-12-01
+
+**Theme: one-time media.** A photo or video that can be opened once and is
+then erased, in 1:1 chats and in groups. App release for iPhone (App Store)
+and Android (Play closed test). Build **1.9.0+25**. The iPhone app code is
+what Achia checked step by step on staging TestFlight builds 1214 to 1230
+(last: 1230, 2026-12-01). On Android, one-time media has run in the testing
+lab's emulator only, never on a real phone.
+
+**Order: server first** (Achia, 2026-12-01). The new app needs the server for
+one-time sends and for the update message. The server is safe for the older
+apps: they get a line of text, "One-time photo. Update Reacti to open it.",
+in place of a one-timer (#603).
+
+One-time sending is behind the `one_time_media` switch, off by default. From
+this version both release builds turn it on (`ios-release.yml`,
+`android-release.yml`), the same way the staging build always has.
+
+> **App Privacy declaration:** unchanged. One-time media is the same photo
+> and video data, kept for a shorter time.
+
+### Added
+- **One-time media in 1:1 chats:** the "1" switch on the sending screen. It
+  is erased once the sender has watched the reaction, or after 14 days if it
+  is never opened (#590, #592).
+- **One-time media in groups:** every member can open it once; it is erased
+  after 24 hours. The sender sees "Opened by N of M" live (#602, #604).
+- **Full screen:** a one-time photo opens full screen with a countdown, a
+  one-time video opens full screen and closes at its end (#594, #612).
+- **Screenshots:** Android blocks them on a one-timer; iPhone blocks them
+  while it plays and tells the chat "Screenshot taken" (#596, #598, #600).
+- A one-line trace stays where an erased one-timer was (#599).
+- An explanation the first time "1" is turned on, and two walkthrough tips
+  (#605, #606).
+- **Update message:** the app offers to update when a newer version is out.
+  The newest version per platform is set in the admin settings; left empty,
+  nobody is asked (#607, #609).
+- Insights site: a one-time card (#598).
+
+### Changed
+- **Sealed media opens only with camera and microphone access**, any sealed
+  media, not just one-time. Without access the app explains and offers
+  Settings (#595).
+- The camera box while a reaction records is centred (#596).
+
+### Fixed
+- A reaction that was cut off on its way is kept and sent again (#601).
+- A quoted video shows a play tile, not "no image available" (#611).
+- One-time media closes as soon as its reaction is recorded (#593); pausing
+  a one-time video no longer closes it (#597).
+
+### Operational
+- iPhone builds use Xcode 27 and the iOS 27 SDK (#608).
+- Unopened one-timers are cleaned up hourly without a server scheduler
+  (#603). The one-time migration runs where an older column was left (#591).
+- Testing lab: one-time journeys on both phones (#597); the Android test
+  libraries are pinned so Maven's 429 no longer fails a run (#613); the
+  iPhone journeys run on a plain iPhone, and a journey whose app could not
+  be started is retried once (#610).
+
 ## [1.8.3] - Prepared 2026-11-22
 
 **Theme: delete for everyone in a group, and a web demo that explains a

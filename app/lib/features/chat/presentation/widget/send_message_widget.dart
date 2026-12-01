@@ -15,6 +15,7 @@ import 'package:flutter_svg/svg.dart';
 
 import '../../../../networks/api_access.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
+import 'one_time_notice.dart';
 
 /// Message composer pinned to the bottom of an inbox screen.
 ///
@@ -53,6 +54,7 @@ class SendMessageWidget extends StatefulWidget {
     this.image,
     this.mediaType,
     this.replyToId,
+    this.oneTime,
     required this.isGroup,
     this.onSend,
     this.onProgress,
@@ -98,6 +100,12 @@ class SendMessageWidget extends StatefulWidget {
   /// Whether the composer targets a group conversation.
   final bool isGroup;
 
+  /// The chat's one-time choice, or null when the chat does not offer
+  /// one-time media. With a photo or video staged, a "1" button in the text
+  /// field flips it; when on, the staged media is sent as one-time. The send
+  /// (or removing the staged media) clears it.
+  final ValueNotifier<bool>? oneTime;
+
   /// Called when the user sends, so the parent can insert an optimistic
   /// message keyed by `tempId` before the network request completes.
   final Function(String text, XFile? file, String mediaType, int tempId)?
@@ -138,6 +146,7 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
           widget.messageController,
           widget.image,
           widget.mediaType,
+          widget.oneTime,
         ]),
         builder: (context, _) {
           final stagedFile = widget.image?.value;
@@ -162,7 +171,19 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
                     isVideo: isVideo,
                     onRemove: _clearAttachment,
                   ),
-                _buildInputRow(canSend: canSend),
+                // Says in words what the lit "1" button means.
+                if (stagedFile != null && (widget.oneTime?.value ?? false))
+                  Padding(
+                    padding: EdgeInsets.only(left: 6.w, bottom: 4.h),
+                    child: const OneTimeNotice(
+                      key: Key('one-time-staged'),
+                      label: 'Will be sent as one-time',
+                    ),
+                  ),
+                _buildInputRow(
+                  canSend: canSend,
+                  offerOneTime: stagedFile != null,
+                ),
               ],
             ),
           );
@@ -172,14 +193,15 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
   }
 
   /// The input row: attachment button, the multiline text field, and the
-  /// send button (lit when [canSend]).
-  Widget _buildInputRow({required bool canSend}) {
+  /// send button (lit when [canSend]). [offerOneTime] puts the "1" button in
+  /// the text field (media is staged).
+  Widget _buildInputRow({required bool canSend, required bool offerOneTime}) {
     return Row(
       spacing: 8.w,
       crossAxisAlignment: CrossAxisAlignment.end,
       children: [
         _buildAttachmentButton(),
-        Expanded(child: _buildTextField()),
+        Expanded(child: _buildTextField(offerOneTime: offerOneTime)),
         _buildSendButton(canSend: canSend),
       ],
     );
@@ -239,11 +261,20 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// The multiline message text field.
-  Widget _buildTextField() {
+  /// The multiline message text field, with the one-time "1" button at its
+  /// end when [offerOneTime] and the chat offers one-time media.
+  Widget _buildTextField({required bool offerOneTime}) {
+    final oneTime = offerOneTime ? widget.oneTime : null;
     return TextFormField(
       controller: widget.messageController,
       decoration: InputDecoration(
+        suffixIcon:
+            oneTime == null
+                ? null
+                : OneTimeToggle(
+                  armed: oneTime,
+                  tourKey: FirstRunTour.oneTimeComposerKey,
+                ),
         contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
         hintText: "Type a message...",
         hintStyle: TextFontStyle.headline16w400CFFFFFFPoppins.copyWith(
@@ -307,6 +338,7 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
   void _clearAttachment() {
     widget.image?.value = null;
     widget.mediaType?.value = null;
+    widget.oneTime?.value = false;
   }
 
   /// Validates, optimistically reports the send to the parent, clears the
@@ -329,9 +361,14 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     // progress/success callbacks.
     final tempId = DateTime.now().millisecondsSinceEpoch;
 
+    // Read before onSend (the host reads the same switch for its optimistic
+    // bubble) and cleared right after, so it applies to this message only.
+    final oneTime = messageFile != null && (widget.oneTime?.value ?? false);
+
     if (widget.onSend != null) {
       widget.onSend!(messageText, messageFile, mediaType, tempId);
     }
+    widget.oneTime?.value = false;
 
     // Light haptic on send (1:1 and group both route through here).
     FeedbackService.messageSent();
@@ -343,7 +380,15 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     // Compress a video (if any) then upload. Done AFTER the optimistic echo
     // above so the composer stays instant — the sender sees their message
     // immediately while the smaller file uploads in the background.
-    unawaited(_compressThenSend(messageText, messageFile, mediaType, tempId));
+    unawaited(
+      _compressThenSend(
+        messageText,
+        messageFile,
+        mediaType,
+        tempId,
+        oneTime: oneTime,
+      ),
+    );
   }
 
   /// Builds the upload-progress callback for the message [tempId]: it passes
@@ -374,8 +419,9 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     String messageText,
     XFile? messageFile,
     String mediaType,
-    int tempId,
-  ) async {
+    int tempId, {
+    bool oneTime = false,
+  }) async {
     final fileToSend = await prepareMediaForSend(messageFile, mediaType);
 
     if (widget.isGroup) {
@@ -387,6 +433,7 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
             type: "normal",
             replyToId: widget.replyToId,
             onSendProgress: _progressReporter(tempId),
+            oneTime: oneTime,
           )
           .then((success) {
             if (widget.onSuccess != null) {
@@ -406,6 +453,7 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
           type: "normal",
           replyToId: widget.replyToId,
           onSendProgress: _progressReporter(tempId),
+          oneTime: oneTime,
         )
         .then((success) {
           if (widget.onSuccess != null) {

@@ -61,11 +61,11 @@ jobs:
       matrix:
         include:
           - shard: chat
-            journeys: signup patent_loop chat_journey message_actions media_send read_receipts
+            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts
           - shard: people
-            journeys: notification_tap profile_settings friends contacts social groups group_media_send
+            journeys: notification_tap profile_settings friends contacts social groups group_media_send group_one_time
           - shard: device
-            journeys: screens first_run account call_guard invite_link offline app_lock
+            journeys: screens first_run account camera_refused call_guard invite_link offline app_lock
     steps:
       - uses: actions/checkout@v4
 
@@ -150,7 +150,9 @@ jobs:
     needs: scope
     if: needs.scope.outputs.iphone == 'true'
     # Same image as the TestFlight build, so the plugins compile the same way.
-    runs-on: macos-26
+    # Xcode 27 (iOS 27 SDK): Apple refuses uploads built with an older SDK
+    # from April 2027 (ITMS-90725). Its own runner label, not a macos-* one.
+    runs-on: xcode-27
     timeout-minutes: 120
     # As Android, without call_guard and invite_link (no calls or associated
     # domains on a simulator).
@@ -159,11 +161,11 @@ jobs:
       matrix:
         include:
           - shard: chat
-            journeys: signup patent_loop chat_journey message_actions media_send read_receipts
+            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts
           - shard: people
-            journeys: notification_tap profile_settings friends contacts social groups group_media_send
+            journeys: notification_tap profile_settings friends contacts social groups group_media_send group_one_time
           - shard: device
-            journeys: screens first_run account offline app_lock
+            journeys: screens first_run account camera_refused offline app_lock
     steps:
       - uses: actions/checkout@v4
 
@@ -219,11 +221,21 @@ jobs:
         run: |
           # A hardware keyboard: no on-screen keyboard covering buttons.
           defaults write com.apple.iphonesimulator ConnectHardwareKeyboard -bool true
+          # A plain numbered iPhone ("iPhone 17") on the newest iOS, the phone
+          # most people hold. Taking just the first iPhone in the list put
+          # the lab on the two-screen "iPhone Duo" once Xcode 27 listed it
+          # first, and `simctl io screenshot` refuses a phone with two
+          # displays, so a failed journey left no picture. Falls back to the
+          # first iPhone if no plain one exists.
           udid=$(xcrun simctl list devices available -j | python3 -c '
-          import json, sys
+          import json, re, sys
           devices = json.load(sys.stdin)["devices"]
-          print(next(d["udid"] for runtime, ds in sorted(devices.items(), reverse=True)
-                     if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")))')
+          phones = [d for runtime, ds in sorted(devices.items(), reverse=True)
+                    if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          plain = [d for d in phones if re.fullmatch("iPhone [0-9]+", d["name"])]
+          phone = (plain or phones)[0]
+          print("Lab iPhone:", phone["name"], file=sys.stderr)
+          print(phone["udid"])')
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
           # Skip the first-run "slide to type" keyboard screen.

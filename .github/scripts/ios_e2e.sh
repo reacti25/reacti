@@ -28,11 +28,18 @@ app=com.reacti.app
 # asking for full library access, and its camera grant once did not stick
 # (the camera prompt covered first_run); applesimutils (installed by the
 # workflow) grants them all again, or iOS's own prompt covers the app.
+# camera_refused plays someone who refused the camera: it is set to "no"
+# instead, so iOS answers "no" at once and shows no prompt.
 grant_permissions() {
+  local camera=YES
   for service in camera microphone photos contacts; do
     xcrun simctl privacy "$sim" grant "$service" "$app"
   done
-  applesimutils --byId "$sim" --bundle "$app"     --setPermissions camera=YES,microphone=YES,contacts=YES,notifications=YES,photos=YES
+  if [ "$journey" = camera_refused ]; then
+    xcrun simctl privacy "$sim" revoke camera "$app"
+    camera=NO
+  fi
+  applesimutils --byId "$sim" --bundle "$app"     --setPermissions camera=$camera,microphone=YES,contacts=YES,notifications=YES,photos=YES
 }
 
 # Carries out one host action (see host.dart for the list).
@@ -96,7 +103,10 @@ failed=0
 for journey in "$@"; do
   file="integration_test/${journey}_test.dart"
   # A launch that hangs before the test starts (the simulator never attaches)
-  # is retried once; a test that ran and failed is not.
+  # is retried once; a test that ran and failed is not. So is an app the
+  # tooling could not start: flutter then prints "Some tests failed" although
+  # no test ran ("Xcode build is missing expected TARGET_BUILD_DIR build
+  # setting", after a finished build, lab of 2026-12-01).
   # Not piped: the API that "online" restarts would hold a pipe open forever.
   : > lab-run.log
   # Three real photos for the group batch, newest in the library, so it picks them.
@@ -109,7 +119,8 @@ for journey in "$@"; do
   # sometimes swallows its match and then never shows again (a real iPhone
   # brings Face ID back on Unlock: Achia, 2026-11-01). Drop when it stops.
   if [ "$status" -ne 0 ] && { [ "$journey" = app_lock ] ||
-    ! grep -q 'Some tests failed' lab-run.log; }; then
+    ! grep -q 'Some tests failed' lab-run.log ||
+    grep -q 'Unable to start the app on the device' lab-run.log; }; then
     echo "::warning::$journey failed or never started; retrying once"
     run_journey "$file"
     status=$?

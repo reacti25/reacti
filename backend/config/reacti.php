@@ -33,4 +33,29 @@ return [
     |
     */
     'play_store_url' => env('REACTI_PLAY_STORE_URL'),
+
+    /*
+    |--------------------------------------------------------------------------
+    | Update prompt
+    |--------------------------------------------------------------------------
+    |
+    | The newest app version per platform, used when the admin settings leave
+    | it empty (see AppVersionController); an older app offers to update when
+    | it opens. Unset: no prompt. May name a build after a plus sign
+    | ("1.8.3+1228"): staging builds all share one version, so the staging
+    | app build writes its own version+build here after each upload
+    | (ios-testflight.yml) and only phones behind that build are asked.
+    |
+    | update_url: where "Update" goes. The App Store page and the Play listing
+    | by default; staging points iPhones at TestFlight instead.
+    |
+    */
+    'latest_version' => [
+        'ios' => env('REACTI_LATEST_IOS'),
+        'android' => env('REACTI_LATEST_ANDROID'),
+    ],
+    'update_url' => [
+        'ios' => env('REACTI_UPDATE_URL_IOS', 'https://apps.apple.com/app/id6755814897'),
+        'android' => env('REACTI_UPDATE_URL_ANDROID', 'https://play.google.com/store/apps/details?id=com.reacti.app'),
+    ],
 ];

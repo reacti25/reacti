@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Services\OneTimeMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
@@ -17,6 +18,11 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $edited_at Proxied from the wrapped Chat model.
  * @property int|null $forwarded_from Proxied from the wrapped Chat model.
  * @property Carbon|null $read_at Proxied from the wrapped Chat model.
+ * @property bool $one_time Proxied from the wrapped Chat model.
+ * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped Chat model.
+ * @property Carbon|null $one_time_erased_at Proxied from the wrapped Chat model.
+ *
+ * @method string|null mediaUrl() Proxied from the wrapped Chat model.
  */
 class ChatResource extends JsonResource
 {
@@ -82,12 +88,12 @@ class ChatResource extends JsonResource
             $shortText = 'Media';
         }
 
-        return [
+        $row = [
             'id' => $this->id,
             'sender_id' => $this->sender_id,
             'receiver_id' => $this->receiver_id,
             'text' => $this->safe($this->text ?? ''),
-            'file' => $this->file ? $this->safe(asset($this->file)) : null,
+            'file' => $this->safe($this->mediaUrl()),
             'room_id' => $this->room_id,
             'status' => $this->status,
             // Additive: true once the sender has edited this message. Derived
@@ -96,6 +102,16 @@ class ChatResource extends JsonResource
             // Additive: true when this message was forwarded (drives the
             // "Forwarded" label). Old apps ignore the unknown key.
             'is_forwarded' => $this->forwarded_from !== null,
+            // Additive: a one-time photo, video or reaction. It is erased from
+            // both phones and the server once the original sender has watched
+            // the reaction. Old apps ignore the unknown key.
+            'is_one_time' => (bool) $this->one_time,
+            // Additive: the person viewing this one-time message took a
+            // screenshot of it (an iPhone cannot block one). Old apps ignore it.
+            'one_time_screenshot' => $this->one_time_screenshot_at !== null,
+            // Additive: this one-time media was erased; the row is only its
+            // trace (no file, no caption). Old apps ignore it.
+            'one_time_erased' => $this->one_time_erased_at !== null,
             // Additive: exact time this message was first seen (ISO-8601), or
             // null if unread. Powers the "Seen" line in message details.
             'read_at' => $this->read_at?->toIso8601String(),
@@ -142,7 +158,7 @@ class ChatResource extends JsonResource
                     'id' => $replied->id,
                     'sender_id' => (int) $replied->sender_id,
                     'text' => $replied->text,
-                    'file' => $replied->file ? asset($replied->file) : null,
+                    'file' => $replied->quotedMediaUrl(),
                     'media_type' => $mediaType,
 
                     // Use the replied message's own is_blurred value directly
@@ -153,7 +169,7 @@ class ChatResource extends JsonResource
                     'parent_message' => $replied->parentReply ? [
                         'id' => $replied->parentReply->id,
                         'text' => $replied->parentReply->text,
-                        'file' => $replied->parentReply->file ? asset($replied->parentReply->file) : null,
+                        'file' => $replied->parentReply->quotedMediaUrl(),
                     ] : null,
                     'sender' => [
                         'id' => $replied->sender->id ?? null,
@@ -196,6 +212,8 @@ class ChatResource extends JsonResource
                 'user_two_id' => $this->room->user_two_id,
             ],
         ];
+
+        return OneTimeMediaService::clientShowsOneTime() ? $row : OneTimeMediaService::forOlderApps($row);
     }
 
     /**

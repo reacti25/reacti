@@ -3,6 +3,7 @@ package com.reacti.app
 import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings
+import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -36,6 +37,21 @@ class MainActivity : FlutterFragmentActivity() {
                     result.success(mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION)
                 } else {
                     result.notImplemented()
+                }
+            }
+        // One-time media is on screen: no screenshots, no screen recording, and a
+        // blank tile in recent apps while it is (lib/helpers/secure_screen.dart).
+        // "isSecure" reads it back for the device lab (one_time_media_test.dart).
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "reacti/secure_screen")
+            .setMethodCallHandler { call, result ->
+                val secure = WindowManager.LayoutParams.FLAG_SECURE
+                when (call.method) {
+                    "setSecure" -> {
+                        if (call.arguments == true) window.addFlags(secure) else window.clearFlags(secure)
+                        result.success(null)
+                    }
+                    "isSecure" -> result.success(window.attributes.flags and secure != 0)
+                    else -> result.notImplemented()
                 }
             }
     }

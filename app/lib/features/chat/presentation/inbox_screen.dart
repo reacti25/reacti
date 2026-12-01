@@ -42,6 +42,7 @@ import 'widget/inbox_blocked_notice.dart';
 import 'widget/message_action_menu.dart';
 import 'widget/message_details_sheet.dart';
 import 'widget/message_edit_bar.dart';
+import 'widget/one_time_notice.dart';
 import 'widget/receiver_message_widget.dart';
 import 'widget/scroll_to_bottom_button.dart';
 import 'widget/send_message_widget.dart';
@@ -131,6 +132,8 @@ class _InboxScreenState extends State<InboxScreen>
       file: file.path,
       localPath: file.path,
       mediaType: mediaType,
+      // The batch send clears the switch only after these are inserted.
+      oneTime: oneTimeArmed.value,
       isLocal: true,
       humanizeDate: "Just now",
       sender: Receiver(id: appData.read(kKeyUserId), firstName: "Me"),
@@ -153,6 +156,64 @@ class _InboxScreenState extends State<InboxScreen>
       setState(() => cList.removeWhere((c) => c.id == tempId));
       getInboxMessageRx.getInboxMessage(id: widget.id);
     }
+  }
+
+  /// Drops the messages with these [ids] from the thread (nulls are ignored).
+  ///
+  /// Used when messages stop existing for both people: a one-time exchange
+  /// was erased, or the peer deleted a message for everyone.
+  void _removeMessages(Set<Object?> ids) {
+    _removedIds.addAll(ids.whereType<int>());
+    if (!mounted) return;
+    setState(() => cList.removeWhere((c) => ids.contains(c.id)));
+  }
+
+  /// Marks our own one-time message [id] as screenshotted by the peer, so its
+  /// tile says so (the live `OneTimeScreenshotEvent`).
+  void _markScreenshotTaken(Object? id) =>
+      _patchMessage(id, (c) => c.copyWith(oneTimeScreenshot: true));
+
+  /// Turns one-time media [id] into its trace: the exchange was erased (the
+  /// live `MessageDeletedEvent` with `one_time_erased`, or the sender
+  /// finished watching the reaction here).
+  void _markErased(Object? id) {
+    if (id is int) _erasedIds.add(id);
+    _patchMessage(id, (c) => c.copyWith(oneTimeErased: true));
+  }
+
+  /// Replaces message [id] in the thread with [change] applied to it.
+  void _patchMessage(Object? id, Chat Function(Chat) change) {
+    final i = cList.indexWhere((c) => c.id == id);
+    if (i == -1 || !mounted) return;
+    setState(() => cList[i] = change(cList[i]));
+  }
+
+  /// Ids marked erased by [_markErased] while this chat has been open; like
+  /// [_removedIds], a late conversation response must not undo them.
+  final Set<int> _erasedIds = {};
+
+  /// Ids removed by [_removeMessages] while this chat has been open.
+  ///
+  /// A conversation response that was fetched just before a removal can land
+  /// just after it, and would put the erased bubbles back (the device lab hit
+  /// exactly this). Every response is filtered against this set.
+  final Set<int> _removedIds = {};
+
+  /// The tile text for the user's own one-time message, or null when [data]
+  /// is an ordinary message.
+  ///
+  /// The sender never sees a one-timer again, so their bubble is a tile:
+  /// what was sent, then "Opened" once the peer has opened it, or "Screenshot
+  /// attempt" if the peer's iPhone tried to take one (it comes out blank). Their own one-time reaction
+  /// (recorded while watching the peer's one-timer) is a tile too.
+  String? _ownOneTimeLabel(Chat data) {
+    if (data.oneTime != true) return null;
+    if (data.oneTimeErased == true) {
+      return oneTimeTrace(data.mediaType, opened: data.isSeen);
+    }
+    if (data.oneTimeScreenshot == true) return 'Screenshot attempt';
+    if (data.messageType == 'reaction') return 'One-time reaction';
+    return data.isSeen ? 'Opened' : oneTimeLabel(data.mediaType);
   }
 
   /// Updates our own sent messages when the peer's read event arrives.
@@ -428,6 +489,17 @@ class _InboxScreenState extends State<InboxScreen>
           channelName: "private-chat-room.${widget.roomId}",
           eventName: 'MessageReadEvent',
         ),
+        // A message was removed for both people: a one-time exchange was
+        // erased, or the peer chose "delete for everyone".
+        ChatChannelSubscription(
+          channelName: "private-chat-room.${widget.roomId}",
+          eventName: 'MessageDeletedEvent',
+        ),
+        // The peer's iPhone took a screenshot of our one-time message.
+        ChatChannelSubscription(
+          channelName: "private-chat-room.${widget.roomId}",
+          eventName: 'OneTimeScreenshotEvent',
+        ),
       ],
       onEvent: (event) {
         // Read receipts: the peer opened the conversation or viewed media.
@@ -437,6 +509,19 @@ class _InboxScreenState extends State<InboxScreen>
           final data = json.decode(event.data);
           final viewedId = data['messageId'] ?? data['message_id'];
           _handleMessagesSeen(viewedId is int ? viewedId : null);
+          return;
+        }
+        if (event.name.contains('MessageDeleted')) {
+          final deleted = json.decode(event.data);
+          if (deleted['deleteType'] == 'one_time_erased') {
+            _markErased(deleted['chatId']);
+          } else {
+            _removeMessages({deleted['chatId']});
+          }
+          return;
+        }
+        if (event.name.contains('OneTimeScreenshot')) {
+          _markScreenshotTaken(json.decode(event.data)['chatId']);
           return;
         }
         final messageData = json.decode(event.data);
@@ -462,6 +547,14 @@ class _InboxScreenState extends State<InboxScreen>
             file: messageData['chat']['file'],
           ),
         );
+
+        // A one-timer's broadcast carries no link (it reaches every phone in
+        // the room, older apps too, which get a line asking to update): fetch
+        // this phone's own view instead. Loading the chat also marks it read.
+        if (newMessage.oneTime == true) {
+          getInboxMessageRx.getInboxMessage(id: widget.id, limit: _pageSize);
+          return;
+        }
 
         // Prefetch the media now (Pusher receipt) so tapping the blurred
         // placeholder later opens it from cache. Fire-and-forget.
@@ -558,7 +651,13 @@ class _InboxScreenState extends State<InboxScreen>
                   isCursor
                       ? List<Chat>.from(response.data!.chat!)
                       : List<Chat>.from(response.data!.chat!.reversed);
-              cList = mergeInboxThread(cList, ordered);
+              cList = [
+                for (final c in mergeInboxThread(cList, ordered))
+                  if (!_removedIds.contains(c.id))
+                    _erasedIds.contains(c.id)
+                        ? c.copyWith(oneTimeErased: true)
+                        : c,
+              ];
               _oldestLoadedId = cList.isNotEmpty ? cList.last.id : null;
               _hasMoreOlder = response.data!.pagination?.hasMore ?? false;
               // A small first page may not fill the screen — top up so
@@ -654,6 +753,7 @@ class _InboxScreenState extends State<InboxScreen>
                                 readReceiptsEnabled: _readReceiptsEnabled,
                                 isEdited: data.isEdited == true,
                                 isForwarded: data.isForwarded == true,
+                                oneTimeLabel: _ownOneTimeLabel(data),
                                 onLongPress: (position) {
                                   _showMessageMenu(
                                     context,
@@ -739,6 +839,15 @@ class _InboxScreenState extends State<InboxScreen>
                                 onReply: () => _replyToMessage(data),
                                 isEdited: data.isEdited == true,
                                 isForwarded: data.isForwarded == true,
+                                oneTime: data.oneTime == true,
+                                oneTimeErased: data.oneTimeErased == true,
+                                // Watched to the end: drop the reaction and
+                                // leave the trace of the media it answered,
+                                // without waiting for the server's signal.
+                                onOneTimeFinished: () {
+                                  _removeMessages({data.id});
+                                  _markErased(data.replyTo?.id);
+                                },
                                 onLongPress: (position) {
                                   _showMessageMenu(
                                     context,
@@ -797,6 +906,7 @@ class _InboxScreenState extends State<InboxScreen>
                         image: selectedImage,
                         mediaType: selectedMediaType,
                         replyToId: _replyToId,
+                        oneTime: oneTimeChoice,
                         onProgress: (tempId, progress) {
                           setState(() {
                             final index = cList.indexWhere(
@@ -816,6 +926,7 @@ class _InboxScreenState extends State<InboxScreen>
                             file: file?.path,
                             localPath: file?.path,
                             mediaType: mediaType,
+                            oneTime: file != null && oneTimeArmed.value,
                             isLocal: true,
                             humanizeDate: "Just now",
                             sender: Receiver(
@@ -927,6 +1038,8 @@ class _InboxScreenState extends State<InboxScreen>
 
     List<String> videoUrls = [];
     for (var chat in latestMessages) {
+      // One-time media is never cached ahead of being opened.
+      if (chat.oneTime == true) continue;
       if (chat.file != null && chat.file!.isNotEmpty) {
         if (chat.mediaType == 'video') {
           videoUrls.add(chat.file!);
@@ -954,17 +1067,22 @@ class _InboxScreenState extends State<InboxScreen>
     required bool isMine,
   }) {
     final hasText = (data.text ?? "").trim().isNotEmpty;
+    // A one-timer can be neither quoted nor forwarded: both would show or
+    // copy its media a second time. The server refuses the forward as well.
+    final isOneTime = data.oneTime == true;
     final actions = <MessageAction>[
-      MessageAction(
-        icon: Icons.reply_rounded,
-        label: "Reply",
-        onTap: () => _replyToMessage(data),
-      ),
-      MessageAction(
-        icon: Icons.forward_rounded,
-        label: "Forward",
-        onTap: () => _forwardMessage(data),
-      ),
+      if (!isOneTime)
+        MessageAction(
+          icon: Icons.reply_rounded,
+          label: "Reply",
+          onTap: () => _replyToMessage(data),
+        ),
+      if (!isOneTime)
+        MessageAction(
+          icon: Icons.forward_rounded,
+          label: "Forward",
+          onTap: () => _forwardMessage(data),
+        ),
       if (hasText)
         MessageAction(
           icon: Icons.copy_rounded,
@@ -1016,6 +1134,8 @@ class _InboxScreenState extends State<InboxScreen>
   /// Stages a reply to [data] in the composer. Shared by swipe-to-reply and
   /// the action menu so both routes build the quoted preview identically.
   void _replyToMessage(Chat data) {
+    // No quoting a one-timer: the quote would show its media a second time.
+    if (data.oneTime == true) return;
     _setReplyMessage(
       data.text ?? "",
       imageUrl: data.file,
