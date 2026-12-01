@@ -1,31 +1,57 @@
 {
-  "generatedAt": "2026-12-01T14:38:47Z",
+  "generatedAt": "2026-12-01T14:39:57Z",
   "runs": [
+    {
+      "id": 46669966741,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "f3187caee73b123bf79e1f10167801dd481ff92b",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-01T14:39:48Z",
+      "updatedAt": "2026-12-01T14:39:51Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46669966741",
+      "durationSec": 3
+    },
+    {
+      "id": 46669779010,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "fb70e92ee2ea22879e0a3df1da60e9b2040950c8",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-01T14:38:50Z",
+      "updatedAt": "2026-12-01T14:39:18Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46669779010",
+      "durationSec": 28
+    },
     {
       "id": 46669728866,
       "name": "Backend CI",
+      "status": "completed",
+      "conclusion": "failure",
+      "headBranch": "main",
+      "headSha": "5e519d35ea8f9f299bb89daddb4911c0bdd94f78",
+      "displayTitle": "Merge pull request #615 from reacti25/develop",
+      "createdAt": "2026-12-01T14:38:34Z",
+      "updatedAt": "2026-12-01T14:39:44Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/46669728866",
+      "durationSec": 70
+    },
+    {
+      "id": 46669728756,
+      "name": "Backend Deploy",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "main",
       "headSha": "5e519d35ea8f9f299bb89daddb4911c0bdd94f78",
       "displayTitle": "Merge pull request #615 from reacti25/develop",
       "createdAt": "2026-12-01T14:38:34Z",
-      "updatedAt": "2026-12-01T14:38:37Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46669728866",
-      "durationSec": 3
-    },
-    {
-      "id": 46669728756,
-      "name": "Backend Deploy",
-      "status": "waiting",
-      "conclusion": "",
-      "headBranch": "main",
-      "headSha": "5e519d35ea8f9f299bb89daddb4911c0bdd94f78",
-      "displayTitle": "Merge pull request #615 from reacti25/develop",
-      "createdAt": "2026-12-01T14:38:34Z",
-      "updatedAt": "2026-12-01T14:38:36Z",
+      "updatedAt": "2026-12-01T14:39:21Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46669728756",
-      "durationSec": 2
+      "durationSec": 47
     },
     {
       "id": 46669728562,
@@ -43,15 +69,15 @@
     {
       "id": 46669728555,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "main",
       "headSha": "5e519d35ea8f9f299bb89daddb4911c0bdd94f78",
       "displayTitle": "Merge pull request #615 from reacti25/develop",
       "createdAt": "2026-12-01T14:38:34Z",
-      "updatedAt": "2026-12-01T14:38:37Z",
+      "updatedAt": "2026-12-01T14:38:52Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46669728555",
-      "durationSec": 3
+      "durationSec": 18
     },
     {
       "id": 46669728532,
@@ -753,32 +779,6 @@
       "createdAt": "2026-12-01T08:59:02Z",
       "updatedAt": "2026-12-01T08:59:30Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/46611996739",
-      "durationSec": 28
-    },
-    {
-      "id": 46611970964,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "8ee41471043ff2fa1eb59fdbed90eed070243765",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-01T08:58:52Z",
-      "updatedAt": "2026-12-01T08:59:04Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46611970964",
-      "durationSec": 12
-    },
-    {
-      "id": 46607846230,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "209e404bf686b4543ac3166061da53370c4c3fa6",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-01T08:32:14Z",
-      "updatedAt": "2026-12-01T08:32:42Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/46607846230",
       "durationSec": 28
     }
   ]
