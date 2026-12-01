@@ -60,7 +60,9 @@ this version both release builds turn it on (`ios-release.yml`,
 - Unopened one-timers are cleaned up hourly without a server scheduler
   (#603). The one-time migration runs where an older column was left (#591).
 - Testing lab: one-time journeys on both phones (#597); the Android test
-  libraries are pinned so Maven's 429 no longer fails a run (#613).
+  libraries are pinned so Maven's 429 no longer fails a run (#613); the
+  iPhone journeys run on a plain iPhone, and a journey whose app could not
+  be started is retried once (#610).
 
 ## [1.8.3] - Prepared 2026-11-22
 
