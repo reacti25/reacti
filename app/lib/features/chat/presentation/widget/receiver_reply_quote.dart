@@ -6,6 +6,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../common_widget/inbox_custom_network_image.dart';
 import '../../../../constants/text_font_style.dart';
 import '../../../../theme/app_theme.dart';
+import 'quoted_video_tile.dart';
 
 /// The quoted-reply preview shown above an incoming chat bubble.
 ///
@@ -85,10 +86,11 @@ class ReceiverReplyQuote extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4.r),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: 40.h),
-                      child: Stack(
-                        alignment: Alignment.center,
-                        children: [
-                          (replyTo!.isBlurred == 1 ||
+                      // A video's link is not a picture: it gets a tile.
+                      child:
+                          replyTo!.mediaType == 'video'
+                              ? const QuotedVideoTile()
+                              : (replyTo!.isBlurred == 1 ||
                                   replyTo!.isBlurred == true ||
                                   replyTo!.isBlurred == '1' ||
                                   replyTo!.isBlurred == 'true')
@@ -106,14 +108,6 @@ class ReceiverReplyQuote extends StatelessWidget {
                                 urls: replyTo!.file!,
                                 fit: BoxFit.cover,
                               ),
-                          if (replyTo!.mediaType == 'video')
-                            Icon(
-                              Icons.play_circle_outline,
-                              color: Colors.white,
-                              size: 24.sp,
-                            ),
-                        ],
-                      ),
                     ),
                   ),
                 ),
