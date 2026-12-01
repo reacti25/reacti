@@ -5,9 +5,12 @@ name: Android Release Bundle
 # settings as ios-release.yml (Android plan, Step 4b).
 #
 # Run it from GitHub: Actions -> Android Release Bundle -> Run workflow. The
-# bundle is attached to the run as the "android-release-aab" artifact. Until the
-# Play Developer API is wired up, the first uploads are done by hand in Play
-# Console (Testing -> Internal testing -> Create new release -> upload it).
+# bundle is attached to the run as the "android-release-aab" artifact and, on
+# main, uploaded to the Play closed test ("Closed testing - Alpha") and sent
+# for review, with the notes in app/android/whatsnew/. The upload goes as the
+# robot play-publisher@reacti-app.iam.gserviceaccount.com (secret
+# PLAY_SERVICE_ACCOUNT_JSON), which may only release Reacti to testing tracks,
+# never to production.
 #
 # versionCode: Play requires every upload to have a higher one than the last,
 # including test uploads, so it is 1000 + this workflow's run number. That only
@@ -90,3 +93,16 @@ jobs:
           name: android-release-aab
           path: app/build/app/outputs/bundle/release/app-release.aab
           retention-days: 30
+
+      # Only from main: a bundle built from any other branch has not been
+      # through the staging confirmation, so it stays an artifact.
+      - name: Upload to the Play closed test and send for review
+        if: github.ref == 'refs/heads/main'
+        uses: r0adkll/upload-google-play@e738b9dd8f2476ea806d921b64aacd24f34515a5 # v1.1.5
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.reacti.app
+          releaseFiles: app/build/app/outputs/bundle/release/app-release.aab
+          track: alpha
+          status: completed
+          whatsNewDirectory: app/android/whatsnew
