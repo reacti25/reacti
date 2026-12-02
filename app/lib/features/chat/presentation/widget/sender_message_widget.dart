@@ -14,6 +14,8 @@ import 'package:showcaseview/showcaseview.dart' show TooltipPosition;
 
 import '../../../tour/first_run_tour.dart';
 import '../../../../helpers/video_controller_cache.dart';
+import '../../../../theme/app_theme.dart';
+import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import '../full_screen_image_viewer.dart';
 import 'forwarded_label.dart';
@@ -569,8 +571,8 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
       padding: EdgeInsets.only(right: 3.w, bottom: 10.h),
       child: Container(
         decoration: BoxDecoration(
-          color: const Color(0xFF2A2E1A),
-          borderRadius: BorderRadius.circular(12.r),
+          color: context.reacti.bubbleOut,
+          borderRadius: chatBubbleRadius(outgoing: true),
         ),
         clipBehavior: Clip.hardEdge,
         child: Column(
@@ -588,18 +590,17 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                     children: [
                       Icon(
                         Icons.videocam_rounded,
-                        size: 12.sp,
-                        color: AppColors.allPrimaryColor,
+                        size: 14.sp,
+                        color: context.reacti.brandAccent,
                       ),
                       SizedBox(width: 4.w),
                       Text(
                         "Reaction",
-                        style: TextFontStyle.headline12w400CFFFFFFPoppins
-                            .copyWith(
-                              fontSize: 10.sp,
-                              color: AppColors.allPrimaryColor,
-                              fontWeight: FontWeight.w600,
-                            ),
+                        style: TextStyle(
+                          fontSize: 12.sp,
+                          color: context.reacti.brandAccent,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ],
                   ),
@@ -694,14 +695,18 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                     children: [
                       Text(
                         widget.time ?? "",
-                        style: TextFontStyle.headline14w600C333333Poppins
-                            .copyWith(fontSize: 9.sp, color: Colors.white54),
+                        style: TextStyle(
+                          fontSize: 11.sp,
+                          color: context.reacti.onBubbleOut.withValues(
+                            alpha: 0.6,
+                          ),
+                        ),
                       ),
                       SizedBox(width: 4.w),
                       widget.isLocal
                           ? MessageStatusTicks(
                             status: MessageTickStatus.sending,
-                            spinnerColor: Colors.white54,
+                            spinnerColor: context.reacti.onBubbleOut,
                             size: 11,
                           )
                           : ReactionSeenDot(
