@@ -872,6 +872,66 @@ void main() {
     expect(find.text('Reply'), findsNothing);
     expect(find.text('Forward'), findsNothing);
   });
+
+  // The sender's tracker under an ordinary (not one-time) sealed photo:
+  // Sealed -> Opened (live, from the read event) -> Reaction back.
+  group('seal tracker', () {
+    Chat mySealedPhoto() => _oneTimePhoto(mine: true).copyWith(oneTime: false);
+
+    testWidgets('starts at "Sealed" and moves to "Opened" when the peer opens '
+        'it', (tester) async {
+      await openChat(tester, [mySealedPhoto()]);
+
+      expect(find.byKey(const Key('seal-tracker')), findsOneWidget);
+      expect(_currentSealStep(tester), 'Sealed');
+
+      fakeRealtime.emit(
+        _FakeEvent('MessageReadEvent', {
+          'roomId': _roomId,
+          'userId': _peerUserId,
+          'messageId': _mediaId,
+        }),
+      );
+      await drain(tester);
+
+      expect(_currentSealStep(tester), 'Opened');
+    });
+
+    testWidgets(
+      'shows "Reaction back" once a reaction to it is in the thread',
+      (tester) async {
+        const url = 'https://example.invalid/seal-tracker/reaction.mp4';
+        await openChat(tester, [
+          _oneTimeReactionFromPeer(url).copyWith(oneTime: false),
+          mySealedPhoto().copyWith(isViewed: 1),
+        ]);
+
+        expect(_currentSealStep(tester), 'Reaction back');
+        await _stopPlayer(url);
+      },
+    );
+
+    testWidgets('a one-time photo keeps its own tile and gets no tracker', (
+      tester,
+    ) async {
+      await openChat(tester, [_oneTimePhoto(mine: true)]);
+
+      expect(find.byKey(const Key('seal-tracker')), findsNothing);
+    });
+  });
+}
+
+/// The label of the seal tracker's current step (the one with the lime dot).
+String _currentSealStep(WidgetTester tester) {
+  final step = find.ancestor(
+    of: find.byKey(const Key('seal-tracker-current')),
+    matching: find.byType(Row),
+  );
+  return tester
+      .widget<Text>(
+        find.descendant(of: step.first, matching: find.byType(Text)),
+      )
+      .data!;
 }
 
 /// Lets a test end with the video at [url] still open: a playing video

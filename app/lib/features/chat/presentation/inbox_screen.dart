@@ -45,6 +45,7 @@ import 'widget/message_edit_bar.dart';
 import 'widget/one_time_notice.dart';
 import 'widget/receiver_message_widget.dart';
 import 'widget/scroll_to_bottom_button.dart';
+import 'widget/sealed_status_tracker.dart';
 import 'widget/send_message_widget.dart';
 import 'widget/unblock_button.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
@@ -214,6 +215,27 @@ class _InboxScreenState extends State<InboxScreen>
     if (data.oneTimeScreenshot == true) return 'Screenshot attempt';
     if (data.messageType == 'reaction') return 'One-time reaction';
     return data.isSeen ? 'Opened' : oneTimeLabel(data.mediaType);
+  }
+
+  /// Where our own sent [data] media stands for the peer (see
+  /// [SealedStatusTracker]), or null when it gets no tracker: text,
+  /// reactions, and media still uploading.
+  ///
+  /// "Opened" is the message's viewed flag, which the live read event keeps
+  /// current, shown only while our read receipts are on (they are
+  /// reciprocal). "Reaction back" is a reaction in the thread replying to it.
+  SealStep? _sealStepOf(Chat data) {
+    if ((data.file ?? '').isEmpty ||
+        data.messageType == 'reaction' ||
+        data.isLocal == true) {
+      return null;
+    }
+    return sealStepFor(
+      opened: data.isSeen && _readReceiptsEnabled,
+      reacted: cList.any(
+        (m) => m.messageType == 'reaction' && m.replyTo?.id == data.id,
+      ),
+    );
   }
 
   /// Updates our own sent messages when the peer's read event arrives.
@@ -754,6 +776,7 @@ class _InboxScreenState extends State<InboxScreen>
                                 isEdited: data.isEdited == true,
                                 isForwarded: data.isForwarded == true,
                                 oneTimeLabel: _ownOneTimeLabel(data),
+                                sealStep: _sealStepOf(data),
                                 onLongPress: (position) {
                                   _showMessageMenu(
                                     context,

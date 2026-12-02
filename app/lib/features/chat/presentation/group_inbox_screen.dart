@@ -40,6 +40,7 @@ import 'widget/message_edit_bar.dart';
 import 'widget/message_thread_skeleton.dart';
 import 'widget/one_time_notice.dart';
 import 'widget/scroll_to_bottom_button.dart';
+import 'widget/sealed_status_tracker.dart';
 import 'widget/send_message_widget.dart';
 
 /// Full-screen group conversation view.
@@ -811,6 +812,27 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     );
   }
 
+  /// Where our own sent [data] media stands in the group (see
+  /// [SealedStatusTracker]), or null when it gets no tracker: text,
+  /// reactions, and media still uploading.
+  ///
+  /// "Opened" means at least one member opened it (the live viewed event
+  /// keeps that current), shown only while our read receipts are on.
+  /// "Reaction back" is a reaction in the thread replying to it.
+  SealStep? _sealStepOf(Message data) {
+    if ((data.file ?? '').isEmpty ||
+        data.messageType == 'reaction' ||
+        data.isLocal == true) {
+      return null;
+    }
+    return sealStepFor(
+      opened: data.seenByOthers && _readReceiptsEnabled,
+      reacted: cList.any(
+        (m) => m.messageType == 'reaction' && m.replyTo?.id == data.id,
+      ),
+    );
+  }
+
   /// Builds the bubble for [data]: ours on the right, others' on the left,
   /// with the full reaction / reply / menu wiring. Inside a cluster the
   /// reply quote is dropped ([inCluster]): the frame already shows which
@@ -855,6 +877,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                   ? data.seenByOthers
                   : data.seenByAll,
           oneTimeLabel: _ownOneTimeLabel(data),
+          sealStep: _sealStepOf(data),
           readReceiptsEnabled: _readReceiptsEnabled,
           isHighlighted: _highlightedMessageId == data.id,
           onReply: () => _replyToMessage(data),

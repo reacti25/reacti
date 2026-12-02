@@ -3,7 +3,6 @@
 // test/features/chat/widget/receiver_message_widget_test.dart and
 // patent_flow_interactive_test.dart.
 
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sealed_media_card.dart';
 

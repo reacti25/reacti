@@ -21,6 +21,7 @@ import '../full_screen_image_viewer.dart';
 import 'forwarded_label.dart';
 import 'message_status_ticks.dart';
 import 'one_time_notice.dart';
+import 'sealed_status_tracker.dart';
 import 'sender_reply_quote.dart';
 import 'sender_text_bubble.dart';
 
@@ -68,7 +69,13 @@ class SenderMessageWidget extends StatefulWidget {
     this.isEdited = false,
     this.isForwarded = false,
     this.oneTimeLabel,
+    this.sealStep,
   });
+
+  /// Where this sealed photo or video stands for its recipient, shown as a
+  /// small tracker under the media. Null shows no tracker (text, reactions,
+  /// one-time tiles, and media still uploading).
+  final SealStep? sealStep;
 
   /// Whether the sender has edited this message (shows an "edited" label).
   final bool isEdited;
@@ -506,6 +513,14 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                               ),
                             ),
                           ),
+                    if (widget.sealStep != null &&
+                        widget.oneTimeLabel == null &&
+                        hasFile &&
+                        widget.messageType != 'reaction')
+                      Padding(
+                        padding: EdgeInsets.only(right: 6.w, bottom: 8.h),
+                        child: SealedStatusTracker(step: widget.sealStep!),
+                      ),
                     if (hasMessage)
                       SenderTextBubble(
                         message: widget.message,
