@@ -1,0 +1,114 @@
+// Widget tests for ChatListRow, one conversation in the Chats list: the
+// unread emphasis (bold name, lime time, count badge) and the tap wiring.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reacti_app/common_widget/count_badge.dart';
+import 'package:reacti_app/features/chat/model/chat_list_response.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_list_row.dart';
+import 'package:reacti_app/theme/app_theme.dart';
+
+import '../../../../support/widget_harness.dart';
+
+void main() {
+  /// A group conversation with [unread] unseen items. A group keeps the test
+  /// off the network: its avatar falls back to a local people icon.
+  Chat chat({int unread = 0, String? lastMessage = 'see you Saturday'}) => Chat(
+    type: 'group',
+    id: 7,
+    name: 'Maya',
+    lastMessage: lastMessage,
+    lastMessageTime: '2m',
+    unreadCount: unread,
+  );
+
+  Future<void> pumpRow(
+    WidgetTester tester,
+    Chat c, {
+    VoidCallback? onTap,
+    VoidCallback? onLongPress,
+  }) => pumpInApp(
+    tester,
+    ChatListRow(chat: c, onTap: onTap ?? () {}, onLongPress: onLongPress),
+    theme: AppTheme.dark,
+  );
+
+  Finder badge() => find.byKey(const ValueKey('chat-row-unread-badge'));
+
+  testWidgets('unread: shows the server count in the lime badge', (
+    tester,
+  ) async {
+    await pumpRow(tester, chat(unread: 4));
+
+    expect(tester.widget<CountBadge>(badge()).count, 4);
+    expect(find.text('4'), findsOneWidget);
+  });
+
+  testWidgets('unread: name is bold and the time is lime', (tester) async {
+    await pumpRow(tester, chat(unread: 1));
+
+    expect(
+      tester.widget<Text>(find.text('Maya')).style?.fontWeight,
+      FontWeight.w700,
+    );
+    expect(
+      tester.widget<Text>(find.text('2m')).style?.color,
+      ReactiColors.dark.brandAccent,
+    );
+  });
+
+  testWidgets('read: no badge number, semibold name, grey time', (
+    tester,
+  ) async {
+    await pumpRow(tester, chat());
+
+    expect(find.text('0'), findsNothing);
+    expect(
+      tester.widget<Text>(find.text('Maya')).style?.fontWeight,
+      FontWeight.w600,
+    );
+    expect(
+      tester.widget<Text>(find.text('2m')).style?.color,
+      ReactiColors.dark.textSecondary,
+    );
+  });
+
+  testWidgets('uses the type scale: name 17, preview 15', (tester) async {
+    await pumpRow(tester, chat());
+
+    final name = tester.widget<Text>(find.text('Maya')).style!.fontSize!;
+    final preview =
+        tester.widget<Text>(find.text('see you Saturday')).style!.fontSize!;
+    // .sp scales both by the same factor, so compare the ratio.
+    expect(name / preview, closeTo(17 / 15, 0.001));
+  });
+
+  testWidgets('a chat with no messages yet shows the starter preview', (
+    tester,
+  ) async {
+    await pumpRow(tester, chat(lastMessage: null));
+    expect(find.text(ChatListRow.emptyPreview), findsOneWidget);
+  });
+
+  testWidgets('tap and long-press reach the callbacks', (tester) async {
+    var taps = 0;
+    var holds = 0;
+    await pumpRow(
+      tester,
+      chat(),
+      onTap: () => taps++,
+      onLongPress: () => holds++,
+    );
+
+    await tester.tap(find.text('Maya'));
+    await tester.longPress(find.text('Maya'));
+    expect(taps, 1);
+    expect(holds, 1);
+  });
+
+  testWidgets('the skeleton row lays out without errors', (tester) async {
+    await pumpInApp(tester, const ChatListRowSkeleton(), theme: AppTheme.dark);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ChatListRowSkeleton), findsOneWidget);
+  });
+}

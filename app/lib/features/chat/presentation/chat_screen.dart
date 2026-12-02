@@ -2,13 +2,13 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:reacti_app/common_widget/custom_network_image.dart';
-import 'package:reacti_app/common_widget/group_avatar.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/pending_reactions.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/features/chat/model/chat_list_response.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_list_row.dart';
 import 'package:reacti_app/features/profile/model/profile_response.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
@@ -418,82 +418,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         if (asyncSnapshot.connectionState == ConnectionState.waiting) {
           return ListView.builder(
             physics: BouncingScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+            padding: _listPadding(context),
             itemCount: 10, // number of shimmer items
-            itemBuilder: (context, index) {
-              return Container(
-                margin: EdgeInsets.only(bottom: 14.h),
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
-                decoration: BoxDecoration(
-                  color: context.reacti.card,
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Shimmer.fromColors(
-                  baseColor: context.reacti.surfaceVariant,
-                  highlightColor: context.reacti.hairline,
-                  child: Row(
-                    spacing: 10.w,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Avatar
-                      ClipOval(
-                        child: Container(
-                          height: 40.h,
-                          width: 40.w,
-                          decoration: BoxDecoration(
-                            color: context.reacti.surfaceVariant,
-                          ),
-                        ),
-                      ),
-
-                      // Texts
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Name shimmer
-                            Container(
-                              height: 18.h,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: context.reacti.surfaceVariant,
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                            ),
-                            SizedBox(height: 6.h),
-
-                            // Last message shimmer
-                            Container(
-                              height: 14.h,
-                              width: MediaQuery.of(context).size.width * 0.5,
-                              decoration: BoxDecoration(
-                                color: context.reacti.surfaceVariant,
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Time shimmer
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Container(
-                            height: 14.h,
-                            width: 40.w,
-                            decoration: BoxDecoration(
-                              color: context.reacti.surfaceVariant,
-                              borderRadius: BorderRadius.circular(6.r),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+            itemBuilder: (context, index) => const ChatListRowSkeleton(),
           );
         } else if (asyncSnapshot.hasData) {
           ChatListResponse response = asyncSnapshot.data;
@@ -514,143 +441,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               )
               : ListView.builder(
                 physics: BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+                padding: _listPadding(context),
                 itemCount: displayed.length,
                 itemBuilder: (context, index) {
                   final data = displayed[index];
-                  final row = Container(
-                    margin: EdgeInsets.only(bottom: 14.h),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 10.w,
-                      vertical: 10.h,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10.r),
-                      color: context.reacti.card,
-                      boxShadow: context.reacti.cardShadow,
-                    ),
-                    child: InkWell(
-                      // Long-press to delete, the same gesture that opens the
-                      // action menu on a message. Groups are excluded: you
-                      // leave a group rather than delete it, and that lives on
-                      // the group's own screen.
-                      onLongPress:
-                          data.type == "group"
-                              ? null
-                              : () => _confirmAndDeleteChat(data),
-                      onTap: () {
-                        if (data.type == "group") {
-                          log("Room Id is =====> ${data.id}");
-                          getGroupInboxRx
-                              .getGroupInboxMessage(id: data.id ?? 0)
-                              .waitingForSuccess()
-                              .then((success) {
-                                if (success) {
-                                  // Refresh on return so the unseen counts /
-                                  // Unseen filter update once the thread is
-                                  // opened (the backend marks it read).
-                                  NavigationService.navigateToWithArgs(
-                                    Routes.groupInboxRoute,
-                                    {
-                                      'roomId': data.roomId,
-                                      'name': data.name ?? "",
-                                      'groupImage': data.avatar ?? "",
-                                    },
-                                  ).then((_) => getAllChatRx.getAllChat());
-                                }
-                              });
-                        } else {
-                          getInboxMessageRx
-                              .getInboxMessage(id: data.id!)
-                              .waitingForSuccess()
-                              .then((success) {
-                                // Refresh on return so unseen counts update.
-                                NavigationService.navigateToWithArgs(
-                                  Routes.inboxRoute,
-                                  {
-                                    'id': data.id,
-                                    'roomId': data.roomId,
-                                    'name': data.name ?? "",
-                                    'image': data.avatar ?? "",
-                                  },
-                                ).then((_) => getAllChatRx.getAllChat());
-                              });
-                        }
-                      },
-                      child: Row(
-                        spacing: 12.w,
-                        children: [
-                          // Groups with no uploaded picture show a people icon
-                          // rather than the 1:1 stock fallback.
-                          data.type == "group"
-                              ? GroupAvatar(url: data.avatar, size: 40.w)
-                              : ClipOval(
-                                child: CustomNetworkImage(
-                                  height: 40.h,
-                                  width: 40.w,
-                                  urls:
-                                      data.avatar ??
-                                      "https://images.unsplash.com/photo-1678286742832-26543bb49959?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=688",
-                                ),
-                              ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 4.h,
-                              children: [
-                                Text(
-                                  data.name ?? "",
-                                  style: TextFontStyle
-                                      .headline16w500CFFFFFFPoppins
-                                      .copyWith(
-                                        fontSize: 18.sp,
-                                        color: context.reacti.textPrimary,
-                                      ),
-                                ),
-
-                                Text(
-                                  data.lastMessage ?? "Start Conversation...",
-                                  style: TextFontStyle
-                                      .headline14w400CCCCCCCPoppins
-                                      .copyWith(
-                                        color: context.reacti.textSecondary,
-                                      ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            // spacing: 4.h,
-                            children: [
-                              Text(
-                                data.lastMessageTime ?? "",
-                                style: TextFontStyle
-                                    .headline14w400CCCCCCCPoppins
-                                    .copyWith(
-                                      color: context.reacti.textSecondary,
-                                    ),
-                              ),
-                              // Container(
-                              //   padding: EdgeInsets.all(6.sp),
-                              //   decoration: BoxDecoration(
-                              //     shape: BoxShape.circle,
-                              //     color: AppColors.allPrimaryColor,
-                              //   ),
-                              //   child: Text(
-                              //     "2",
-                              //     style: TextFontStyle
-                              //         .headline14w400CCCCCCCPoppins
-                              //         .copyWith(color: Color(0xFF333333)),
-                              //   ),
-                              // ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                  final row = ChatListRow(
+                    chat: data,
+                    onTap: () => _openChat(data),
+                    // Long-press to delete, the same gesture that opens the
+                    // action menu on a message. Groups are excluded: you
+                    // leave a group rather than delete it, and that lives on
+                    // the group's own screen.
+                    onLongPress:
+                        data.type == "group"
+                            ? null
+                            : () => _confirmAndDeleteChat(data),
                   );
 
                   // The step after "Send my first Reacti" for anyone who
@@ -680,6 +485,48 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         }
       },
     );
+  }
+
+  /// Padding for the conversation list (and its shimmer): rows run edge to
+  /// edge, and the bottom clears the floating nav bar, which the shell draws
+  /// over the body (it reports its height as bottom padding).
+  EdgeInsets _listPadding(BuildContext context) => EdgeInsets.only(
+    top: 4.h,
+    bottom: MediaQuery.paddingOf(context).bottom + 16.h,
+  );
+
+  /// Opens the conversation behind [data]: loads its thread first, then
+  /// pushes the 1:1 or group inbox, and refreshes the list on return.
+  void _openChat(Chat data) {
+    if (data.type == "group") {
+      log("Room Id is =====> ${data.id}");
+      getGroupInboxRx
+          .getGroupInboxMessage(id: data.id ?? 0)
+          .waitingForSuccess()
+          .then((success) {
+            if (success) {
+              // Refresh on return so the unseen counts / Unseen filter update
+              // once the thread is opened (the backend marks it read).
+              NavigationService.navigateToWithArgs(Routes.groupInboxRoute, {
+                'roomId': data.roomId,
+                'name': data.name ?? "",
+                'groupImage': data.avatar ?? "",
+              }).then((_) => getAllChatRx.getAllChat());
+            }
+          });
+    } else {
+      getInboxMessageRx.getInboxMessage(id: data.id!).waitingForSuccess().then((
+        success,
+      ) {
+        // Refresh on return so unseen counts update.
+        NavigationService.navigateToWithArgs(Routes.inboxRoute, {
+          'id': data.id,
+          'roomId': data.roomId,
+          'name': data.name ?? "",
+          'image': data.avatar ?? "",
+        }).then((_) => getAllChatRx.getAllChat());
+      });
+    }
   }
 
   /// Confirms, then deletes the whole conversation with [chat].

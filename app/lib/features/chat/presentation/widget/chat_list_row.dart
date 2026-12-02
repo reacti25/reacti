@@ -1,0 +1,222 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:reacti_app/common_widget/count_badge.dart';
+import 'package:reacti_app/common_widget/custom_network_image.dart';
+import 'package:reacti_app/common_widget/group_avatar.dart';
+import 'package:reacti_app/features/chat/model/chat_list_response.dart';
+import 'package:reacti_app/theme/app_theme.dart';
+import 'package:reacti_app/theme/reacti_scale.dart';
+import 'package:shimmer/shimmer.dart';
+
+/// One conversation in the Chats list: avatar, name, time, preview and an
+/// unread count.
+///
+/// A flat row on the canvas (no card) about 72 px tall, with a 52 px round
+/// avatar and a hairline under the text column, the way iOS and WhatsApp
+/// lists read. When [chat] has unseen items the name turns bold, the time
+/// turns brand-lime and a lime [CountBadge] shows `unreadCount`, the number
+/// the server already sends per conversation.
+///
+/// The row only draws; what a tap or long-press does stays with the screen.
+class ChatListRow extends StatelessWidget {
+  /// Creates a row for [chat].
+  const ChatListRow({
+    super.key,
+    required this.chat,
+    required this.onTap,
+    this.onLongPress,
+  });
+
+  /// The conversation this row shows.
+  final Chat chat;
+
+  /// Opens the conversation.
+  final VoidCallback onTap;
+
+  /// Optional long-press action (delete for 1:1 chats); null disables it.
+  final VoidCallback? onLongPress;
+
+  /// Avatar diameter, before `.r` scaling.
+  static const double avatarSize = 52;
+
+  /// Minimum row height, before `.h` scaling. A minimum, not a fixed height,
+  /// so large accessibility text grows the row instead of clipping it.
+  static const double minHeight = 72;
+
+  /// Shown when a conversation has no messages yet.
+  static const String emptyPreview = 'Start Conversation...';
+
+  @override
+  Widget build(BuildContext context) {
+    final unread = chat.unreadCount > 0;
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: EdgeInsetsDirectional.only(start: 16.w),
+        child: Row(
+          spacing: 12.w,
+          children: [
+            _ChatAvatar(chat: chat),
+            Expanded(child: _RowText(chat: chat, unread: unread)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// The round avatar: the group picture (or people icon) for groups, the
+/// person's photo for 1:1 chats.
+class _ChatAvatar extends StatelessWidget {
+  /// Creates the avatar for [chat].
+  const _ChatAvatar({required this.chat});
+
+  /// The conversation whose picture is shown.
+  final Chat chat;
+
+  /// Stock fallback for a 1:1 chat that sent no avatar; kept from the old row
+  /// so this redesign does not change which picture anyone sees.
+  static const String _fallbackAvatar =
+      "https://images.unsplash.com/photo-1678286742832-26543bb49959?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=688";
+
+  @override
+  Widget build(BuildContext context) {
+    final size = ChatListRow.avatarSize.r;
+    if (chat.type == "group") {
+      return GroupAvatar(url: chat.avatar, size: size);
+    }
+    return ClipOval(
+      child: CustomNetworkImage(
+        height: size,
+        width: size,
+        urls: chat.avatar ?? _fallbackAvatar,
+      ),
+    );
+  }
+}
+
+/// The text column: name and time on top, preview and badge below, with a
+/// hairline under it (the separator starts at the text, not the screen edge).
+class _RowText extends StatelessWidget {
+  /// Creates the text column for [chat]; [unread] switches on the emphasis.
+  const _RowText({required this.chat, required this.unread});
+
+  /// The conversation whose name, time and preview are shown.
+  final Chat chat;
+
+  /// Whether the conversation has unseen items.
+  final bool unread;
+
+  @override
+  Widget build(BuildContext context) {
+    final reacti = context.reacti;
+    return Container(
+      constraints: BoxConstraints(minHeight: ChatListRow.minHeight.h),
+      padding: EdgeInsetsDirectional.only(end: 16.w, top: 8.h, bottom: 8.h),
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: reacti.hairline, width: 0.5)),
+      ),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 3.h,
+        children: [
+          Row(
+            spacing: 8.w,
+            children: [
+              Expanded(
+                child: Text(
+                  chat.name ?? "",
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ReactiType.listName.copyWith(
+                    color: reacti.textPrimary,
+                    fontWeight: unread ? FontWeight.w700 : FontWeight.w600,
+                  ),
+                ),
+              ),
+              Text(
+                chat.lastMessageTime ?? "",
+                style: ReactiType.meta.copyWith(
+                  color: unread ? reacti.brandAccent : reacti.textSecondary,
+                  fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+          Row(
+            spacing: 6.w,
+            children: [
+              Expanded(
+                child: Text(
+                  chat.lastMessage ?? ChatListRow.emptyPreview,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: ReactiType.preview.copyWith(
+                    // Unread previews read a step brighter, like the name.
+                    color: unread ? reacti.textPrimary : reacti.textSecondary,
+                  ),
+                ),
+              ),
+              CountBadge(
+                key: const ValueKey('chat-row-unread-badge'),
+                count: chat.unreadCount,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A shimmering placeholder with the same shape as [ChatListRow], shown while
+/// the chat list loads so the rows do not jump when the data lands.
+class ChatListRowSkeleton extends StatelessWidget {
+  /// Creates one placeholder row.
+  const ChatListRowSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final reacti = context.reacti;
+    return Shimmer.fromColors(
+      baseColor: reacti.surfaceVariant,
+      highlightColor: reacti.outline,
+      child: SizedBox(
+        height: ChatListRow.minHeight.h,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(start: 16.w, end: 16.w),
+          child: Row(
+            spacing: 12.w,
+            children: [
+              _bar(reacti, ChatListRow.avatarSize.r, ChatListRow.avatarSize.r),
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 8.h,
+                  children: [
+                    _bar(reacti, 140.w, 16.h),
+                    _bar(reacti, 200.w, 13.h),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// A fully rounded grey block of [width] x [height]: a circle when square
+  /// (the avatar), a pill otherwise (a line of text).
+  Widget _bar(ReactiColors reacti, double width, double height) => Container(
+    width: width,
+    height: height,
+    decoration: BoxDecoration(
+      color: reacti.surfaceVariant,
+      borderRadius: BorderRadius.circular(ReactiRadius.pill),
+    ),
+  );
+}
