@@ -8,6 +8,7 @@ import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
 import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
+import 'package:reacti_app/theme/reacti_scale.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -26,10 +27,13 @@ import 'one_time_notice.dart';
 /// forwarding upload progress through [onProgress] and completion through
 /// [onSuccess]. Used by [InboxScreen] and [GroupInboxScreen].
 ///
-/// The staged-media preview lives *inside* the composer container (attached
-/// to the input row), not floating above it, so a picked-but-unsent image
-/// can't be mistaken for an already-sent message. The send button lights up
-/// (filled accent) whenever there is something to send.
+/// Laid out as in the refresh mockup: a round attach button, a pill-shaped
+/// field with a camera shortcut at its end, and a round send button that is
+/// lime with a black arrow when there is something to send, grey otherwise.
+///
+/// The staged-media preview lives *inside* the composer container, on its
+/// own card above the input row, not floating over the thread, so a
+/// picked-but-unsent image can't be mistaken for an already-sent message.
 class SendMessageWidget extends StatefulWidget {
   /// Creates the message composer.
   ///
@@ -49,6 +53,7 @@ class SendMessageWidget extends StatefulWidget {
     this.blockSendWhenViolated = false,
     this.file,
     this.onTapMedia,
+    this.onTapCamera,
     this.showAttachTourMark = false,
     this.type,
     this.image,
@@ -75,6 +80,11 @@ class SendMessageWidget extends StatefulWidget {
 
   /// Invoked when the attachment button is tapped.
   final VoidCallback? onTapMedia;
+
+  /// Invoked by the camera shortcut at the end of the text field, which
+  /// opens the camera straight away (the attach sheet still offers it too).
+  /// Null hides the shortcut.
+  final VoidCallback? onTapCamera;
 
   /// Whether the attachment button carries the first-run coach mark.
   ///
@@ -125,9 +135,9 @@ class SendMessageWidget extends StatefulWidget {
 /// State for [SendMessageWidget]; builds the composer UI and handles the
 /// send action.
 class _SendMessageWidgetState extends State<SendMessageWidget> {
-  /// Builds the composer container: an optional staged-attachment preview
+  /// Builds the composer container: an optional staged-attachment card
   /// directly above the input row (attachment button, text field, send
-  /// button), all inside one rounded surface so they read as a single unit.
+  /// button).
   ///
   /// Rebuilt via a merged [Listenable] on the text controller and the shared
   /// attachment notifiers, so the preview and the send button's lit/resting
@@ -156,30 +166,12 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
 
           return Container(
             key: const Key('composer_container'),
-            decoration: BoxDecoration(
-              color: context.reacti.card,
-              borderRadius: BorderRadius.circular(20.r),
-            ),
-            padding: EdgeInsets.all(6.sp),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (stagedFile != null)
-                  _StagedAttachmentPreview(
-                    file: stagedFile,
-                    isVideo: isVideo,
-                    onRemove: _clearAttachment,
-                  ),
-                // Says in words what the lit "1" button means.
-                if (stagedFile != null && (widget.oneTime?.value ?? false))
-                  Padding(
-                    padding: EdgeInsets.only(left: 6.w, bottom: 4.h),
-                    child: const OneTimeNotice(
-                      key: Key('one-time-staged'),
-                      label: 'Will be sent as one-time',
-                    ),
-                  ),
+                  _buildStagedCard(stagedFile, isVideo: isVideo),
                 _buildInputRow(
                   canSend: canSend,
                   offerOneTime: stagedFile != null,
@@ -188,6 +180,39 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
             ),
           );
         },
+      ),
+    );
+  }
+
+  /// The staged attachment on its own card above the input row, with the
+  /// one-time notice under it when the "1" is lit.
+  Widget _buildStagedCard(XFile stagedFile, {required bool isVideo}) {
+    return Container(
+      margin: EdgeInsets.only(bottom: 8.h),
+      padding: EdgeInsets.all(6.sp),
+      decoration: BoxDecoration(
+        color: context.reacti.card,
+        borderRadius: BorderRadius.circular(ReactiRadius.large.r),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _StagedAttachmentPreview(
+            file: stagedFile,
+            isVideo: isVideo,
+            onRemove: _clearAttachment,
+          ),
+          // Says in words what the lit "1" button means.
+          if (widget.oneTime?.value ?? false)
+            Padding(
+              padding: EdgeInsets.only(left: 6.w, bottom: 4.h),
+              child: const OneTimeNotice(
+                key: Key('one-time-staged'),
+                label: 'Will be sent as one-time',
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -216,7 +241,7 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     final button = _buildAttachmentIcon();
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 4.h),
+      padding: EdgeInsets.symmetric(vertical: 2.h),
       child:
           widget.showAttachTourMark
               ? TourMark(
@@ -234,16 +259,21 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// The attachment icon itself, without any coach-mark wrapping.
+  /// The attachment icon itself, without any coach-mark wrapping: a 44 pt
+  /// round button on the card colour.
   Widget _buildAttachmentIcon() {
-    return SizedBox(
+    return Semantics(
+      button: true,
+      label: 'Attach a photo or video',
       child: GestureDetector(
         onTap: widget.onTapMedia,
         child: Container(
-          padding: EdgeInsets.all(12.sp),
+          width: 44.w,
+          height: 44.w,
+          alignment: Alignment.center,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: context.reacti.surfaceVariant,
+            color: context.reacti.card,
           ),
           child: SvgPicture.asset(
             Assets.icons.attachmentIcon,
@@ -261,72 +291,98 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// The multiline message text field, with the one-time "1" button at its
-  /// end when [offerOneTime] and the chat offers one-time media.
+  /// The multiline message text field: a borderless pill on the card colour.
+  /// Its end holds the one-time "1" button when [offerOneTime] and the chat
+  /// offers one-time media, otherwise the camera shortcut.
   Widget _buildTextField({required bool offerOneTime}) {
-    final oneTime = offerOneTime ? widget.oneTime : null;
+    // Every state's border is set explicitly: the theme's enabledBorder
+    // would otherwise draw a hairline around the pill.
+    final pill = OutlineInputBorder(
+      borderRadius: BorderRadius.circular(ReactiRadius.pill),
+      borderSide: BorderSide.none,
+    );
     return TextFormField(
       controller: widget.messageController,
       decoration: InputDecoration(
-        suffixIcon:
-            oneTime == null
-                ? null
-                : OneTimeToggle(
-                  armed: oneTime,
-                  tourKey: FirstRunTour.oneTimeComposerKey,
-                ),
-        contentPadding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-        hintText: "Type a message...",
-        hintStyle: TextFontStyle.headline16w400CFFFFFFPoppins.copyWith(
-          fontSize: 14.sp,
-          color: context.reacti.textTertiary,
+        filled: true,
+        fillColor: context.reacti.card,
+        suffixIcon: _buildFieldEnd(offerOneTime: offerOneTime),
+        contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+        hintText: "Message",
+        hintStyle: ReactiType.chatBody.copyWith(
+          color: context.reacti.textSecondary,
         ),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18.r),
-          borderSide: BorderSide(color: context.reacti.hairline),
-        ),
-        enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18.r),
-          borderSide: BorderSide(color: context.reacti.hairline),
-        ),
-        focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(18.r),
-          borderSide: BorderSide(color: context.reacti.brandAccent),
-        ),
+        border: pill,
+        enabledBorder: pill,
+        focusedBorder: pill,
       ),
       maxLines: 3,
       minLines: 1,
       textInputAction: TextInputAction.newline,
-      style: TextFontStyle.headline14w500CFFFFFFPoppins.copyWith(
-        color: context.reacti.textPrimary,
+      style: ReactiType.chatBody.copyWith(color: context.reacti.textPrimary),
+    );
+  }
+
+  /// What sits at the end of the text field. While media is staged
+  /// ([offerOneTime]): the one-time "1" toggle if the chat offers it, else
+  /// nothing (a second capture would only replace the staged one). With
+  /// nothing staged: the camera shortcut, if there is a handler.
+  Widget? _buildFieldEnd({required bool offerOneTime}) {
+    if (offerOneTime) {
+      final oneTime = widget.oneTime;
+      return oneTime == null
+          ? null
+          : OneTimeToggle(
+            armed: oneTime,
+            tourKey: FirstRunTour.oneTimeComposerKey,
+          );
+    }
+    if (widget.onTapCamera == null) return null;
+    return IconButton(
+      key: const Key('composer_camera_button'),
+      tooltip: 'Camera',
+      onPressed: widget.onTapCamera,
+      icon: Icon(
+        Icons.photo_camera_outlined,
+        size: 22.sp,
+        color: context.reacti.textSecondary,
       ),
     );
   }
 
-  /// The send button. Filled with the accent colour when [canSend] (something
-  /// staged or typed), resting grey otherwise — so it visibly signals that an
-  /// action is still required to actually send the staged media.
+  /// The 44 pt round send button with an up arrow. Lime with a black arrow
+  /// when [canSend] (something staged or typed), resting grey otherwise, so
+  /// it visibly signals that an action is still required to actually send
+  /// the staged media.
   Widget _buildSendButton({required bool canSend}) {
-    return InkWell(
-      onTap: _handleSend,
-      customBorder: const CircleBorder(),
-      child: Container(
-        key: const Key('composer_send_button'),
-        padding: EdgeInsets.all(12.sp),
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color:
-              canSend
-                  ? context.reacti.brandFill
-                  : context.reacti.surfaceVariant,
-        ),
-        child: SvgPicture.asset(
-          Assets.icons.sendIcon,
-          width: 16.w,
-          // Tint the glyph dark so it stays legible on the lit accent fill.
-          colorFilter: ColorFilter.mode(
-            canSend ? context.reacti.onBrandFill : context.reacti.iconPrimary,
-            BlendMode.srcIn,
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 2.h),
+      child: Semantics(
+        button: true,
+        label: 'Send',
+        child: InkWell(
+          onTap: _handleSend,
+          customBorder: const CircleBorder(),
+          child: Container(
+            key: const Key('composer_send_button'),
+            width: 44.w,
+            height: 44.w,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color:
+                  canSend
+                      ? context.reacti.brandFill
+                      : context.reacti.surfaceVariant,
+            ),
+            child: Icon(
+              Icons.arrow_upward_rounded,
+              size: 22.sp,
+              color:
+                  canSend
+                      ? context.reacti.onBrandFill
+                      : context.reacti.textSecondary,
+            ),
           ),
         ),
       ),

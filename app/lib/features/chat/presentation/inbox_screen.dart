@@ -1004,6 +1004,7 @@ class _InboxScreenState extends State<InboxScreen>
                         onTapMedia: () {
                           showMediaPicker(context);
                         },
+                        onTapCamera: () => openCamera(context),
                         isGroup: false,
                         // image: ValueNotifier<List<AssetEntity>>([]),
                       ),

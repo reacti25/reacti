@@ -1257,6 +1257,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                         onTapMedia: () {
                           showMediaPicker(context);
                         },
+                        onTapCamera: () => openCamera(context),
                         isGroup: true,
                         oneTime: oneTimeChoice,
                         onSend: (text, file, mediaType, tempId) {
