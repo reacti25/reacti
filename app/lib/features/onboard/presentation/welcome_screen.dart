@@ -18,7 +18,7 @@ import 'package:flutter_svg/svg.dart';
 ///
 /// Visual refresh (Phase C): the logo, a two-line headline, one short
 /// paragraph saying what happens when a friend opens your photo, then a lime
-/// primary button and a plain text button. Every colour comes from the theme,
+/// "Create account" button and a plain "I already have an account" one. Every colour comes from the theme,
 /// so the headline reads on the light canvas too (it used to be fixed white).
 class WelcomeScreen extends StatelessWidget {
   /// Creates the welcome screen.
@@ -39,18 +39,27 @@ class WelcomeScreen extends StatelessWidget {
       'Photos arrive sealed. When a friend opens one, their front camera '
       'records a short reaction and sends it back to you.';
 
-  /// Leaves the welcome screen.
+  /// Leaves the welcome screen for the login screen ("I already have an
+  /// account").
   ///
   /// From login it only pops back. As first run it marks first run over (the
-  /// moment the user chooses to continue) and goes to the login screen, the
-  /// same place for both buttons: signing up starts from there too.
-  void _continue(BuildContext context) {
+  /// moment the user chooses to continue) and makes login the bottom screen.
+  void _logIn(BuildContext context) {
     if (fromLogin) {
       Navigator.of(context).pop();
       return;
     }
     appData.write(kKeyIsFirstTime, false);
     NavigationService.navigateToReplacementUntil(Routes.loginScreen);
+  }
+
+  /// Leaves the welcome screen for sign up ("Create account").
+  ///
+  /// Sign up opens on top of login, the same stack the login screen's own
+  /// "Sign up" link builds, so Back from sign up lands on login.
+  void _createAccount(BuildContext context) {
+    _logIn(context);
+    NavigationService.navigateTo(Routes.signupScreen);
   }
 
   @override
@@ -111,8 +120,12 @@ class WelcomeScreen extends StatelessWidget {
                             fontWeight: FontWeight.w600,
                           ),
                         ),
-                        onPressed: () => _continue(context),
-                        child: Text(fromLogin ? 'Got it' : 'Get started'),
+                        onPressed:
+                            () =>
+                                fromLogin
+                                    ? _logIn(context)
+                                    : _createAccount(context),
+                        child: Text(fromLogin ? 'Got it' : 'Create account'),
                       ),
                     ),
                     // An explainer opened from login needs no second way out.
@@ -127,7 +140,7 @@ class WelcomeScreen extends StatelessWidget {
                               fontWeight: FontWeight.w600,
                             ),
                           ),
-                          onPressed: () => _continue(context),
+                          onPressed: () => _logIn(context),
                           child: const Text('I already have an account'),
                         ),
                       ),

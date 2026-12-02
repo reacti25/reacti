@@ -2,7 +2,7 @@
 // docs/PLAN-onboarding-walkthrough-2026-08-15.md), which replaced the
 // three-slide onboarding carousel.
 //
-// The only real logic here is the first-run flag: if "Get started" fails to
+// The only real logic here is the first-run flag: if a button fails to
 // clear kKeyIsFirstTime the app shows this screen on every launch forever,
 // and if it clears the flag when opened from login as an explainer, a user
 // who has not signed up yet silently loses their first-run routing.
@@ -57,7 +57,7 @@ void main() {
 
     expect(find.textContaining('real reaction'), findsOneWidget);
     expect(find.text(WelcomeScreen.explainer), findsOneWidget);
-    expect(find.text('Get started'), findsOneWidget);
+    expect(find.text('Create account'), findsOneWidget);
     expect(find.text('I already have an account'), findsOneWidget);
   });
 
@@ -72,9 +72,15 @@ void main() {
     expect(explainer.style?.color, ReactiColors.light.textSecondary);
   });
 
-  testWidgets('both buttons end first run and leave for login', (tester) async {
+  testWidgets('each button ends first run and opens its own screen', (
+    tester,
+  ) async {
     _phoneSize(tester);
-    for (final label in ['Get started', 'I already have an account']) {
+    const screens = {
+      'Create account': 'signup screen',
+      'I already have an account': 'login screen',
+    };
+    for (final MapEntry(key: label, value: screen) in screens.entries) {
       await appData.write(kKeyIsFirstTime, true);
       // A fresh app per button: the navigator is still on login otherwise.
       await tester.pumpWidget(const SizedBox());
@@ -84,7 +90,10 @@ void main() {
           builder:
               (_, _) => MaterialApp(
                 navigatorKey: NavigationService.navigatorKey,
-                routes: {Routes.loginScreen: (_) => const Text('login screen')},
+                routes: {
+                  Routes.loginScreen: (_) => const Text('login screen'),
+                  Routes.signupScreen: (_) => const Text('signup screen'),
+                },
                 home: const WelcomeScreen(),
               ),
         ),
@@ -95,8 +104,34 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(appData.read(kKeyIsFirstTime), isFalse, reason: label);
-      expect(find.text('login screen'), findsOneWidget, reason: label);
+      expect(find.text(screen), findsOneWidget, reason: label);
     }
+  });
+
+  testWidgets('Back from Create account lands on login', (tester) async {
+    _phoneSize(tester);
+    await tester.pumpWidget(
+      ScreenUtilInit(
+        designSize: const Size(375, 812),
+        builder:
+            (_, _) => MaterialApp(
+              navigatorKey: NavigationService.navigatorKey,
+              routes: {
+                Routes.loginScreen: (_) => const Text('login screen'),
+                Routes.signupScreen: (_) => const Text('signup screen'),
+              },
+              home: const WelcomeScreen(),
+            ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    NavigationService.navigatorKey.currentState!.pop();
+    await tester.pumpAndSettle();
+
+    expect(find.text('login screen'), findsOneWidget);
   });
 
   testWidgets('opened from login it reads as an explainer, not a gate', (
@@ -105,7 +140,7 @@ void main() {
     await _pump(tester, const WelcomeScreen(fromLogin: true));
 
     expect(find.text('Got it'), findsOneWidget);
-    expect(find.text('Get started'), findsNothing);
+    expect(find.text('Create account'), findsNothing);
     expect(find.text('I already have an account'), findsNothing);
   });
 
