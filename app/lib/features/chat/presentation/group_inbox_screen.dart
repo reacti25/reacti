@@ -34,6 +34,7 @@ import 'widget/chat_app_bar_title.dart';
 import 'widget/chat_reply_banner.dart';
 import 'widget/delete_choice_sheet.dart';
 import 'widget/group_reaction_cluster.dart';
+import 'widget/reactions_waiting_strip.dart';
 import 'widget/message_action_menu.dart';
 import 'widget/message_details_sheet.dart';
 import 'widget/message_edit_bar.dart';
@@ -1032,44 +1033,6 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   void _reloadThread() =>
       getGroupInboxRx.getGroupInboxMessage(id: widget.roomId, limit: _pageSize);
 
-  /// React-to-unlock strip (Feature 6): shown under a received original whose
-  /// other members' reactions are still hidden. The sealed media above is the
-  /// "Open and react" trigger — opening it (existing patent path) records the
-  /// viewer's reaction and, on the next fetch, unlocks everyone else's.
-  Widget _reactionLockStrip(int waiting) {
-    final label = '🔒 $waiting reaction${waiting == 1 ? '' : 's'} waiting';
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return Container(
-      margin: EdgeInsets.only(top: 4.h, bottom: 8.h),
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-      decoration: BoxDecoration(
-        color: onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-              color: onSurface,
-            ),
-          ),
-          SizedBox(height: 2.h),
-          Text(
-            'Reacting to the original is the only way in.',
-            style: TextStyle(
-              fontSize: 11.sp,
-              color: onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Builds the group conversation screen: an app bar that opens group
   /// details, a stream-driven message list, the reply banner, the composer
   /// and a scroll-to-bottom button.
@@ -1202,7 +1165,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                             ],
                             footer:
                                 reactionsLocked
-                                    ? _reactionLockStrip(data.reactionsWaiting)
+                                    ? ReactionsWaitingStrip(
+                                      waiting: data.reactionsWaiting,
+                                      mediaType: data.mediaType,
+                                    )
                                     : null,
                           );
                         },
