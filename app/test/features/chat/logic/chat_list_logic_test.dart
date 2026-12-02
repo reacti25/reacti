@@ -2,39 +2,14 @@
 //
 // FP2 of the frontend refactor extracts side-effect-free logic out of
 // the fat chat widgets into testable units. This file tests the first
-// such extraction from ChatScreen: the time-based greeting and the
-// chat-name filter.
+// such extraction from ChatScreen: the chat-name filter (the time-based
+// greeting it also held left with the old header in the visual refresh).
 
 import 'package:reacti_app/features/chat/logic/chat_list_logic.dart';
 import 'package:reacti_app/features/chat/model/chat_list_response.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  group('timeBasedGreeting', () {
-    test('returns Good Morning for 05:00–11:59', () {
-      expect(timeBasedGreeting(5), 'Good Morning');
-      expect(timeBasedGreeting(8), 'Good Morning');
-      expect(timeBasedGreeting(11), 'Good Morning');
-    });
-
-    test('returns Good Afternoon for 12:00–16:59', () {
-      expect(timeBasedGreeting(12), 'Good Afternoon');
-      expect(timeBasedGreeting(16), 'Good Afternoon');
-    });
-
-    test('returns Good Evening for 17:00–20:59', () {
-      expect(timeBasedGreeting(17), 'Good Evening');
-      expect(timeBasedGreeting(20), 'Good Evening');
-    });
-
-    test('returns Good Night for the late/early hours', () {
-      expect(timeBasedGreeting(21), 'Good Night');
-      expect(timeBasedGreeting(23), 'Good Night');
-      expect(timeBasedGreeting(0), 'Good Night');
-      expect(timeBasedGreeting(4), 'Good Night');
-    });
-  });
-
   group('filterChatsByName', () {
     final chats = [
       Chat(name: 'Alice'),
