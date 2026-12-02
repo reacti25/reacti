@@ -11,16 +11,6 @@
 
 import 'package:flutter/widgets.dart';
 
-class $AssetsFontsGen {
-  const $AssetsFontsGen();
-
-  /// File path: assets/fonts/Poppins_Regular.ttf
-  String get poppinsRegular => 'assets/fonts/Poppins_Regular.ttf';
-
-  /// List of all assets
-  List<String> get values => [poppinsRegular];
-}
-
 class $AssetsIconsGen {
   const $AssetsIconsGen();
 
@@ -153,7 +143,6 @@ class $AssetsImagesGen {
 class Assets {
   const Assets._();
 
-  static const $AssetsFontsGen fonts = $AssetsFontsGen();
   static const $AssetsIconsGen icons = $AssetsIconsGen();
   static const $AssetsImagesGen images = $AssetsImagesGen();
 }

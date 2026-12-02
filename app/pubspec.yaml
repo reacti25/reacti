@@ -131,13 +131,5 @@ flutter:
   assets:
     - assets/icons/
     - assets/images/
-    - assets/fonts/
     - assets/sounds/
     - assets/demo/
-
-
-  fonts:
-    - family: Poppins
-      fonts:
-        - asset: assets/fonts/Poppins_Regular.ttf
-
