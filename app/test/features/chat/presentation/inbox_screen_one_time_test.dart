@@ -672,7 +672,7 @@ void main() {
         ),
         _oneTimePhoto(mine: true, opened: true),
       ]);
-      expect(find.text('Reaction, plays once'), findsOneWidget);
+      expect(find.text('Plays once'), findsOneWidget);
       expect(find.byKey(const Key('one-time-sent')), findsOneWidget);
 
       // Press play, then let it run to its end.
@@ -694,7 +694,7 @@ void main() {
       expect(finishedReactionIds, [_reactionId]);
       expect(fakeAnalytics.countOf(Events.oneTimeReactionWatched), 1);
       // ...the reaction is gone at once and the photo leaves its trace.
-      expect(find.text('Reaction, plays once'), findsNothing);
+      expect(find.text('Plays once'), findsNothing);
       expect(find.text('One-time photo · reacted'), findsOneWidget);
 
       // The video package keeps its controls up after a video ends with a

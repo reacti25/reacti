@@ -66,17 +66,6 @@ Widget _wrap(Widget child, {ThemeData? theme}) {
   );
 }
 
-/// The reaction frame is the [Container] whose fill is the incoming-bubble
-/// token and which carries a border. Returns its [BoxDecoration].
-BoxDecoration _reactionFrame(WidgetTester tester, Color bubbleIn) {
-  final frame = tester
-      .widgetList<Container>(find.byType(Container))
-      .map((c) => c.decoration)
-      .whereType<BoxDecoration>()
-      .firstWhere((d) => d.color == bubbleIn && d.border != null);
-  return frame;
-}
-
 /// Builds a [ReceiverMessageWidget] with safe defaults so each test only
 /// overrides the fields it actually exercises.
 ///
@@ -326,38 +315,55 @@ void main() {
     },
   );
 
-  // Task 3: the reaction frame reads as light-theme (white bubble + hairline
-  // border) in light, and is the borderless dark bubbleIn grey in dark.
-  ReceiverMessageWidget reaction() => _build(
-    file: 'https://example.invalid/reaction.mp4',
-    fileType: 'reaction',
-    messageType: 'reaction',
-  );
+  // The returned reaction is the peak of the thread: "{name}'s reaction",
+  // the clip in a lime-ringed circle, and a lime "Replay". Kept off the
+  // video path on purpose (see the file header), so these check the frame
+  // around the player, not playback.
+  group('returned reaction', () {
+    ReceiverMessageWidget reaction({String? firstName}) => _build(
+      file: 'https://example.invalid/reaction.mp4',
+      fileType: 'reaction',
+      messageType: 'reaction',
+      firstName: firstName,
+    );
 
-  testWidgets('light: reaction frame is bubbleIn (white) + hairline border', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.light));
-    await tester.pump();
+    testWidgets("is titled with the reactor's name", (tester) async {
+      await tester.pumpWidget(_wrap(reaction(firstName: 'Maya')));
+      await tester.pump();
 
-    final deco = _reactionFrame(tester, ReactiColors.light.bubbleIn);
-    expect(deco.color, const Color(0xFFFFFFFF));
-    expect((deco.border as Border).top.color, ReactiColors.light.hairline);
-  });
+      expect(find.text("Maya's reaction"), findsOneWidget);
+    });
 
-  testWidgets('dark: reaction frame is the bubbleIn grey #1C1C1E, no border', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.dark));
-    await tester.pump();
+    testWidgets('sits in a circle ringed in lime in dark', (tester) async {
+      await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.dark));
+      await tester.pump();
 
-    // In dark, bubbleIn is the neutral card grey and there is no border.
-    final darkFrame = tester
-        .widgetList<Container>(find.byType(Container))
-        .map((c) => c.decoration)
-        .whereType<BoxDecoration>()
-        .where((d) => d.color == const Color(0xFF1C1C1E));
-    expect(darkFrame, isNotEmpty);
-    expect(darkFrame.first.border, isNull);
+      final ring = tester.widget<Container>(
+        find.byKey(const Key('reaction-ring')),
+      );
+      final deco = ring.decoration! as BoxDecoration;
+      expect(deco.shape, BoxShape.circle);
+      expect((deco.border! as Border).top.color, ReactiColors.dark.brandAccent);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('reaction-ring')),
+          matching: find.byType(ClipOval),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('rings in the dark olive accent in light, so it shows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.light));
+      await tester.pump();
+
+      final ring = tester.widget<Container>(
+        find.byKey(const Key('reaction-ring')),
+      );
+      final border = (ring.decoration! as BoxDecoration).border! as Border;
+      expect(border.top.color, ReactiColors.light.brandAccent);
+    });
   });
 }

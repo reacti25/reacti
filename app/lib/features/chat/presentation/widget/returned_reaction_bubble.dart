@@ -1,0 +1,228 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import '../../../../theme/app_theme.dart';
+import '../../../../theme/reacti_scale.dart';
+
+/// A reaction someone sent back, drawn as the moment the app is built for:
+/// a header ("Maya's reaction"), the clip in a large circle with a lime ring
+/// and glow, and a lime "Replay" button.
+///
+/// Pure layout. The receiver bubble passes in the [video] (its existing
+/// player, already clipped to fit), the optional [original] thumbnail, and
+/// the callbacks; how reactions are uploaded, received, watched or erased is
+/// not touched here.
+class ReturnedReactionBubble extends StatelessWidget {
+  /// Creates the reaction layout.
+  ///
+  /// [name] is the reactor's first name (null or empty shows "Reaction"),
+  /// [subtitle] the small line under it (time, or "Plays once"), [video] the
+  /// clip shown inside the ring, [original] an optional tiny thumbnail of the
+  /// media it answers, [onReplay] restarts the clip (null hides the button),
+  /// and [onFullScreen] opens the clip full screen (null hides that button).
+  const ReturnedReactionBubble({
+    super.key,
+    required this.name,
+    required this.subtitle,
+    required this.video,
+    this.original,
+    this.onReplay,
+    this.onFullScreen,
+  });
+
+  /// Diameter of the circle, before `.w` scaling.
+  static const double circleSize = 200;
+
+  /// The reactor's first name.
+  final String? name;
+
+  /// The small line under the title.
+  final String subtitle;
+
+  /// The clip, drawn inside the ring and clipped to a circle here.
+  final Widget video;
+
+  /// Tiny thumbnail of the media this reaction answers, if known.
+  final Widget? original;
+
+  /// Restarts the clip; null hides "Replay".
+  final VoidCallback? onReplay;
+
+  /// Opens the clip full screen; null hides the button.
+  final VoidCallback? onFullScreen;
+
+  /// "Maya's reaction", or "Reaction" without a name.
+  String get title {
+    final n = name?.trim() ?? '';
+    return n.isEmpty ? 'Reaction' : "$n's reaction";
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(top: 2.h, bottom: 2.h),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _buildHeader(context),
+          SizedBox(height: 10.h),
+          _RingedCircle(child: video),
+          if (onReplay != null || onFullScreen != null) ...[
+            SizedBox(height: 10.h),
+            _buildActions(context),
+          ],
+        ],
+      ),
+    );
+  }
+
+  /// Thumbnail of the original (if any), then the title and subtitle.
+  Widget _buildHeader(BuildContext context) {
+    final reacti = context.reacti;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (original != null) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(ReactiRadius.small.r),
+            child: SizedBox(width: 32.w, height: 32.w, child: original),
+          ),
+          SizedBox(width: 10.w),
+        ],
+        Flexible(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 6.w,
+                children: [
+                  Icon(
+                    Icons.videocam_outlined,
+                    size: 16.sp,
+                    color: reacti.brandAccent,
+                  ),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w600,
+                        color: reacti.textPrimary,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              Text(
+                subtitle,
+                style: TextStyle(fontSize: 12.sp, color: reacti.textSecondary),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The lime "Replay" pill and the full-screen button.
+  Widget _buildActions(BuildContext context) {
+    final reacti = context.reacti;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 8.w,
+      children: [
+        if (onReplay != null)
+          Material(
+            color: reacti.brandFill,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              key: const Key('reaction-replay'),
+              customBorder: const StadiumBorder(),
+              onTap: onReplay,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 9.h),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6.w,
+                  children: [
+                    Icon(
+                      Icons.replay_rounded,
+                      size: 18.sp,
+                      color: reacti.onBrandFill,
+                    ),
+                    Text(
+                      'Replay',
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w600,
+                        color: reacti.onBrandFill,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (onFullScreen != null)
+          Material(
+            color: reacti.card,
+            shape: const CircleBorder(),
+            child: IconButton(
+              key: const Key('reaction-full-screen'),
+              tooltip: 'Full screen',
+              onPressed: onFullScreen,
+              icon: Icon(
+                Icons.open_in_full_rounded,
+                size: 18.sp,
+                color: reacti.iconPrimary,
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// [child] clipped to a circle inside a thin gap and a brand-coloured ring
+/// with a soft glow, as in the mockup.
+class _RingedCircle extends StatelessWidget {
+  const _RingedCircle({required this.child});
+
+  /// What the circle shows.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final reacti = context.reacti;
+    // brandAccent: the lime ring on dark, a dark olive ring on light, where
+    // lime would vanish into the pale canvas.
+    final ring = reacti.brandAccent;
+    return Container(
+      key: const Key('reaction-ring'),
+      padding: EdgeInsets.all(3.w),
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: reacti.chatBackground,
+        border: Border.all(color: ring, width: 3.w),
+        boxShadow: [
+          BoxShadow(
+            color: ring.withValues(alpha: 0.18),
+            blurRadius: 28,
+            spreadRadius: 4,
+          ),
+        ],
+      ),
+      child: ClipOval(
+        child: SizedBox.square(
+          dimension: ReturnedReactionBubble.circleSize.w,
+          child: child,
+        ),
+      ),
+    );
+  }
+}
