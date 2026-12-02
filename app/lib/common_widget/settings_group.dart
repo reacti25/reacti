@@ -7,7 +7,7 @@ import 'settings_row.dart';
 
 /// A titled block of settings rows on one rounded card, iOS Settings style.
 ///
-/// The optional [title] sits above the card in small grey capitals; the
+/// The [title] sits above the card in small grey capitals; the
 /// [children] (usually [SettingsRow]s) share the card, with a hairline
 /// between neighbours that starts after the icon tile, so the rows read as
 /// one group instead of a stack of separate cards.
@@ -21,10 +21,10 @@ import 'settings_row.dart';
 /// ```
 class SettingsGroup extends StatelessWidget {
   /// Creates a settings group.
-  const SettingsGroup({super.key, this.title, required this.children});
+  const SettingsGroup({super.key, required this.title, required this.children});
 
-  /// The small capitals label above the card; null for none.
-  final String? title;
+  /// The small capitals label above the card.
+  final String title;
 
   /// The rows on the card, top to bottom.
   final List<Widget> children;
@@ -32,23 +32,21 @@ class SettingsGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reacti = context.reacti;
-    final title = this.title;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        if (title != null)
-          Padding(
-            padding: EdgeInsets.fromLTRB(4.w, 22.h, 4.w, 7.h),
-            child: Text(
-              title,
-              style: TextStyle(
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-                letterSpacing: 0.3,
-                color: reacti.textSecondary,
-              ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(4.w, 22.h, 4.w, 7.h),
+          child: Text(
+            title,
+            style: TextStyle(
+              fontSize: 13.sp,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.3,
+              color: reacti.textSecondary,
             ),
           ),
+        ),
         Container(
           clipBehavior: Clip.antiAlias,
           decoration: BoxDecoration(

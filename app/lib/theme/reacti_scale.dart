@@ -26,9 +26,6 @@ abstract final class ReactiRadius {
   /// 18: chat bubbles.
   static const double large = 18;
 
-  /// 24: bottom sheets, dialogs.
-  static const double extraLarge = 24;
-
   /// Fully rounded ends (badges, chips, the nav bar). Any value at least half
   /// the shape's height gives a stadium; 999 is simply "big enough".
   static const double pill = 999;

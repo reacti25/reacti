@@ -50,10 +50,9 @@ void main() {
   });
 
   group('SpecklePainter', () {
-    test('repaints only when the seed changes', () {
+    test('never repaints: the pattern is fixed', () {
       const painter = SpecklePainter();
       expect(painter.shouldRepaint(const SpecklePainter()), isFalse);
-      expect(painter.shouldRepaint(const SpecklePainter(seed: 8)), isTrue);
     });
   });
 }

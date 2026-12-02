@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../common_widget/avatar_circle.dart';
+import '../../../../theme/app_theme.dart';
 import '../../../../theme/reacti_scale.dart';
 import 'chat_bubble_layout.dart';
 import 'one_time_notice.dart';
@@ -77,10 +78,10 @@ class SealedMediaCard extends StatelessWidget {
 
   /// Brand lime, fixed for the same reason as the surface: on this always-dark
   /// card the darkened light-mode accent would be unreadable.
-  static const Color _lime = Color(0xFFDCFC53);
+  static final Color _lime = ReactiColors.dark.brandFill;
 
   /// Secondary text on the card.
-  static const Color _muted = Color(0xFF8E8E93);
+  static final Color _muted = ReactiColors.dark.textSecondary;
 
   @override
   Widget build(BuildContext context) {
@@ -304,15 +305,15 @@ class _SealedBackdrop extends StatelessWidget {
 
 /// Paints a fixed scatter of tiny dots, the same on every paint.
 ///
-/// A fixed [seed] keeps the pattern stable (no shimmer on rebuild) and makes
-/// it free to repaint. The dot count scales with the area, about one dot per
+/// A fixed seed keeps the pattern stable (no shimmer on rebuild), so it never
+/// needs repainting. The dot count scales with the area, about one dot per
 /// 90 square pixels, so a bigger card is not sparser.
 class SpecklePainter extends CustomPainter {
-  /// Creates the painter; [seed] picks the pattern.
-  const SpecklePainter({this.seed = 7});
+  /// Creates the painter.
+  const SpecklePainter();
 
   /// Seed for the dot positions; the same seed always paints the same dots.
-  final int seed;
+  static const int _seed = 7;
 
   /// The four dot tints, faint lime and faint white, as in the mockup.
   static const List<Color> _tints = [
@@ -324,7 +325,7 @@ class SpecklePainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final random = Random(seed);
+    final random = Random(_seed);
     final paint = Paint();
     final count = (size.width * size.height / 90).round();
     for (var i = 0; i < count; i++) {
@@ -341,5 +342,5 @@ class SpecklePainter extends CustomPainter {
   }
 
   @override
-  bool shouldRepaint(SpecklePainter oldDelegate) => oldDelegate.seed != seed;
+  bool shouldRepaint(SpecklePainter oldDelegate) => false;
 }

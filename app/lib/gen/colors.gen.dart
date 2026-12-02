@@ -23,17 +23,8 @@ class AppColors {
   /// Color: #FF161618
   static const Color c161618 = Color(0xFF161618);
 
-  /// Color: #FF18181B
-  static const Color c18181B = Color(0xFF18181B);
-
   /// Color: #FF242424
   static const Color c242424 = Color(0xFF242424);
-
-  /// Color: #FF252529
-  static const Color c252529 = Color(0xFF252529);
-
-  /// Color: #FF32371B
-  static const Color c32371B = Color(0xFF32371B);
 
   /// Color: #FF333333
   static const Color c333333 = Color(0xFF333333);

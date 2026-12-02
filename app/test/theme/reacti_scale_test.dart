@@ -11,7 +11,6 @@ void main() {
     expect(ReactiRadius.small, 6);
     expect(ReactiRadius.medium, 12);
     expect(ReactiRadius.large, 18);
-    expect(ReactiRadius.extraLarge, 24);
     expect(ReactiRadius.pill, greaterThanOrEqualTo(100));
   });
 
