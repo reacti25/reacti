@@ -2,8 +2,7 @@ import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/friends/presentation/find_screen.dart';
 import 'package:reacti_app/features/friends/presentation/friends_screen.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
-import 'package:reacti_app/theme/app_theme.dart';
+import 'package:reacti_app/common_widget/segmented_tab_bar.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/helpers/ui_helpers.dart';
@@ -12,8 +11,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../networks/api_access.dart';
 
-/// The top-level Friends tab, hosting a search bar and a two-tab layout for
-/// the friend list and device contacts.
+/// The top-level Friends tab, hosting a search bar and a two-segment control
+/// switching between the friend list and device contacts.
 ///
 /// The tabs embed [FriendsScreen] and [FindScreen]; tapping the search field
 /// routes to the user-search screen.
@@ -82,7 +81,6 @@ class _FriendsScreenState extends State<FriendsTabScreen>
   /// its [FriendsScreen] / [FindScreen] tab views.
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
         backgroundColor: Colors.transparent,
@@ -113,35 +111,20 @@ class _FriendsScreenState extends State<FriendsTabScreen>
           ),
         ],
       ),
+      // Only the control is inset: the lists below run edge to edge and
+      // inset their own rows, so separators line up the iOS way.
       body: Padding(
-        padding: EdgeInsets.all(15.r),
+        padding: EdgeInsets.only(top: 8.h),
         child: Column(
           children: [
-            Container(
-              height: 51.h,
-              decoration: BoxDecoration(
-                color: context.reacti.surfaceVariant,
-                borderRadius: BorderRadius.circular(12.r),
-              ),
-              child: TabBar(
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: 16.w),
+              child: SegmentedTabBar(
                 controller: _tabController,
-                indicatorPadding: EdgeInsets.all(10.r),
-                indicator: BoxDecoration(
-                  color: AppColors.allPrimaryColor,
-                  borderRadius: BorderRadius.circular(8.r),
-                ),
-                indicatorSize: TabBarIndicatorSize.tab,
-                labelColor: context.reacti.onBrandFill,
-                unselectedLabelColor: scheme.onSurface,
-                labelStyle: TextFontStyle.headline16w500C333333Poppins,
-                tabs: [
-                  Tab(text: 'Friends'),
-                  // Tab(text: 'Requests'),
-                  Tab(text: 'Contacts'),
-                ],
+                labels: const ['Friends', 'Contacts'],
               ),
             ),
-            UIHelper.verticalSpace(16.h),
+            UIHelper.verticalSpace(12.h),
             Expanded(
               child: TabBarView(
                 controller: _tabController,

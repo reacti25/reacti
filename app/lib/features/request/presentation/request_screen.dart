@@ -1,20 +1,21 @@
 import 'package:reacti_app/constants/text_font_style.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/svg.dart';
 
-import '../../../common_widget/custom_network_image.dart';
-import '../../../gen/assets.gen.dart';
+import '../../../common_widget/person_row.dart';
+import '../../../common_widget/pill_button.dart';
+import '../../../common_widget/segmented_tab_bar.dart';
 import '../../../helpers/loading_helper.dart';
+import '../../../theme/app_theme.dart';
 import '../../../networks/api_access.dart';
 import '../../friends/model/get_request_response.dart';
 import '../../friends/presentation/requests_widget.dart';
 
 /// Screen presenting incoming and outgoing friend requests in two tabs.
 ///
-/// The "Friend requests" tab delegates to [RequestsScreen]; the "Sent
-/// requests" tab streams outgoing requests and allows cancelling them.
+/// A [SegmentedTabBar] switches between them. The "Friend requests" tab
+/// delegates to [RequestsScreen]; the "Sent requests" tab
+/// ([_SentRequestsList]) streams outgoing requests and allows cancelling them.
 class RequestScreen extends StatefulWidget {
   /// Creates the requests screen.
   const RequestScreen({super.key});
@@ -49,136 +50,25 @@ class _RequestScreenState extends State<RequestScreen> {
           ),
         ),
         body: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16.w),
+          padding: EdgeInsets.only(top: 8.h),
           child: Column(
             children: [
-              TabBar(
-                labelStyle: TextFontStyle.headline16w500C333333Poppins.copyWith(
-                  fontSize: 14.sp,
+              // Only the control is inset: the lists run edge to edge and
+              // inset their own rows.
+              Padding(
+                padding: EdgeInsets.symmetric(horizontal: 16.w),
+                child: SegmentedTabBar(
+                  labels: const ['Friend requests', 'Sent requests'],
                 ),
-                unselectedLabelStyle: TextFontStyle.headline16w500C333333Poppins
-                    .copyWith(
-                      color: Theme.of(context).colorScheme.onSurface,
-                      fontSize: 14.sp,
-                    ),
-                indicator: BoxDecoration(
-                  color: AppColors.allPrimaryColor,
-                  borderRadius: BorderRadius.circular(36.r),
-                ),
-                tabs: [
-                  Tab(text: "Friend requests"),
-                  Tab(text: "Sent requests"),
-                ],
               ),
               Expanded(
                 child: TabBarView(
                   children: [
                     Padding(
-                      padding: EdgeInsets.only(top: 16.h),
+                      padding: EdgeInsets.only(top: 8.h),
                       child: RequestsScreen(),
                     ),
-                    StreamBuilder(
-                      stream: getSentRequestRx.getSentRequestStream,
-                      builder: (context, asyncSnapshot) {
-                        if (asyncSnapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return Center(child: CircularProgressIndicator());
-                        } else if (asyncSnapshot.hasData) {
-                          GetRequestResponse response = asyncSnapshot.data;
-                          return response.data!.requests!.isEmpty
-                              ? Center(
-                                child: Text(
-                                  "You haven't sent any request",
-                                  style: TextFontStyle
-                                      .headline14w500CFFFFFFPoppins
-                                      .copyWith(
-                                        color:
-                                            Theme.of(
-                                              context,
-                                            ).colorScheme.onSurface,
-                                      ),
-                                ),
-                              )
-                              : ListView.builder(
-                                padding: EdgeInsets.only(top: 16.h),
-                                shrinkWrap: true,
-                                physics: BouncingScrollPhysics(),
-                                itemCount: response.data?.requests?.length,
-                                itemBuilder: (context, index) {
-                                  final friend =
-                                      response.data?.requests?[index];
-                                  return Card(
-                                    shape: RoundedRectangleBorder(
-                                      borderRadius: BorderRadius.circular(6.r),
-                                    ),
-                                    color:
-                                        Theme.of(context).colorScheme.surface,
-                                    margin: EdgeInsets.only(bottom: 12.h),
-                                    child: ListTile(
-                                      trailing: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          GestureDetector(
-                                            onTap: () {
-                                              cancelRequestRx
-                                                  .cancelRequest(
-                                                    id: friend!.person!.id!,
-                                                  )
-                                                  .waitingForSuccess()
-                                                  .then((success) {
-                                                    if (success) {
-                                                      getSentRequestRx
-                                                          .getSentRequestList();
-                                                    }
-                                                  });
-                                              // log("Reject tapped for ${friend.name}");
-                                              // Implement reject functionality
-                                            },
-                                            child: SvgPicture.asset(
-                                              Assets.icons.close,
-                                            ),
-                                          ),
-                                        ],
-                                      ),
-                                      leading: ClipOval(
-                                        child: CustomNetworkImage(
-                                          height: 50.h,
-                                          width: 50.w,
-                                          urls: friend?.person?.avatar ?? "",
-                                        ),
-                                      ),
-                                      title: Text(
-                                        friend?.person?.firstName ?? "",
-                                        style: TextFontStyle
-                                            .headline18w400CFFFFFFPoppins
-                                            .copyWith(
-                                              fontWeight: FontWeight.w500,
-                                              color:
-                                                  Theme.of(
-                                                    context,
-                                                  ).colorScheme.onSurface,
-                                            ),
-                                      ),
-                                      subtitle: Text(
-                                        friend?.person?.username ?? "",
-                                        style: TextFontStyle
-                                            .headline14w400C666666Poppins
-                                            .copyWith(
-                                              color:
-                                                  Theme.of(context)
-                                                      .colorScheme
-                                                      .onSurfaceVariant,
-                                            ),
-                                      ),
-                                    ),
-                                  );
-                                },
-                              );
-                        } else {
-                          return SizedBox.shrink();
-                        }
-                      },
-                    ),
+                    const _SentRequestsList(),
                   ],
                 ),
               ),
@@ -186,6 +76,62 @@ class _RequestScreenState extends State<RequestScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// The "Sent requests" tab: requests you sent that are still pending, each a
+/// [PersonRow] with a quiet Cancel that withdraws it.
+class _SentRequestsList extends StatelessWidget {
+  const _SentRequestsList();
+
+  /// Withdraws the request sent to user [id], then refreshes the list.
+  void _cancel(int id) {
+    cancelRequestRx.cancelRequest(id: id).waitingForSuccess().then((success) {
+      if (success) getSentRequestRx.getSentRequestList();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder(
+      stream: getSentRequestRx.getSentRequestStream,
+      builder: (context, asyncSnapshot) {
+        if (asyncSnapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        if (!asyncSnapshot.hasData) return const SizedBox.shrink();
+        final GetRequestResponse response = asyncSnapshot.data;
+        final requests = response.data?.requests ?? [];
+        if (requests.isEmpty) {
+          return Center(
+            child: Text(
+              "You haven't sent any request",
+              style: TextFontStyle.headline14w500CFFFFFFPoppins.copyWith(
+                color: context.reacti.textSecondary,
+              ),
+            ),
+          );
+        }
+        return ListView.builder(
+          padding: EdgeInsets.only(top: 8.h),
+          physics: const BouncingScrollPhysics(),
+          itemCount: requests.length,
+          itemBuilder: (context, index) {
+            final person = requests[index].person;
+            return PersonRow(
+              avatarUrl: person?.avatar,
+              name: person?.firstName ?? "",
+              handle: person?.username,
+              showDivider: index != requests.length - 1,
+              trailing: PillButton.quiet(
+                label: 'Cancel',
+                onPressed: () => _cancel(person!.id!),
+              ),
+            );
+          },
+        );
+      },
     );
   }
 }
