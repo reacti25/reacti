@@ -1,16 +1,15 @@
 import 'dart:async';
 import 'dart:developer';
 
-import 'package:reacti_app/common_widget/custom_network_image.dart';
-import 'package:reacti_app/common_widget/group_avatar.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/pending_reactions.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/features/chat/model/chat_list_response.dart';
-import 'package:reacti_app/features/profile/model/profile_response.dart';
-import 'package:reacti_app/gen/assets.gen.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_filter_pill.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_list_header.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_list_row.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
@@ -18,8 +17,6 @@ import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-import 'package:shimmer/shimmer.dart';
 
 import '../../../constants/app_constants.dart';
 import '../../../helpers/app_badge.dart';
@@ -30,8 +27,9 @@ import '../logic/chat_list_logic.dart';
 /// Top-level conversations screen listing every chat and group the user
 /// participates in.
 ///
-/// Shows a profile header with a time-based greeting and an inline search,
-/// then a [StreamBuilder]-driven list of conversation rows. Subscribes to
+/// Shows a [ChatListHeader] (large "Chats" title, New group, inline search),
+/// [ChatFilterPill]s, then a [StreamBuilder]-driven list of conversation
+/// rows. Subscribes to
 /// Pusher private channels so the list refreshes whenever a new direct or
 /// group message arrives, and routes to [InboxScreen] or [GroupInboxScreen]
 /// when a row is tapped.
@@ -163,230 +161,38 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     setState(() {});
   }
 
-  /// Builds the screen: a profile/search header driven by the profile
-  /// stream and a conversation list driven by the chat stream, with shimmer
-  /// placeholders shown while either stream is loading.
+  /// Opens search (focusing the field) or closes it (clearing the query).
+  void _toggleSearch() {
+    setState(() {
+      _isSearching = !_isSearching;
+      if (_isSearching) {
+        _searchFocusNode.requestFocus();
+      } else {
+        _searchController.clear();
+      }
+    });
+  }
+
+  /// Builds the screen: the large-title header with search, the filter
+  /// pills, and the conversation list driven by the chat stream, with
+  /// skeleton rows while it loads.
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: PreferredSize(
-        preferredSize: Size.fromHeight(100.h),
-        child: StreamBuilder(
-          stream: getProfileRx.getProfileStream,
-          builder: (context, asyncSnapshot) {
-            if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-              return Container(
-                height: 100.h,
-                padding: EdgeInsets.only(left: 16.w, right: 16.w, bottom: 8.h),
-                alignment: Alignment.bottomCenter,
-                child: Shimmer.fromColors(
-                  baseColor: Colors.grey.shade300,
-                  highlightColor: Colors.grey.shade100,
-                  child: Row(
-                    spacing: 8.w,
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      // Avatar shimmer
-                      ClipOval(
-                        child: Container(
-                          height: 40.h,
-                          width: 40.w,
-                          color: context.reacti.surfaceVariant,
-                        ),
-                      ),
-
-                      // Title shimmer (Expanded text)
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.end,
-                          children: [
-                            Container(
-                              height: 18.h,
-                              width: 180.w,
-                              decoration: BoxDecoration(
-                                color: context.reacti.surfaceVariant,
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                            ),
-                            SizedBox(height: 6.h),
-                            Container(
-                              height: 14.h,
-                              width: 100.w,
-                              decoration: BoxDecoration(
-                                color: context.reacti.surfaceVariant,
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Search Icon shimmer
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 12.h),
-                        child: Container(
-                          height: 24.h,
-                          width: 24.w,
-                          decoration: BoxDecoration(
-                            shape: BoxShape.circle,
-                            color: context.reacti.surfaceVariant,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            } else if (asyncSnapshot.hasData) {
-              ProfileResponse response = asyncSnapshot.data;
-
-              final data = response.data;
-              return Container(
-                alignment: Alignment.bottomCenter,
-                // color: Colors.red,
-                height: 100.h,
-                padding: EdgeInsets.only(left: 16.w, bottom: 8.h, right: 16.w),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  spacing: 14.w,
-                  children: [
-                    InkWell(
-                      onTap: () {},
-                      child: ClipOval(
-                        child: CustomNetworkImage(
-                          height: 40.h,
-                          width: 40.w,
-                          urls: data?.avatar ?? "",
-                        ),
-                      ),
-                    ),
-                    Expanded(
-                      child:
-                          _isSearching
-                              ? TextFormField(
-                                controller: _searchController,
-                                focusNode: _searchFocusNode,
-                                onChanged: (query) => _filterChatList(query),
-                                decoration: InputDecoration(
-                                  // prefixIcon: Icon(Icons.search),
-                                  isDense: true,
-                                  hintText: "Search User...",
-                                  hintStyle: TextFontStyle
-                                      .headline14w400C666666Poppins
-                                      .copyWith(
-                                        color: context.reacti.textTertiary,
-                                      ),
-                                  border: OutlineInputBorder(),
-                                  focusedBorder: OutlineInputBorder(
-                                    borderSide: BorderSide(
-                                      color: context.reacti.brandAccent,
-                                      width: 0.5.w,
-                                    ),
-                                    borderRadius: BorderRadius.circular(16.r),
-                                  ),
-                                  enabledBorder: OutlineInputBorder(),
-                                ),
-                                style: TextFontStyle
-                                    .headline14w500CFFFFFFPoppins
-                                    .copyWith(
-                                      color: context.reacti.textPrimary,
-                                    ),
-                              )
-                              : Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                mainAxisAlignment: MainAxisAlignment.end,
-                                spacing: 2.h,
-                                children: [
-                                  Text(
-                                    "Reacti",
-                                    style: TextFontStyle
-                                        .headline20w600CFFFFFFPoppins
-                                        .copyWith(
-                                          fontSize: 22.sp,
-                                          color: context.reacti.brandAccent,
-                                        ),
-                                  ),
-                                  Text(
-                                    "${timeBasedGreeting(DateTime.now().hour)}, ${data?.firstName ?? ""}",
-                                    style: TextFontStyle
-                                        .headline14w500CFFFFFFPoppins
-                                        .copyWith(
-                                          color: context.reacti.textPrimary,
-                                        ),
-                                  ),
-                                ],
-                              ),
-                    ),
-                    // New-group action, re-homed here from the removed
-                    // bottom-bar center button. Hidden while searching to keep
-                    // the field roomy.
-                    if (!_isSearching)
-                      Padding(
-                        padding: EdgeInsets.only(bottom: 12.h),
-                        // No coach mark: groups are for someone who has already
-                        // sent a Reacti, and they find "+" on their own.
-                        child: GestureDetector(
-                          onTap:
-                              () => NavigationService.navigateTo(
-                                Routes.createGroupRoute,
-                              ),
-                          child: Icon(
-                            Icons.add,
-                            size: 24.sp,
-                            color: context.reacti.brandAccent,
-                            semanticLabel: 'New group',
-                          ),
-                        ),
-                      ),
-                    Padding(
-                      padding: EdgeInsets.only(bottom: 12.h),
-                      child: GestureDetector(
-                        onTap: () {
-                          setState(() {
-                            _isSearching = !_isSearching;
-                            if (_isSearching) {
-                              _searchFocusNode.requestFocus();
-                            } else {
-                              _searchController.clear();
-                              // _filterProducts("");
-                            }
-                          });
-                        },
-                        child:
-                            _isSearching
-                                ? Icon(
-                                  Icons.close,
-                                  color: context.reacti.iconPrimary,
-                                )
-                                : SvgPicture.asset(
-                                  Assets.icons.searchIcon,
-                                  height: 18.h,
-                                  width: 18.w,
-                                  colorFilter:
-                                      Theme.of(context).brightness ==
-                                              Brightness.light
-                                          ? ColorFilter.mode(
-                                            context.reacti.brandAccent,
-                                            BlendMode.srcIn,
-                                          )
-                                          : null,
-                                ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            } else {
-              return SizedBox.shrink();
-            }
-          },
-        ),
-      ),
       body: Column(
         children: [
+          ChatListHeader(
+            searching: _isSearching,
+            searchController: _searchController,
+            searchFocusNode: _searchFocusNode,
+            onQueryChanged: _filterChatList,
+            onToggleSearch: _toggleSearch,
+            // New-group action, re-homed here from the removed bottom-bar
+            // center button. No coach mark: groups are for someone who has
+            // already sent a Reacti, and they find "+" on their own.
+            onNewGroup:
+                () => NavigationService.navigateTo(Routes.createGroupRoute),
+          ),
           SizedBox(height: 8.h),
           // Drive the chips off the same chat stream so the Unseen badge updates
           // LIVE on every emission — a new message (Pusher → getAllChat) or the
@@ -418,82 +224,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         if (asyncSnapshot.connectionState == ConnectionState.waiting) {
           return ListView.builder(
             physics: BouncingScrollPhysics(),
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+            padding: _listPadding(context),
             itemCount: 10, // number of shimmer items
-            itemBuilder: (context, index) {
-              return Container(
-                margin: EdgeInsets.only(bottom: 14.h),
-                padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 10.h),
-                decoration: BoxDecoration(
-                  color: context.reacti.card,
-                  borderRadius: BorderRadius.circular(10.r),
-                ),
-                child: Shimmer.fromColors(
-                  baseColor: context.reacti.surfaceVariant,
-                  highlightColor: context.reacti.hairline,
-                  child: Row(
-                    spacing: 10.w,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Avatar
-                      ClipOval(
-                        child: Container(
-                          height: 40.h,
-                          width: 40.w,
-                          decoration: BoxDecoration(
-                            color: context.reacti.surfaceVariant,
-                          ),
-                        ),
-                      ),
-
-                      // Texts
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            // Name shimmer
-                            Container(
-                              height: 18.h,
-                              width: double.infinity,
-                              decoration: BoxDecoration(
-                                color: context.reacti.surfaceVariant,
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                            ),
-                            SizedBox(height: 6.h),
-
-                            // Last message shimmer
-                            Container(
-                              height: 14.h,
-                              width: MediaQuery.of(context).size.width * 0.5,
-                              decoration: BoxDecoration(
-                                color: context.reacti.surfaceVariant,
-                                borderRadius: BorderRadius.circular(6.r),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-
-                      // Time shimmer
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Container(
-                            height: 14.h,
-                            width: 40.w,
-                            decoration: BoxDecoration(
-                              color: context.reacti.surfaceVariant,
-                              borderRadius: BorderRadius.circular(6.r),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            },
+            itemBuilder: (context, index) => const ChatListRowSkeleton(),
           );
         } else if (asyncSnapshot.hasData) {
           ChatListResponse response = asyncSnapshot.data;
@@ -514,143 +247,21 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
               )
               : ListView.builder(
                 physics: BouncingScrollPhysics(),
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+                padding: _listPadding(context),
                 itemCount: displayed.length,
                 itemBuilder: (context, index) {
                   final data = displayed[index];
-                  final row = Container(
-                    margin: EdgeInsets.only(bottom: 14.h),
-                    padding: EdgeInsets.symmetric(
-                      horizontal: 10.w,
-                      vertical: 10.h,
-                    ),
-                    decoration: BoxDecoration(
-                      borderRadius: BorderRadius.circular(10.r),
-                      color: context.reacti.card,
-                      boxShadow: context.reacti.cardShadow,
-                    ),
-                    child: InkWell(
-                      // Long-press to delete, the same gesture that opens the
-                      // action menu on a message. Groups are excluded: you
-                      // leave a group rather than delete it, and that lives on
-                      // the group's own screen.
-                      onLongPress:
-                          data.type == "group"
-                              ? null
-                              : () => _confirmAndDeleteChat(data),
-                      onTap: () {
-                        if (data.type == "group") {
-                          log("Room Id is =====> ${data.id}");
-                          getGroupInboxRx
-                              .getGroupInboxMessage(id: data.id ?? 0)
-                              .waitingForSuccess()
-                              .then((success) {
-                                if (success) {
-                                  // Refresh on return so the unseen counts /
-                                  // Unseen filter update once the thread is
-                                  // opened (the backend marks it read).
-                                  NavigationService.navigateToWithArgs(
-                                    Routes.groupInboxRoute,
-                                    {
-                                      'roomId': data.roomId,
-                                      'name': data.name ?? "",
-                                      'groupImage': data.avatar ?? "",
-                                    },
-                                  ).then((_) => getAllChatRx.getAllChat());
-                                }
-                              });
-                        } else {
-                          getInboxMessageRx
-                              .getInboxMessage(id: data.id!)
-                              .waitingForSuccess()
-                              .then((success) {
-                                // Refresh on return so unseen counts update.
-                                NavigationService.navigateToWithArgs(
-                                  Routes.inboxRoute,
-                                  {
-                                    'id': data.id,
-                                    'roomId': data.roomId,
-                                    'name': data.name ?? "",
-                                    'image': data.avatar ?? "",
-                                  },
-                                ).then((_) => getAllChatRx.getAllChat());
-                              });
-                        }
-                      },
-                      child: Row(
-                        spacing: 12.w,
-                        children: [
-                          // Groups with no uploaded picture show a people icon
-                          // rather than the 1:1 stock fallback.
-                          data.type == "group"
-                              ? GroupAvatar(url: data.avatar, size: 40.w)
-                              : ClipOval(
-                                child: CustomNetworkImage(
-                                  height: 40.h,
-                                  width: 40.w,
-                                  urls:
-                                      data.avatar ??
-                                      "https://images.unsplash.com/photo-1678286742832-26543bb49959?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=688",
-                                ),
-                              ),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 4.h,
-                              children: [
-                                Text(
-                                  data.name ?? "",
-                                  style: TextFontStyle
-                                      .headline16w500CFFFFFFPoppins
-                                      .copyWith(
-                                        fontSize: 18.sp,
-                                        color: context.reacti.textPrimary,
-                                      ),
-                                ),
-
-                                Text(
-                                  data.lastMessage ?? "Start Conversation...",
-                                  style: TextFontStyle
-                                      .headline14w400CCCCCCCPoppins
-                                      .copyWith(
-                                        color: context.reacti.textSecondary,
-                                      ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ],
-                            ),
-                          ),
-                          Column(
-                            crossAxisAlignment: CrossAxisAlignment.end,
-                            // spacing: 4.h,
-                            children: [
-                              Text(
-                                data.lastMessageTime ?? "",
-                                style: TextFontStyle
-                                    .headline14w400CCCCCCCPoppins
-                                    .copyWith(
-                                      color: context.reacti.textSecondary,
-                                    ),
-                              ),
-                              // Container(
-                              //   padding: EdgeInsets.all(6.sp),
-                              //   decoration: BoxDecoration(
-                              //     shape: BoxShape.circle,
-                              //     color: AppColors.allPrimaryColor,
-                              //   ),
-                              //   child: Text(
-                              //     "2",
-                              //     style: TextFontStyle
-                              //         .headline14w400CCCCCCCPoppins
-                              //         .copyWith(color: Color(0xFF333333)),
-                              //   ),
-                              // ),
-                            ],
-                          ),
-                        ],
-                      ),
-                    ),
+                  final row = ChatListRow(
+                    chat: data,
+                    onTap: () => _openChat(data),
+                    // Long-press to delete, the same gesture that opens the
+                    // action menu on a message. Groups are excluded: you
+                    // leave a group rather than delete it, and that lives on
+                    // the group's own screen.
+                    onLongPress:
+                        data.type == "group"
+                            ? null
+                            : () => _confirmAndDeleteChat(data),
                   );
 
                   // The step after "Send my first Reacti" for anyone who
@@ -680,6 +291,48 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
         }
       },
     );
+  }
+
+  /// Padding for the conversation list (and its shimmer): rows run edge to
+  /// edge, and the bottom clears the floating nav bar, which the shell draws
+  /// over the body (it reports its height as bottom padding).
+  EdgeInsets _listPadding(BuildContext context) => EdgeInsets.only(
+    top: 4.h,
+    bottom: MediaQuery.paddingOf(context).bottom + 16.h,
+  );
+
+  /// Opens the conversation behind [data]: loads its thread first, then
+  /// pushes the 1:1 or group inbox, and refreshes the list on return.
+  void _openChat(Chat data) {
+    if (data.type == "group") {
+      log("Room Id is =====> ${data.id}");
+      getGroupInboxRx
+          .getGroupInboxMessage(id: data.id ?? 0)
+          .waitingForSuccess()
+          .then((success) {
+            if (success) {
+              // Refresh on return so the unseen counts / Unseen filter update
+              // once the thread is opened (the backend marks it read).
+              NavigationService.navigateToWithArgs(Routes.groupInboxRoute, {
+                'roomId': data.roomId,
+                'name': data.name ?? "",
+                'groupImage': data.avatar ?? "",
+              }).then((_) => getAllChatRx.getAllChat());
+            }
+          });
+    } else {
+      getInboxMessageRx.getInboxMessage(id: data.id!).waitingForSuccess().then((
+        success,
+      ) {
+        // Refresh on return so unseen counts update.
+        NavigationService.navigateToWithArgs(Routes.inboxRoute, {
+          'id': data.id,
+          'roomId': data.roomId,
+          'name': data.name ?? "",
+          'image': data.avatar ?? "",
+        }).then((_) => getAllChatRx.getAllChat());
+      });
+    }
   }
 
   /// Confirms, then deletes the whole conversation with [chat].
@@ -739,7 +392,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Widget _buildFilterChips() {
     final unseen = totalUnread(allChats);
     return SizedBox(
-      height: 38.h,
+      height: 32.r,
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: 16.w),
@@ -757,57 +410,19 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     );
   }
 
-  /// Builds one selectable filter chip, optionally with a count [badge].
+  /// Builds one filter pill; [badge] is the count shown after the label.
   Widget _filterChip({
     required String label,
     required ChatFilter filter,
     int badge = 0,
   }) {
-    final bool selected = _activeFilter == filter;
-    final reacti = context.reacti;
-    final labelStyle = TextFontStyle.headline14w500CFFFFFFPoppins.copyWith(
-      color: selected ? reacti.onBrandFill : reacti.textPrimary,
-    );
-
     return Padding(
       padding: EdgeInsetsDirectional.only(end: 8.w),
-      child: ChoiceChip(
-        showCheckmark: false,
-        selected: selected,
-        onSelected: (_) => setState(() => _activeFilter = filter),
-        backgroundColor: reacti.surfaceVariant,
-        selectedColor: reacti.brandFill,
-        side: BorderSide.none,
-        label:
-            badge > 0
-                ? Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(label, style: labelStyle),
-                    SizedBox(width: 6.w),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: 6.w,
-                        vertical: 1.h,
-                      ),
-                      decoration: BoxDecoration(
-                        color: selected ? reacti.onBrandFill : reacti.brandFill,
-                        borderRadius: BorderRadius.circular(10.r),
-                      ),
-                      child: Text(
-                        '$badge',
-                        style: TextFontStyle.headline12w400CDDDDDDPoppins
-                            .copyWith(
-                              color:
-                                  selected
-                                      ? reacti.brandFill
-                                      : reacti.onBrandFill,
-                            ),
-                      ),
-                    ),
-                  ],
-                )
-                : Text(label, style: labelStyle),
+      child: ChatFilterPill(
+        label: label,
+        selected: _activeFilter == filter,
+        count: badge,
+        onTap: () => setState(() => _activeFilter = filter),
       ),
     );
   }

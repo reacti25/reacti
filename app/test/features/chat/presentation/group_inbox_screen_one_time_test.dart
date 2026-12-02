@@ -352,7 +352,7 @@ void main() {
       _oneTimeReactionFromPeer(url),
       _oneTimePhoto(mine: true),
     ]);
-    expect(find.text('Reaction, plays once'), findsOneWidget);
+    expect(find.text('Plays once'), findsOneWidget);
     expect(find.text('One-time photo'), findsOneWidget, reason: 'my own tile');
 
     final controller =
@@ -371,7 +371,7 @@ void main() {
     await drain(tester);
 
     expect(finished, [_reactionId]);
-    expect(find.text('Reaction, plays once'), findsNothing);
+    expect(find.text('Plays once'), findsNothing);
     expect(secureScreen.isOn, isFalse);
     // My photo is not erased by one member watching: others may not be done.
     expect(find.text('One-time photo'), findsOneWidget);

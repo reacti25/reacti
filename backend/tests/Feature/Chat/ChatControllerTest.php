@@ -241,6 +241,15 @@ class ChatControllerTest extends TestCase
             'new reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null], '🫣 New reaction'],
             'reaction viewed' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null, 'is_viewed' => true], '🤭 Reaction viewed'],
             'text' => [['text' => 'hello there'], 'hello there'],
+            // A caption must not hide the media: a captioned sealed photo still
+            // previews as a photo, so the list never leaks what the caption
+            // says before the photo is opened.
+            'captioned new photo' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => 'look at this'], '📷 New photo'],
+            'captioned opened video' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => 'ha', 'is_viewed' => true], '🎬 Video'],
+            'captioned reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => 'lol'], '🫣 New reaction'],
+            // An attachment that is not a photo or video keeps its caption.
+            'captioned other file' => [['file' => 'x/notes.pdf', 'file_type' => 'file', 'text' => 'the notes'], 'the notes'],
+            'uncaptioned other file' => [['file' => 'x/notes.pdf', 'file_type' => 'file', 'text' => null], '📎 File attachment'],
         ];
     }
 

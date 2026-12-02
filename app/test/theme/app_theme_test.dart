@@ -1,5 +1,5 @@
-// Unit tests for the theme hub. Dark keeps the pre-migration values so dark
-// mode stays pixel-identical; light is a real light theme; the ColorScheme is
+// Unit tests for the theme hub. Dark is the refreshed neutral-grey look
+// (visual refresh Phase A); light is a real light theme; the ColorScheme is
 // derived from the ReactiColors tokens.
 
 import 'package:flutter/material.dart';
@@ -8,12 +8,42 @@ import 'package:reacti_app/theme/app_theme.dart';
 
 void main() {
   group('AppTheme', () {
-    test('dark keeps the original canvas + white content', () {
+    test('dark is a true-black canvas with white content', () {
       final dark = AppTheme.dark;
       expect(dark.brightness, Brightness.dark);
-      expect(dark.scaffoldBackgroundColor, const Color(0xFF010101));
+      expect(dark.scaffoldBackgroundColor, const Color(0xFF000000));
       expect(dark.colorScheme.onSurface, const Color(0xFFFFFFFF));
-      expect(dark.extension<ReactiColors>()?.canvas, const Color(0xFF010101));
+      expect(dark.extension<ReactiColors>()?.canvas, const Color(0xFF000000));
+    });
+
+    test('dark surfaces use the neutral grey ramp, not green-tinted greys', () {
+      const dark = ReactiColors.dark;
+      expect(dark.card, const Color(0xFF1C1C1E));
+      expect(dark.surfaceVariant, const Color(0xFF2C2C2E));
+      expect(dark.outline, const Color(0xFF3A3A3C));
+      expect(dark.hairline, const Color(0xFF2C2C2E));
+      expect(dark.textSecondary, const Color(0xFF8E8E93));
+    });
+
+    test('dark sent bubble is deep olive with white text', () {
+      const dark = ReactiColors.dark;
+      expect(dark.bubbleOut, const Color(0xFF2B3410));
+      expect(dark.onBubbleOut, const Color(0xFFFFFFFF));
+      expect(dark.bubbleIn, const Color(0xFF1C1C1E));
+      expect(dark.onBubbleIn, const Color(0xFFFFFFFF));
+    });
+
+    test('the lime brand stays lime with black on top, in both themes', () {
+      for (final c in [ReactiColors.dark, ReactiColors.light]) {
+        expect(c.brandFill, const Color(0xFFDCFC53));
+      }
+      expect(ReactiColors.dark.brandAccent, const Color(0xFFDCFC53));
+      expect(ReactiColors.dark.onBrandFill, const Color(0xFF000000));
+    });
+
+    test('light sent bubble text stays dark on the pale lime', () {
+      expect(ReactiColors.light.bubbleOut, const Color(0xFFE7F59C));
+      expect(ReactiColors.light.onBubbleOut, const Color(0xFF1A1A1A));
     });
 
     test('light uses a warm deeper canvas with white cards', () {

@@ -12,7 +12,8 @@ import 'package:reacti_app/helpers/ui_helpers.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 
-import 'profile_screen.dart' show ProfileCardWidget;
+import 'package:reacti_app/common_widget/settings_group.dart';
+import 'package:reacti_app/common_widget/settings_row.dart';
 
 /// The dedicated settings screen reached from the profile tab.
 ///
@@ -42,69 +43,85 @@ class SettingsScreen extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              _section(context, 'ACCOUNT'),
-              ProfileCardWidget(
-                title: 'Change Password',
-                icon: Assets.icons.passwordIcon,
-                onTap:
-                    () => NavigationService.navigateTo(
-                      Routes.changePasswordRoute,
-                    ),
+              SettingsGroup(
+                title: 'ACCOUNT',
+                children: [
+                  SettingsRow(
+                    title: 'Change Password',
+                    icon: Assets.icons.passwordIcon,
+                    onTap:
+                        () => NavigationService.navigateTo(
+                          Routes.changePasswordRoute,
+                        ),
+                  ),
+                ],
               ),
-
-              _section(context, 'PRIVACY'),
-              ProfileCardWidget(
-                title: 'Read Receipts',
-                icon: Assets.icons.privacyIcon,
-                onTap:
-                    () =>
-                        NavigationService.navigateTo(Routes.readReceiptsRoute),
+              SettingsGroup(
+                title: 'PRIVACY',
+                children: [
+                  SettingsRow(
+                    title: 'Read Receipts',
+                    icon: Assets.icons.privacyIcon,
+                    onTap:
+                        () => NavigationService.navigateTo(
+                          Routes.readReceiptsRoute,
+                        ),
+                  ),
+                  SettingsRow(
+                    title: 'Blocked Users',
+                    icon: Assets.icons.blockIcon,
+                    onTap:
+                        () => NavigationService.navigateTo(Routes.blockRoute),
+                  ),
+                  SettingsRow(
+                    title: 'Permissions',
+                    icon: Assets.icons.passwordIcon,
+                    onTap:
+                        () => NavigationService.navigateTo(
+                          Routes.permissionRoute,
+                        ),
+                  ),
+                ],
               ),
-              UIHelper.verticalSpace(12.h),
-              ProfileCardWidget(
-                title: 'Blocked Users',
-                icon: Assets.icons.blockIcon,
-                onTap: () => NavigationService.navigateTo(Routes.blockRoute),
+              SettingsGroup(
+                title: 'PREFERENCES',
+                children: [
+                  SettingsRow(
+                    title: 'Appearance',
+                    icon: Assets.icons.privacyIcon,
+                    onTap:
+                        () => NavigationService.navigateTo(
+                          Routes.appearanceRoute,
+                        ),
+                  ),
+                  SettingsRow(
+                    title: 'Sound & Vibration',
+                    materialIcon: Icons.volume_up_rounded,
+                    onTap:
+                        () => NavigationService.navigateTo(
+                          Routes.soundVibrationRoute,
+                        ),
+                  ),
+                ],
               ),
-              UIHelper.verticalSpace(12.h),
-              ProfileCardWidget(
-                title: 'Permissions',
-                icon: Assets.icons.passwordIcon,
-                onTap:
-                    () => NavigationService.navigateTo(Routes.permissionRoute),
-              ),
-
-              _section(context, 'PREFERENCES'),
-              ProfileCardWidget(
-                title: 'Appearance',
-                icon: Assets.icons.privacyIcon,
-                onTap:
-                    () => NavigationService.navigateTo(Routes.appearanceRoute),
-              ),
-              UIHelper.verticalSpace(12.h),
-              ProfileCardWidget(
-                title: 'Sound & Vibration',
-                materialIcon: Icons.volume_up_rounded,
-                onTap:
-                    () => NavigationService.navigateTo(
-                      Routes.soundVibrationRoute,
-                    ),
-              ),
-
-              _section(context, 'ABOUT & DATA'),
-              ProfileCardWidget(
-                title: 'Usage Data',
-                icon: Assets.icons.privacyIcon,
-                onTap:
-                    () => NavigationService.navigateTo(
-                      Routes.analyticsSettingsRoute,
-                    ),
-              ),
-              UIHelper.verticalSpace(12.h),
-              ProfileCardWidget(
-                title: 'Privacy Policy',
-                icon: Assets.icons.privacyIcon,
-                onTap: () => NavigationService.navigateTo(Routes.privacyRoute),
+              SettingsGroup(
+                title: 'ABOUT & DATA',
+                children: [
+                  SettingsRow(
+                    title: 'Usage Data',
+                    icon: Assets.icons.privacyIcon,
+                    onTap:
+                        () => NavigationService.navigateTo(
+                          Routes.analyticsSettingsRoute,
+                        ),
+                  ),
+                  SettingsRow(
+                    title: 'Privacy Policy',
+                    icon: Assets.icons.privacyIcon,
+                    onTap:
+                        () => NavigationService.navigateTo(Routes.privacyRoute),
+                  ),
+                ],
               ),
 
               UIHelper.verticalSpace(32.h),
@@ -117,19 +134,6 @@ class SettingsScreen extends StatelessWidget {
               _deleteAccountButton(context),
             ],
           ),
-        ),
-      ),
-    );
-  }
-
-  /// A grouped-section label with the spacing used above each group.
-  Widget _section(BuildContext context, String title) {
-    return Padding(
-      padding: EdgeInsets.only(top: 24.h, bottom: 12.h),
-      child: Text(
-        title,
-        style: TextFontStyle.headline18w400CFFFFFFPoppins.copyWith(
-          color: context.reacti.textSecondary,
         ),
       ),
     );

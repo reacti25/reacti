@@ -1,20 +1,19 @@
-import 'package:reacti_app/common_widget/custom_network_image.dart';
+import 'package:reacti_app/common_widget/person_row.dart';
+import 'package:reacti_app/common_widget/pill_button.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
-import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/toast.dart';
-import 'package:reacti_app/helpers/ui_helpers.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import '../model/get_request_response.dart';
 
 /// A screen that lists the current user's incoming friend requests.
 ///
-/// Subscribes to [GetRequestRx] and renders each pending request with the
-/// requester's avatar and name, plus accept and decline actions.
+/// Subscribes to [GetRequestRx] and renders each pending request as a
+/// [PersonRow] with the requester's avatar, name and username, a lime Accept
+/// and a quiet grey Decline.
 class RequestsScreen extends StatefulWidget {
   /// Creates the friend-requests screen.
   const RequestsScreen({super.key});
@@ -25,10 +24,31 @@ class RequestsScreen extends StatefulWidget {
 
 /// State for [RequestsScreen]; rebuilds reactively from the request stream.
 class _RequestsScreenState extends State<RequestsScreen> {
+  /// Accepts the request from user [id], then refreshes both lists so the
+  /// person moves from Requests to Friends.
+  void _accept(int id) {
+    acceptRequestRx.acceptRequest(id: id).waitingForSuccess().then((success) {
+      if (success) {
+        ToastUtil.showSuccessMessage("Request accepted");
+        getRequestRx.getRequest();
+        getFriendListRx.getFriendList();
+      }
+    });
+  }
+
+  /// Declines the request from user [id], then refreshes the list so the row
+  /// goes away.
+  void _decline(int id) {
+    declineRequestRx.declineRequest(id: id).waitingForSuccess().then((success) {
+      if (success) getRequestRx.getRequest();
+    });
+  }
+
   /// Builds the request list from the latest [GetRequestRx] stream value.
   ///
   /// Shows a spinner while waiting, an empty-state message when there are no
-  /// requests, and an interactive list with accept/decline buttons otherwise.
+  /// requests, and a list of [PersonRow]s with a lime Accept and a quiet
+  /// Decline otherwise.
   @override
   Widget build(BuildContext context) {
     return StreamBuilder(
@@ -38,10 +58,11 @@ class _RequestsScreenState extends State<RequestsScreen> {
           return Center(child: CircularProgressIndicator());
         } else if (asyncSnapshot.hasData) {
           GetRequestResponse response = asyncSnapshot.data;
+          final requests = response.data?.requests ?? [];
 
           return Scaffold(
             body:
-                response.data!.requests!.isEmpty
+                requests.isEmpty
                     ? Center(
                       child: Text(
                         'No friend request yet.',
@@ -57,90 +78,27 @@ class _RequestsScreenState extends State<RequestsScreen> {
                     : ListView.builder(
                       shrinkWrap: true,
                       physics: BouncingScrollPhysics(),
-                      itemCount: response.data?.requests?.length,
+                      itemCount: requests.length,
                       itemBuilder: (context, index) {
-                        final friend = response.data?.requests?[index];
-                        return Card(
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(6.r),
-                          ),
-                          color: Theme.of(context).colorScheme.surface,
-                          margin: EdgeInsets.only(bottom: 12.h),
-                          child: ListTile(
-                            trailing: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                GestureDetector(
-                                  onTap: () {
-                                    acceptRequestRx
-                                        .acceptRequest(id: friend!.person!.id!)
-                                        .waitingForSuccess()
-                                        .then((success) {
-                                          // Refresh both the request list and
-                                          // the friend list so the accepted
-                                          // user moves from one to the other.
-                                          if (success) {
-                                            ToastUtil.showSuccessMessage(
-                                              "Request accepted",
-                                            );
-                                            getRequestRx.getRequest();
-                                            getFriendListRx.getFriendList();
-                                            // getRequestRx.getRequest();
-                                          }
-                                        });
-                                    // log(
-                                    //   // "Accept tapped for ${friend?.fullName}",
-                                    // );
-                                    // Implement accept functionality
-                                  },
-                                  child: SvgPicture.asset(Assets.icons.check),
-                                ),
-                                UIHelper.horizontalSpace(12.w),
-                                GestureDetector(
-                                  onTap: () {
-                                    declineRequestRx
-                                        .declineRequest(id: friend!.person!.id!)
-                                        .waitingForSuccess()
-                                        .then((success) {
-                                          // Refresh the list so the declined
-                                          // request is removed from view.
-                                          if (success) {
-                                            getRequestRx.getRequest();
-                                          }
-                                        });
-                                    // log("Reject tapped for ${friend.name}");
-                                    // Implement reject functionality
-                                  },
-                                  child: SvgPicture.asset(Assets.icons.close),
-                                ),
-                              ],
-                            ),
-                            leading: ClipOval(
-                              child: CustomNetworkImage(
-                                height: 50.h,
-                                width: 50.w,
-                                urls: friend?.person?.avatar ?? "",
+                        final person = requests[index].person;
+                        return PersonRow(
+                          avatarUrl: person?.avatar,
+                          name: person?.firstName ?? "",
+                          handle: person?.username,
+                          showDivider: index != requests.length - 1,
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PillButton.primary(
+                                label: 'Accept',
+                                onPressed: () => _accept(person!.id!),
                               ),
-                            ),
-                            title: Text(
-                              friend?.person?.firstName ?? "",
-                              style: TextFontStyle.headline18w400CFFFFFFPoppins
-                                  .copyWith(
-                                    fontWeight: FontWeight.w500,
-                                    color:
-                                        Theme.of(context).colorScheme.onSurface,
-                                  ),
-                            ),
-                            subtitle: Text(
-                              friend?.person?.username ?? "",
-                              style: TextFontStyle.headline14w400C666666Poppins
-                                  .copyWith(
-                                    color:
-                                        Theme.of(
-                                          context,
-                                        ).colorScheme.onSurfaceVariant,
-                                  ),
-                            ),
+                              SizedBox(width: 8.w),
+                              PillButton.quiet(
+                                label: 'Decline',
+                                onPressed: () => _decline(person!.id!),
+                              ),
+                            ],
                           ),
                         );
                       },

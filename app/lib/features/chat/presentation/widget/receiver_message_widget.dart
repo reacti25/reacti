@@ -4,8 +4,6 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:reacti_app/constants/app_constants.dart';
-import 'package:reacti_app/constants/text_font_style.dart';
-import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/helpers/call_status.dart';
 import 'package:reacti_app/helpers/cam_mic_primer.dart';
@@ -18,7 +16,6 @@ import 'package:camera/camera.dart';
 import 'package:flick_video_player/flick_video_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:swipe_to/swipe_to.dart';
 
 import '../../../../analytics/analytics_locator.dart';
@@ -26,6 +23,7 @@ import '../../../../analytics/chat_send_analytics.dart';
 import '../../../../analytics/events.dart';
 import '../../../../analytics/media_authenticity.dart';
 import '../../../../analytics/media_timeline.dart';
+import '../../../../helpers/di.dart';
 import '../../../../helpers/feature_flags.dart';
 import '../../../../common_widget/avatar_circle.dart';
 import '../../../../common_widget/inbox_custom_network_image.dart';
@@ -45,6 +43,8 @@ import 'forwarded_label.dart';
 import 'one_time_notice.dart';
 import 'receiver_reply_quote.dart';
 import 'receiver_text_bubble.dart';
+import 'returned_reaction_bubble.dart';
+import 'sealed_media_card.dart';
 
 /// Chat bubble for an incoming (received) message in a one-to-one or group
 /// conversation.
@@ -1141,150 +1141,69 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     );
   }
 
-  /// Builds the bubble for a reaction message — a labelled "Reaction" header
-  /// above either the blur placeholder or the reaction video, plus a
-  /// timestamp. The commented-out block is a previously explored quoted
-  /// "original message" preview that is intentionally disabled.
+  /// Builds a reaction someone sent back as the peak of the thread (see
+  /// [ReturnedReactionBubble]): "{name}'s reaction" with a tiny thumbnail of
+  /// the original when it is ours, the clip in a large lime-ringed circle,
+  /// and a lime "Replay". A reaction that arrives sealed shows the sealed
+  /// card instead of the circle, exactly as before.
+  ///
+  /// The circle is the same cached player as before, so tapping it plays and
+  /// pauses as it always did, and watching still sends "watched".
   Widget _buildReactionBubble() {
-    // final replyTo = widget.replyTo;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    if (_isBlurred) return _buildBlurPlaceholder();
+    final time = widget.time ?? '';
+    return ReturnedReactionBubble(
+      name: widget.firstName,
+      subtitle: widget.oneTime ? 'Plays once' : time,
+      original: _buildOriginalThumbnail(),
+      video: _buildReactionCircleVideo(),
+      // A one-time reaction plays once: no replay.
+      onReplay:
+          widget.oneTime || _flickManager == null
+              ? null
+              : () => _flickManager?.flickControlManager?.replay(),
+      onFullScreen: _flickManager == null ? null : _openFullScreenVideo,
+    );
+  }
 
-    return Container(
-      decoration: BoxDecoration(
-        // bubbleIn is #1A1E0A in dark (unchanged) and white in light; a hairline
-        // + soft shadow lift the frame off the light canvas (none in dark).
-        color: context.reacti.bubbleIn,
-        borderRadius: BorderRadius.circular(12.r),
-        border: isDark ? null : Border.all(color: context.reacti.hairline),
-        boxShadow: context.reacti.cardShadow,
-      ),
-      clipBehavior: Clip.hardEdge,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // ── Quoted original message ──────────────────────────────
-          // if (replyTo != null)
-          //   GestureDetector(
-          //     onTap: () {
-          //       if (replyTo.id != null) {
-          //         widget.onTapReply?.call(replyTo.id!);
-          //       }
-          //     },
-          //     child: Container(
-          //       width: double.infinity,
-          //       padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 6.h),
-          //       decoration: BoxDecoration(
-          //         color: Colors.white.withValues(alpha: 0.08),
-          //         border: Border(
-          //           left: BorderSide(
-          //             color: AppColors.allPrimaryColor,
-          //             width: 3.w,
-          //           ),
-          //         ),
-          //       ),
-          //       child: Column(
-          //         crossAxisAlignment: CrossAxisAlignment.start,
-          //         children: [
-          //           Text(
-          //             replyTo.sender?.firstName ?? "",
-          //             style: TextFontStyle.headline12w400CFFFFFFPoppins
-          //                 .copyWith(
-          //                   fontWeight: FontWeight.bold,
-          //                   color: AppColors.allPrimaryColor,
-          //                   fontSize: 11.sp,
-          //                 ),
-          //           ),
-          //           SizedBox(height: 2.h),
-          //           // Original text
-          //           if (replyTo.text != null && replyTo.text!.isNotEmpty)
-          //             Text(
-          //               replyTo.text!,
-          //               maxLines: 2,
-          //               overflow: TextOverflow.ellipsis,
-          //               style: TextFontStyle.headline12w400CFFFFFFPoppins
-          //                   .copyWith(fontSize: 10.sp, color: Colors.white70),
-          //             ),
-          //           // Original media thumbnail
-          //           if (replyTo.file != null && replyTo.file!.isNotEmpty)
-          //             Padding(
-          //               padding: EdgeInsets.only(top: 4.h),
-          //               child: ClipRRect(
-          //                 borderRadius: BorderRadius.circular(4.r),
-          //                 child: ConstrainedBox(
-          //                   constraints: BoxConstraints(maxHeight: 50.h),
-          //                   child:
-          //                       (replyTo.isBlurred == 1 ||
-          //                               replyTo.isBlurred == true)
-          //                           ? ImageFiltered(
-          //                             imageFilter: ImageFilter.blur(
-          //                               sigmaX: 8,
-          //                               sigmaY: 8,
-          //                             ),
-          //                             child: InboxCustomNetworkImage(
-          //                               urls: replyTo.file!,
-          //                               fit: BoxFit.cover,
-          //                             ),
-          //                           )
-          //                           : InboxCustomNetworkImage(
-          //                             urls: replyTo.file!,
-          //                             fit: BoxFit.cover,
-          //                           ),
-          //                 ),
-          //               ),
-          //             ),
-          //         ],
-          //       ),
-          //     ),
-          //   ),
+  /// A tiny thumbnail of the photo this reaction answers, or null.
+  ///
+  /// Shown only for our own, already-delivered photo: the reaction exists
+  /// because it was opened, and it is ours, so showing it reveals nothing
+  /// sealed. Never for one-time media (its file may not be loaded again), for
+  /// a video (there is no still to show), or for someone else's media in a
+  /// group (which may still be sealed for us).
+  Widget? _buildOriginalThumbnail() {
+    final original = widget.replyTo;
+    if (original == null || widget.oneTime) return null;
+    final String? file = original.file is String ? original.file : null;
+    if (file == null ||
+        !file.startsWith('http') ||
+        original.mediaType != 'image' ||
+        original.senderId != appData.read(kKeyUserId)) {
+      return null;
+    }
+    return InboxCustomNetworkImage(urls: file, fit: BoxFit.cover);
+  }
 
-          // ── Reaction video ───────────────────────────────────────
-          Padding(
-            padding: EdgeInsets.all(6.sp),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Label
-                Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.videocam_rounded,
-                      size: 12.sp,
-                      color: context.reacti.brandAccent,
-                    ),
-                    SizedBox(width: 4.w),
-                    Text(
-                      widget.oneTime ? "Reaction, plays once" : "Reaction",
-                      style: TextFontStyle.headline12w400CFFFFFFPoppins
-                          .copyWith(
-                            fontSize: 10.sp,
-                            color: context.reacti.brandAccent,
-                            fontWeight: FontWeight.w600,
-                          ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: 4.h),
-                // The actual video / blur placeholder
-                _isBlurred ? _buildBlurPlaceholder() : _buildVideoMedia(),
-                // Timestamp
-                SizedBox(height: 4.h),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: Text(
-                    widget.time ?? "",
-                    style: TextFontStyle.headline14w400CCCCCCCPoppins.copyWith(
-                      fontSize: 9.sp,
-                      color: context.reacti.onBubbleIn.withValues(alpha: 0.6),
-                    ),
-                  ),
-                ),
-              ],
+  /// The reaction clip for the circle: the same cached player as
+  /// [_buildVideoMedia], filling the square the circle clips. The bottom
+  /// control row would be cut off by the circle, so full screen moves to its
+  /// own button beside "Replay".
+  Widget _buildReactionCircleVideo() {
+    final manager = _flickManager;
+    if (manager == null) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return ValueListenableBuilder(
+      valueListenable: manager.flickVideoManager!.videoPlayerController!,
+      builder:
+          (context, value, child) => RepaintBoundary(
+            child: _buildPlayerStack(
+              fit: StackFit.expand,
+              showFullscreenToggle: false,
             ),
           ),
-        ],
-      ),
     );
   }
 
@@ -1357,36 +1276,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                     return RepaintBoundary(
                       child: ConstrainedBox(
                         constraints: BoxConstraints(maxHeight: 200.h),
-                        child: Stack(
-                          children: [
-                            FlickVideoPlayer(
-                              key: ValueKey(_flickManager),
-                              flickManager: _flickManager!,
-                              flickVideoWithControls:
-                                  const FlickVideoWithControls(
-                                    videoFit: BoxFit.cover,
-                                    controls: CustomFlickPortraitControls(),
-                                  ),
-                            ),
-                            // A one-time reaction shows nothing of itself
-                            // until it plays (screenshots are blocked only
-                            // from then on); taps still reach the player.
-                            if (_isOneTimeReaction && !_guarding)
-                              const Positioned.fill(
-                                child: IgnorePointer(
-                                  child: ColoredBox(
-                                    key: Key('one-time-reaction-cover'),
-                                    color: Colors.black,
-                                    child: Icon(
-                                      Icons.play_arrow_rounded,
-                                      color: Colors.white,
-                                      size: 48,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
+                        child: _buildPlayerStack(),
                       ),
                     );
                   },
@@ -1396,8 +1286,52 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     );
   }
 
-  /// Builds the tappable "Click to view the media" placeholder shown over
-  /// blurred media — and the heart of the patent-protected reaction flow.
+  /// The cached [FlickVideoPlayer] and, for a one-time reaction that has not
+  /// played yet, the black cover over it. [fit] sizes the player to its box
+  /// ([StackFit.expand] fills the reaction circle); [showFullscreenToggle]
+  /// keeps or drops the controls' full-screen icon. Only called with a
+  /// non-null [_flickManager].
+  Widget _buildPlayerStack({
+    StackFit fit = StackFit.loose,
+    bool showFullscreenToggle = true,
+  }) {
+    return Stack(
+      fit: fit,
+      children: [
+        FlickVideoPlayer(
+          key: ValueKey(_flickManager),
+          flickManager: _flickManager!,
+          flickVideoWithControls: FlickVideoWithControls(
+            videoFit: BoxFit.cover,
+            controls: CustomFlickPortraitControls(
+              showFullscreenToggle: showFullscreenToggle,
+            ),
+          ),
+        ),
+        // A one-time reaction shows nothing of itself until it plays
+        // (screenshots are blocked only from then on); taps still reach the
+        // player.
+        if (_isOneTimeReaction && !_guarding)
+          const Positioned.fill(
+            child: IgnorePointer(
+              child: ColoredBox(
+                key: Key('one-time-reaction-cover'),
+                color: Colors.black,
+                child: Icon(
+                  Icons.play_arrow_rounded,
+                  color: Colors.white,
+                  size: 48,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  /// Builds the tappable sealed card ([SealedMediaCard], "Tap to open") shown
+  /// in place of sealed media, and the heart of the patent-protected reaction
+  /// flow.
   ///
   /// On tap (only while [_isBlurred]):
   /// 1. Calls the `mark-viewed` API — `viewInboxImage` for one-to-one chats
@@ -1540,44 +1474,16 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
           }
         });
       },
-      child: Builder(
-        builder: (context) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return Container(
-            padding: EdgeInsets.all(12.sp),
-            decoration: BoxDecoration(
-              // A visible card tile in light so it reads as a tappable media
-              // block; transparent in dark (unchanged).
-              color: isDark ? null : context.reacti.card,
-              border: Border.all(
-                color: isDark ? Colors.white30 : context.reacti.hairline,
-              ),
-              borderRadius: BorderRadius.circular(12.r),
-              boxShadow: context.reacti.cardShadow,
-            ),
-            child: Column(
-              spacing: 12.sp,
-              children: [
-                // Light: the darkened-wordmark variant so it reads on the white
-                // tile; dark: the original lockup (unchanged).
-                SvgPicture.asset(
-                  isDark ? Assets.icons.appLogo : Assets.icons.appLogoLight,
-                ),
-                if (widget.oneTime) const OneTimeBadge(),
-                Text(
-                  widget.oneTime
-                      ? "Tap to view once"
-                      : "Click to view the media",
-                  style: TextFontStyle.headline14w400CCCCCCCPoppins.copyWith(
-                    fontSize: 12.sp,
-                    color:
-                        isDark ? Colors.white70 : context.reacti.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+      // Only the drawing lives in SealedMediaCard: an opaque card that never
+      // shows any of the media. The tap above is untouched by it.
+      child: SealedMediaCard(
+        mediaKind: widget.fileType ?? widget.messageType,
+        oneTime: widget.oneTime,
+        isGroup: widget.isGroup,
+        firstName: widget.firstName,
+        lastName: widget.lastName,
+        avatar: widget.avatar,
+        time: widget.time,
       ),
     );
   }

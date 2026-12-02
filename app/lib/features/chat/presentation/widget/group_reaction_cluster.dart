@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../../../../theme/reacti_scale.dart';
 
 /// A media message and the reactions it collected, framed as one block.
 ///
-/// Separates each media from its reactions in a group thread: a hairline
-/// frame with an accent rail on the left, the [original] bubble on top and
-/// every reaction bubble indented beneath it. [footer] is the react-to-unlock
-/// strip shown while other members' reactions are still withheld. Pure
-/// layout: the bubbles keep their own tap, long-press and reaction wiring.
+/// Separates each media from its reactions in a group thread: a rounded card
+/// on the theme's card grey, the [original] bubble on top and every reaction
+/// bubble indented beneath it. [footer] is the react-to-unlock strip shown
+/// while other members' reactions are still withheld. Pure layout: the
+/// bubbles keep their own tap, long-press and reaction wiring.
 class GroupReactionCluster extends StatelessWidget {
   /// Creates the cluster frame.
   const GroupReactionCluster({
@@ -30,40 +31,25 @@ class GroupReactionCluster extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final accent = Theme.of(context).colorScheme.primary;
-    final onSurface = Theme.of(context).colorScheme.onSurface;
+    final reacti = context.reacti;
     return Container(
       margin: EdgeInsets.only(bottom: 10.h),
+      padding: EdgeInsets.fromLTRB(8.w, 8.h, 8.w, 10.h),
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
-        color: onSurface.withValues(alpha: 0.03),
-        borderRadius: BorderRadius.circular(14.r),
-        border: Border.all(color: context.reacti.hairline),
+        // The card itself is the frame: no accent rail and no outline, so the
+        // only lime in the cluster is what the bubbles draw.
+        color: reacti.card,
+        borderRadius: BorderRadius.circular(ReactiRadius.large.r),
+        boxShadow: reacti.cardShadow,
       ),
-      child: Stack(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Positioned(
-            left: 0,
-            top: 0,
-            bottom: 0,
-            width: 3.w,
-            child: ColoredBox(color: accent),
-          ),
-          Padding(
-            padding: EdgeInsets.fromLTRB(11.w, 8.h, 8.w, 0),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                original,
-                for (final reaction in reactions)
-                  Padding(
-                    padding: EdgeInsets.only(left: 16.w),
-                    child: reaction,
-                  ),
-                if (footer != null) footer!,
-              ],
-            ),
-          ),
+          original,
+          for (final reaction in reactions)
+            Padding(padding: EdgeInsets.only(left: 16.w), child: reaction),
+          if (footer != null) footer!,
         ],
       ),
     );

@@ -96,7 +96,7 @@ mixin MediaPickerMixin<T extends StatefulWidget> on State<T> {
       }, icon: Icons.photo_library_rounded),
       MediaPickerOption('Camera', () {
         NavigationService.goBack;
-        _openCamera(context);
+        openCamera(context);
       }, icon: Icons.photo_camera_rounded),
     ]);
   }
@@ -242,7 +242,7 @@ mixin MediaPickerMixin<T extends StatefulWidget> on State<T> {
   ///
   /// Discarding a capture re-opens a fresh camera; "Use" stages it in the
   /// composer, and closing the camera returns to the chat.
-  Future<void> _openCamera(BuildContext context) async {
+  Future<void> openCamera(BuildContext context) async {
     while (true) {
       final result = await Navigator.of(context).push<CameraCaptureResult>(
         MaterialPageRoute(builder: (_) => const CameraCaptureScreen()),

@@ -1,0 +1,137 @@
+// Tests for the shared chat-bubble shape and text layout of the visual
+// refresh: the 18 px radius with a 6 px tail corner on the sender's side, the
+// time tucked inside the bubble at the bottom right, and the sent ticks in
+// the brand accent.
+
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_bubble_layout.dart';
+import 'package:reacti_app/features/chat/presentation/widget/receiver_text_bubble.dart';
+import 'package:reacti_app/features/chat/presentation/widget/sender_text_bubble.dart';
+import 'package:reacti_app/theme/app_theme.dart';
+
+import '../../../../support/widget_harness.dart';
+
+/// The [BoxDecoration] of the bubble [Container] that holds [text].
+BoxDecoration _bubbleOf(WidgetTester tester, String text) {
+  final container = tester.widget<Container>(
+    find.ancestor(of: find.text(text), matching: find.byType(Container)).first,
+  );
+  return container.decoration! as BoxDecoration;
+}
+
+void main() {
+  group('chatBubbleRadius', () {
+    testWidgets('a sent bubble has its small tail corner at the bottom right', (
+      tester,
+    ) async {
+      late BorderRadius radius;
+      await pumpInApp(
+        tester,
+        Builder(
+          builder: (context) {
+            radius = chatBubbleRadius(outgoing: true);
+            return const SizedBox();
+          },
+        ),
+      );
+
+      expect(radius.bottomRight.x, lessThan(radius.bottomLeft.x));
+      expect(radius.topLeft, radius.topRight);
+      expect(radius.topLeft, radius.bottomLeft);
+    });
+
+    testWidgets('a received bubble has its tail corner at the bottom left', (
+      tester,
+    ) async {
+      late BorderRadius radius;
+      await pumpInApp(
+        tester,
+        Builder(
+          builder: (context) {
+            radius = chatBubbleRadius(outgoing: false);
+            return const SizedBox();
+          },
+        ),
+      );
+
+      expect(radius.bottomLeft.x, lessThan(radius.bottomRight.x));
+      expect(radius.topLeft, radius.bottomRight);
+    });
+  });
+
+  group('text bubbles', () {
+    testWidgets(
+      'a sent bubble keeps a short message and its time on one line',
+      (tester) async {
+        await pumpInApp(
+          tester,
+          const Align(
+            alignment: Alignment.topRight,
+            child: SenderTextBubble(
+              message: 'hi',
+              time: '18:42',
+              isLocal: false,
+            ),
+          ),
+          theme: AppTheme.dark,
+        );
+
+        // Inside the bubble, to the right of the text, on the same line.
+        final text = tester.getRect(find.text('hi'));
+        final time = tester.getRect(find.text('18:42'));
+        expect(time.left, greaterThan(text.right));
+        expect((time.bottom - text.bottom).abs(), lessThan(4));
+        expect(
+          find.ancestor(
+            of: find.text('18:42'),
+            matching: find.byType(ChatBubbleText),
+          ),
+          findsOneWidget,
+        );
+      },
+    );
+
+    testWidgets('a sent bubble is bubbleOut with lime ticks in dark', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        const SenderTextBubble(message: 'hey', time: '9:00', isLocal: false),
+        theme: AppTheme.dark,
+      );
+
+      expect(_bubbleOf(tester, 'hey').color, ReactiColors.dark.bubbleOut);
+      final tick = tester.widget<Icon>(find.byIcon(Icons.check_rounded));
+      expect(tick.color, ReactiColors.dark.brandAccent);
+    });
+
+    testWidgets('a sent bubble uses the dark olive accent for ticks in light', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        const SenderTextBubble(message: 'hey', time: '9:00', isLocal: false),
+        theme: AppTheme.light,
+      );
+
+      final tick = tester.widget<Icon>(find.byIcon(Icons.check_rounded));
+      expect(tick.color, ReactiColors.light.brandAccent);
+    });
+
+    testWidgets('a received bubble is bubbleIn with 16 pt text', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        const ReceiverTextBubble(message: 'yo', time: '9:01', hasFile: false),
+        theme: AppTheme.dark,
+      );
+
+      expect(_bubbleOf(tester, 'yo').color, ReactiColors.dark.bubbleIn);
+      final body = tester.widget<Text>(find.text('yo'));
+      final time = tester.widget<Text>(find.text('9:01'));
+      expect(body.style!.fontSize, greaterThan(time.style!.fontSize!));
+    });
+  });
+}

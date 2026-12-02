@@ -88,7 +88,10 @@ void main() {
     mediaType.dispose();
   });
 
-  SendMessageWidget composer({Function(String, XFile?, String, int)? onSend}) {
+  SendMessageWidget composer({
+    Function(String, XFile?, String, int)? onSend,
+    VoidCallback? onTapCamera,
+  }) {
     return SendMessageWidget(
       id: 1,
       isGroup: false,
@@ -96,6 +99,7 @@ void main() {
       image: image,
       mediaType: mediaType,
       onSend: onSend,
+      onTapCamera: onTapCamera,
     );
   }
 
@@ -248,5 +252,79 @@ void main() {
     // percents only: 0 to 100 is 101 values, never 1000.
     expect(reported, hasLength(101));
     expect(reported.last, 1.0);
+  });
+
+  // Visual refresh, Phase B: the mockup's pill field with a camera shortcut.
+  group('refreshed composer', () {
+    final cameraButton = find.byKey(const Key('composer_camera_button'));
+
+    testWidgets('the camera shortcut sits in the field and opens the camera', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      var opened = 0;
+      await tester.pumpWidget(_wrap(composer(onTapCamera: () => opened++)));
+      await tester.pump();
+
+      expect(
+        find.descendant(of: find.byType(TextFormField), matching: cameraButton),
+        findsOneWidget,
+      );
+      await tester.tap(cameraButton);
+      expect(opened, 1);
+    });
+
+    testWidgets('no camera shortcut without a handler or with media staged', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      await tester.pumpWidget(_wrap(composer()));
+      await tester.pump();
+      expect(cameraButton, findsNothing);
+
+      await tester.pumpWidget(_wrap(composer(onTapCamera: () {})));
+      image.value = XFile('/tmp/photo.jpg');
+      mediaType.value = 'image';
+      await tester.pump();
+      expect(cameraButton, findsNothing);
+    });
+
+    testWidgets('the field is a borderless pill, even under the app theme', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          minTextAdapt: true,
+          builder:
+              (context, _) => MaterialApp(
+                theme: AppTheme.dark,
+                home: Scaffold(body: composer()),
+              ),
+        ),
+      );
+      await tester.pump();
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      final border = field.decoration!.enabledBorder! as OutlineInputBorder;
+      expect(border.borderSide, BorderSide.none);
+      expect(field.decoration!.fillColor, ReactiColors.dark.card);
+    });
+
+    testWidgets('a lit send button shows a black arrow on lime', (
+      tester,
+    ) async {
+      usePhoneSurface(tester);
+      controller.text = 'hi';
+      await tester.pumpWidget(_wrap(composer()));
+      await tester.pump();
+
+      final arrow = tester.widget<Icon>(
+        find.byIcon(Icons.arrow_upward_rounded),
+      );
+      expect(arrow.color, ReactiColors.dark.onBrandFill);
+      expect(sendButtonDecoration(tester).color, ReactiColors.dark.brandFill);
+    });
   });
 }

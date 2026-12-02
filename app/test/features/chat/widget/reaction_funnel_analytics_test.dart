@@ -156,7 +156,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     final props = analytics.propsOf(Events.reactionSendSkipped)!;
@@ -187,7 +187,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     final props = analytics.propsOf(Events.reactionSendSkipped)!;
@@ -218,7 +218,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     final props = analytics.propsOf(Events.reactionRecorded)!;
