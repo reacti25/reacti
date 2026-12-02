@@ -61,10 +61,14 @@ class _FakeViewInboxImageRx extends ViewInboxImageRx {
   int callCount = 0;
   int? lastId;
 
+  /// Shared call log, so a test can check mark-viewed ran before recording.
+  List<String>? log;
+
   @override
   Future<bool> viewInboxImage({required int id}) async {
     callCount++;
     lastId = id;
+    log?.add('mark-viewed');
     return true;
   }
 }
@@ -113,6 +117,9 @@ class _FakeReactionRecorder extends ReactionRecorder {
   /// file.
   String path = 'fake/reaction.mp4';
 
+  /// Shared call log, so a test can check recording ran after mark-viewed.
+  List<String>? log;
+
   @override
   Future<XFile?> record({
     Duration minDuration = const Duration(seconds: 4),
@@ -120,6 +127,7 @@ class _FakeReactionRecorder extends ReactionRecorder {
     Future<void>? stopEarly,
   }) async {
     callCount++;
+    log?.add('record');
     return XFile(path);
   }
 }
@@ -222,7 +230,7 @@ void main() {
       await tester.pump();
 
       // The receiver's only entry point into the patent flow.
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // Leg 1 — mark-viewed.
@@ -273,6 +281,54 @@ void main() {
     },
   );
 
+  // The refreshed sealed card (visual refresh, Phase B) is an opaque card with
+  // no image. This pins that redrawing it left the patent trigger intact:
+  // a tap on the card itself still runs mark-viewed first, then the silent
+  // recording, then the reaction upload.
+  testWidgets('tapping the opaque sealed card runs mark-viewed, then records', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    fakeView.log = calls;
+    fakeRecorder.log = calls;
+
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 7,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Before the tap: the card, its label and camera line, and no image.
+    final card = find.byKey(const Key('sealed-media-card'));
+    expect(card, findsOneWidget);
+    expect(find.text('Tap to open'), findsOneWidget);
+    expect(find.text('Your reaction will be shared with Maya'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+
+    await tester.tap(card);
+    await drainAsync(tester);
+
+    expect(calls, ['mark-viewed', 'record']);
+    expect(fakeView.lastId, 7);
+    expect(fakeSend.lastType, 'reaction');
+    expect(fakeSend.lastReplyToId, 7);
+    // Opened: the card is gone.
+    expect(card, findsNothing);
+  });
+
   testWidgets('a reaction upload cut off on the way is kept and sent again, '
       'as a reaction to the same message', (tester) async {
     const messageId = 7;
@@ -305,7 +361,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
     expect(fakeSend.callCount, 1);
 
@@ -358,7 +414,7 @@ void main() {
       reason: 'the first sealed tile of an install must carry the tip',
     );
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     expect(fakeView.callCount, 1, reason: 'mark-viewed must still fire');
@@ -465,7 +521,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // mark-viewed still fired (we did unblur the photo)
@@ -496,11 +552,11 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // After unblur, the placeholder is gone — there's nothing to tap.
-      expect(find.text('Click to view the media'), findsNothing);
+      expect(find.text('Tap to open'), findsNothing);
       expect(fakeView.callCount, 1);
       expect(fakeSend.callCount, 1);
     },
@@ -530,7 +586,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     // Nothing fired — no mark-viewed, no recording, no upload, no exception.
@@ -566,12 +622,12 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       expect(failing.callCount, 1);
       // Still blurred (placeholder present), and the rest of the chain skipped.
-      expect(find.text('Click to view the media'), findsOneWidget);
+      expect(find.text('Tap to open'), findsOneWidget);
       expect(fakeRecorder.callCount, 0);
       expect(fakeSend.callCount, 0);
     },
@@ -605,11 +661,11 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       expect(fakeView.callCount, 0, reason: 'nothing may be marked viewed');
-      expect(find.text('Click to view the media'), findsOneWidget);
+      expect(find.text('Tap to open'), findsOneWidget);
       expect(fakeRecorder.callCount, 0);
       expect(fakeSend.callCount, 0);
       expect(find.text(kInCallOpenMessage), findsOneWidget);
@@ -646,7 +702,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     expect(fakeView.callCount, 1);

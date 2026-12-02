@@ -487,7 +487,7 @@ void main() {
         mine: false,
       ).copyWith(oneTime: false, mediaType: 'video', file: url),
     ]);
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drain(tester);
 
     expect(fakeSend.callCount, 1);
@@ -505,7 +505,7 @@ void main() {
     await openChat(tester, [
       _oneTimePhoto(mine: false).copyWith(oneTime: false),
     ]);
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drain(tester);
 
     expect(fakeRecorder.callCount, 1);

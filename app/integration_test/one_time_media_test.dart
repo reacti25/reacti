@@ -50,7 +50,7 @@ void main() {
     await pumpUntilFound(tester, find.text('Smoke Bravo'));
     await tester.tap(find.text('Smoke Bravo'));
     // The sealed tile says it is a one-timer; ordinary media says
-    // "Click to view the media".
+    // "Tap to open".
     await pumpUntilFound(tester, find.text('Tap to view once'));
     await tester.tap(find.text('Tap to view once'));
     // The photo opens full screen by itself, with the countdown to its closing.

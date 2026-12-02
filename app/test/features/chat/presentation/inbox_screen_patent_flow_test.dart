@@ -290,7 +290,7 @@ void main() {
     );
     await drainAsync(tester);
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     // Short pumps: the message is on screen for a few seconds only.
     for (var i = 0; i < 10; i++) {
       await tester.pump(const Duration(milliseconds: 50));
@@ -306,7 +306,7 @@ void main() {
     expect(fakeRecorder.callCount, 0);
     expect(fakeSend.callCount, 0);
     // Still sealed, so it opens normally once access is given.
-    expect(find.text('Click to view the media'), findsOneWidget);
+    expect(find.text('Tap to open'), findsOneWidget);
     expect(
       fakeAnalytics.propsOf(Events.reactionSendSkipped)![Props.reason],
       'no_camera_access',
@@ -331,9 +331,9 @@ void main() {
       await drainAsync(tester);
 
       // The sealed message renders its tappable placeholder.
-      expect(find.text('Click to view the media'), findsOneWidget);
+      expect(find.text('Tap to open'), findsOneWidget);
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // Leg 1 — mark-viewed fired with the original message id.
@@ -351,7 +351,7 @@ void main() {
       expect(fakeSend.lastFile, isNotNull);
 
       // The placeholder is gone — the media unblurred in the list.
-      expect(find.text('Click to view the media'), findsNothing);
+      expect(find.text('Tap to open'), findsNothing);
 
       // On success the 1:1 screen refetches the conversation so the reaction
       // shows from the server (correct "Reaction" bubble) rather than an
@@ -378,7 +378,7 @@ void main() {
         ),
       );
       await drainAsync(tester);
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // Flow legs unchanged (same guarantees as the full-loop test).
@@ -414,7 +414,7 @@ void main() {
         ),
       );
       await drainAsync(tester);
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // Flow legs unchanged by the new instrumentation.

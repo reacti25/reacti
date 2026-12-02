@@ -305,10 +305,10 @@ void main() {
       await drainAsync(tester);
 
       // Only the peer's sealed message is present; no message of ours yet.
-      expect(find.text('Click to view the media'), findsOneWidget);
+      expect(find.text('Tap to open'), findsOneWidget);
       expect(find.byType(SenderMessageWidget), findsNothing);
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // Leg 1 — group mark-viewed with the original message id.
@@ -328,7 +328,7 @@ void main() {
       // Optimistic insert — our reaction now renders as a sent message, and
       // the peer's media unblurred.
       expect(find.byType(SenderMessageWidget), findsOneWidget);
-      expect(find.text('Click to view the media'), findsNothing);
+      expect(find.text('Tap to open'), findsNothing);
       // It must render as a REACTION bubble (with its watched dot), not plain
       // media — regression guard for "reaction shows but no dot".
       expect(find.byType(ReactionSeenDot), findsOneWidget);
@@ -390,7 +390,7 @@ void main() {
       await drainAsync(tester);
       expect(fakeGetInbox.callCount, 1);
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       expect(fakeSend.callCount, 1);

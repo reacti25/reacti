@@ -30,8 +30,8 @@ void main() {
 
     await pumpUntilFound(tester, find.text('Smoke Bravo'));
     await tester.tap(find.text('Smoke Bravo'));
-    await pumpUntilFound(tester, find.text('Click to view the media'));
-    await tester.tap(find.text('Click to view the media'));
+    await pumpUntilFound(tester, find.text('Tap to open'));
+    await tester.tap(find.text('Tap to open'));
 
     // The recording runs for a few seconds, then uploads; the server is the
     // proof, not the receiver's screen.

@@ -5,7 +5,6 @@ import 'dart:developer';
 
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
-import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/helpers/call_status.dart';
 import 'package:reacti_app/helpers/cam_mic_primer.dart';
@@ -18,7 +17,6 @@ import 'package:camera/camera.dart';
 import 'package:flick_video_player/flick_video_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:swipe_to/swipe_to.dart';
 
 import '../../../../analytics/analytics_locator.dart';
@@ -45,6 +43,7 @@ import 'forwarded_label.dart';
 import 'one_time_notice.dart';
 import 'receiver_reply_quote.dart';
 import 'receiver_text_bubble.dart';
+import 'sealed_media_card.dart';
 
 /// Chat bubble for an incoming (received) message in a one-to-one or group
 /// conversation.
@@ -1151,8 +1150,9 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
 
     return Container(
       decoration: BoxDecoration(
-        // bubbleIn is #1A1E0A in dark (unchanged) and white in light; a hairline
-        // + soft shadow lift the frame off the light canvas (none in dark).
+        // bubbleIn is the neutral #1C1C1E grey in dark and white in light; a
+        // hairline + soft shadow lift the frame off the light canvas (none in
+        // dark).
         color: context.reacti.bubbleIn,
         borderRadius: BorderRadius.circular(12.r),
         border: isDark ? null : Border.all(color: context.reacti.hairline),
@@ -1396,8 +1396,9 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     );
   }
 
-  /// Builds the tappable "Click to view the media" placeholder shown over
-  /// blurred media — and the heart of the patent-protected reaction flow.
+  /// Builds the tappable sealed card ([SealedMediaCard], "Tap to open") shown
+  /// in place of sealed media, and the heart of the patent-protected reaction
+  /// flow.
   ///
   /// On tap (only while [_isBlurred]):
   /// 1. Calls the `mark-viewed` API — `viewInboxImage` for one-to-one chats
@@ -1540,44 +1541,16 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
           }
         });
       },
-      child: Builder(
-        builder: (context) {
-          final isDark = Theme.of(context).brightness == Brightness.dark;
-          return Container(
-            padding: EdgeInsets.all(12.sp),
-            decoration: BoxDecoration(
-              // A visible card tile in light so it reads as a tappable media
-              // block; transparent in dark (unchanged).
-              color: isDark ? null : context.reacti.card,
-              border: Border.all(
-                color: isDark ? Colors.white30 : context.reacti.hairline,
-              ),
-              borderRadius: BorderRadius.circular(12.r),
-              boxShadow: context.reacti.cardShadow,
-            ),
-            child: Column(
-              spacing: 12.sp,
-              children: [
-                // Light: the darkened-wordmark variant so it reads on the white
-                // tile; dark: the original lockup (unchanged).
-                SvgPicture.asset(
-                  isDark ? Assets.icons.appLogo : Assets.icons.appLogoLight,
-                ),
-                if (widget.oneTime) const OneTimeBadge(),
-                Text(
-                  widget.oneTime
-                      ? "Tap to view once"
-                      : "Click to view the media",
-                  style: TextFontStyle.headline14w400CCCCCCCPoppins.copyWith(
-                    fontSize: 12.sp,
-                    color:
-                        isDark ? Colors.white70 : context.reacti.textSecondary,
-                  ),
-                ),
-              ],
-            ),
-          );
-        },
+      // Only the drawing lives in SealedMediaCard: an opaque card that never
+      // shows any of the media. The tap above is untouched by it.
+      child: SealedMediaCard(
+        mediaKind: widget.fileType ?? widget.messageType,
+        oneTime: widget.oneTime,
+        isGroup: widget.isGroup,
+        firstName: widget.firstName,
+        lastName: widget.lastName,
+        avatar: widget.avatar,
+        time: widget.time,
       ),
     );
   }
