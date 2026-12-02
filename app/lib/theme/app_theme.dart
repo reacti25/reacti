@@ -10,17 +10,20 @@ import 'package:flutter/services.dart';
 /// [ColorScheme] + component themes are derived from the same values so most
 /// widgets are correct with no per-widget work.
 ///
-/// **Dark is unchanged** — every dark token equals the colour the app hardcoded
-/// before the migration, so dark mode is pixel-identical. Only the light values
-/// are new. Widgets must read `Theme.of(context)` / `context.reacti` rather than
-/// fixed [AppColors] wherever a colour has to flip between modes.
+/// **Dark is the primary look** (visual refresh, Phase A, 2026-12): a true
+/// black canvas with neutral iOS-style greys for cards and fills, so the lime
+/// brand colour is the only colour that pops. Sent bubbles are a deep olive
+/// with white text rather than a lime block, which kept long threads loud.
+/// Light is a sensible companion, not the priority. Widgets must read
+/// `Theme.of(context)` / `context.reacti` rather than fixed [AppColors]
+/// wherever a colour has to flip between modes.
 final class AppTheme {
   AppTheme._();
 
   /// The light appearance: off-white canvas, white cards, darkened-lime accent.
   static ThemeData get light => _build(ReactiColors.light);
 
-  /// The original dark appearance. Do not "improve" it.
+  /// The dark appearance: black canvas, neutral grey surfaces, lime accents.
   static ThemeData get dark => _build(ReactiColors.dark);
 
   /// Assembles a [ThemeData] from a [ReactiColors] token set.
@@ -81,7 +84,7 @@ final class AppTheme {
       ),
       cardColor: c.card,
       // A soft tinted shadow lifts Material cards off the canvas in light; dark
-      // has a transparent shadow, so it stays flat and unchanged.
+      // has a transparent shadow, so it stays flat.
       cardTheme: CardThemeData(
         color: c.card,
         elevation: isDark ? 0 : 2,
@@ -202,7 +205,7 @@ class ReactiColors extends ThemeExtension<ReactiColors> {
   /// Which mode these tokens belong to (drives a few Material defaults).
   final Brightness brightness;
 
-  /// Scaffold background — a soft off-white in light, near-black in dark.
+  /// Scaffold background — a warm neutral in light, true black in dark.
   final Color canvas;
 
   /// Rows, cards, app bar, nav bar and sheets — sit on [canvas].
@@ -303,30 +306,35 @@ class ReactiColors extends ThemeExtension<ReactiColors> {
     shadow: Color(0x1A322E24),
   );
 
-  /// Dark tokens — equal to today's hardcoded colours, so dark is unchanged.
+  /// Dark tokens: a true-black canvas with the neutral grey ramp iOS and
+  /// WhatsApp use (#1C1C1E / #2C2C2E / #3A3A3C), so surfaces step up evenly
+  /// and nothing tints green except the brand itself.
   static const ReactiColors dark = ReactiColors(
     brightness: Brightness.dark,
-    canvas: Color(0xFF010101), // AppColors.scaffoldColor
-    card: Color(0xFF18181B), // AppColors.c18181B
-    surfaceVariant: Color(0xFF252529), // AppColors.c252529
+    canvas: Color(0xFF000000),
+    card: Color(0xFF1C1C1E),
+    surfaceVariant: Color(0xFF2C2C2E),
     textPrimary: Color(0xFFFFFFFF),
-    textSecondary: Color(0xB3FFFFFF), // white @ 70%
-    textTertiary: Color(0x66FFFFFF), // white @ 40%
-    hairline: Color(0xFF2A2A2E),
+    textSecondary: Color(0xFF8E8E93),
+    textTertiary: Color(0xFF636366),
+    hairline: Color(0xFF2C2C2E),
     iconPrimary: Color(0xFFFFFFFF),
     brandFill: Color(0xFFDCFC53),
-    onBrandFill: Color(0xFF1A1A1A),
+    onBrandFill: Color(0xFF000000),
     brandAccent: Color(0xFFDCFC53),
-    bubbleIn: Color(0xFF1A1E0A), // receiver_text_bubble today
+    bubbleIn: Color(0xFF1C1C1E),
     onBubbleIn: Color(0xFFFFFFFF),
-    bubbleOut: Color(0xFFDCFC53), // sender bubble is lime today
-    onBubbleOut: Color(0xFF000000),
-    chatBackground: Color(0xFF010101),
-    avatarPlaceholderBg: Color(0xFF333333),
-    avatarPlaceholderGlyph: Color(0xFF8A8A8A),
+    // A deep olive keeps "mine" on-brand without a wall of lime; white text
+    // on it is far above the 4.5:1 contrast floor.
+    bubbleOut: Color(0xFF2B3410),
+    onBubbleOut: Color(0xFFFFFFFF),
+    chatBackground: Color(0xFF000000),
+    avatarPlaceholderBg: Color(0xFF2C2C2E),
+    avatarPlaceholderGlyph: Color(0xFF8E8E93),
     error: Color(0xFFD12E34),
-    outline: Color(0xFF333333),
-    shadow: Color(0x00000000), // dark has no card shadows today — keep flat
+    // The raised grey: one step above surfaceVariant, for emphasised edges.
+    outline: Color(0xFF3A3A3C),
+    shadow: Color(0x00000000), // dark stays flat: depth comes from the greys
   );
 
   @override
@@ -416,7 +424,7 @@ class ReactiColors extends ThemeExtension<ReactiColors> {
 /// Ergonomic access to [ReactiColors] from a [BuildContext].
 extension ReactiColorsX on BuildContext {
   /// The active theme's [ReactiColors], falling back to the dark tokens (the
-  /// original hardcodes) when a theme without the extension is in scope — e.g.
+  /// primary look) when a theme without the extension is in scope — e.g.
   /// a bare `MaterialApp` in a widget test — so nothing throws.
   ReactiColors get reacti =>
       Theme.of(this).extension<ReactiColors>() ?? ReactiColors.dark;

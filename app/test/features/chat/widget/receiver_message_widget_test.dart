@@ -223,7 +223,7 @@ void main() {
   );
 
   // Task 3: the reaction frame reads as light-theme (white bubble + hairline
-  // border) in light, and stays the original dark olive (#1A1E0A) in dark.
+  // border) in light, and is the borderless dark bubbleIn grey in dark.
   ReceiverMessageWidget reaction() => _build(
     file: 'https://example.invalid/reaction.mp4',
     fileType: 'reaction',
@@ -241,18 +241,18 @@ void main() {
     expect((deco.border as Border).top.color, ReactiColors.light.hairline);
   });
 
-  testWidgets('dark: reaction frame stays the original #1A1E0A (unchanged)', (
+  testWidgets('dark: reaction frame is the bubbleIn grey #1C1C1E, no border', (
     tester,
   ) async {
     await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.dark));
     await tester.pump();
 
-    // In dark, bubbleIn == the pre-migration olive and there is no border.
+    // In dark, bubbleIn is the neutral card grey and there is no border.
     final darkFrame = tester
         .widgetList<Container>(find.byType(Container))
         .map((c) => c.decoration)
         .whereType<BoxDecoration>()
-        .where((d) => d.color == const Color(0xFF1A1E0A));
+        .where((d) => d.color == const Color(0xFF1C1C1E));
     expect(darkFrame, isNotEmpty);
     expect(darkFrame.first.border, isNull);
   });
