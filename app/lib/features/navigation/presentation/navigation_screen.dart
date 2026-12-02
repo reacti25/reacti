@@ -84,8 +84,9 @@ class _NavigationScreenState extends State<NavigationScreen> {
     getProfileRx.getProfile();
     // Feeds the Requests tab badge from the existing incoming-requests list.
     // One fetch here; the Requests screen and accept/decline refetch it, and
-    // every refetch updates the badge through the same stream.
-    getRequestRx.getRequest();
+    // every refetch updates the badge through the same stream. Silent: a
+    // failed badge fetch only hides the badge, never shows a toast on launch.
+    getRequestRx.getRequestSilently();
 
     final deviceId = appData.read(kKeyDeviceID);
     final token = appData.read(kKeyFCMToken);
