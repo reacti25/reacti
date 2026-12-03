@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:reacti_app/common_widget/avatar_circle.dart';
 import 'package:reacti_app/common_widget/count_badge.dart';
-import 'package:reacti_app/common_widget/custom_network_image.dart';
 import 'package:reacti_app/common_widget/group_avatar.dart';
 import 'package:reacti_app/features/chat/model/chat_list_response.dart';
 import 'package:reacti_app/theme/app_theme.dart';
@@ -66,8 +66,9 @@ class ChatListRow extends StatelessWidget {
   }
 }
 
-/// The round avatar: the group picture (or people icon) for groups, the
-/// person's photo for 1:1 chats.
+/// The round avatar: the group picture (or people icon) for groups; for a
+/// 1:1 chat the person's photo, or their initials on a soft colour when they
+/// have none.
 class _ChatAvatar extends StatelessWidget {
   /// Creates the avatar for [chat].
   const _ChatAvatar({required this.chat});
@@ -75,23 +76,20 @@ class _ChatAvatar extends StatelessWidget {
   /// The conversation whose picture is shown.
   final Chat chat;
 
-  /// Stock fallback for a 1:1 chat that sent no avatar; kept from the old row
-  /// so this redesign does not change which picture anyone sees.
-  static const String _fallbackAvatar =
-      "https://images.unsplash.com/photo-1678286742832-26543bb49959?ixlib=rb-4.1.0&ixid=M3wxMjA3fDB8MHxwaG90by1wYWdlfHx8fGVufDB8fHx8fA%3D%3D&auto=format&fit=crop&q=80&w=688";
-
   @override
   Widget build(BuildContext context) {
     final size = ChatListRow.avatarSize.r;
     if (chat.type == "group") {
       return GroupAvatar(url: chat.avatar, size: size);
     }
-    return ClipOval(
-      child: CustomNetworkImage(
-        height: size,
-        width: size,
-        urls: chat.avatar ?? _fallbackAvatar,
-      ),
+    // The list only carries the full display name, so its first word gives
+    // the first initial and its last word the second.
+    final words = (chat.name ?? '').trim().split(RegExp(r'\s+'));
+    return AvatarCircle(
+      url: chat.avatar,
+      firstName: words.first,
+      lastName: words.length > 1 ? words.last : null,
+      size: size,
     );
   }
 }

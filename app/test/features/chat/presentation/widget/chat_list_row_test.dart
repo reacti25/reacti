@@ -111,4 +111,15 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(ChatListRowSkeleton), findsOneWidget);
   });
+
+  testWidgets('a person with no photo shows their initials, never a stock '
+      'picture', (tester) async {
+    await pumpRow(
+      tester,
+      Chat(type: 'private', id: 9, name: 'Babi dabi', unreadCount: 0),
+    );
+
+    expect(find.text('BD'), findsOneWidget);
+    expect(find.byType(Image), findsNothing);
+  });
 }
