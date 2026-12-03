@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../../../../theme/reacti_scale.dart';
 
 /// Where a sender's sealed photo or video stands, as far as the app knows.
 enum SealStep {
@@ -27,14 +28,14 @@ SealStep sealStepFor({required bool opened, required bool reacted}) {
   return opened ? SealStep.opened : SealStep.sealed;
 }
 
-/// The small "Sealed, Opened, Reaction back" progress line under the sender's
-/// own sealed media.
+/// The tiny status mark under the sender's own sealed media: three short
+/// bars and one word.
 ///
-/// It reads as a path, not as one lamp out of three: every step the media
-/// has already passed is filled in the accent colour with a tick, joined by
-/// accent connectors, and the steps still ahead are hollow grey rings. So at
-/// "Reaction back" all three are lit, and at "Sealed" only the first is. The
-/// step the media is at right now is the bold one.
+/// The bars are the path (sealed, opened, reaction back): one is filled in
+/// the accent colour for every step the media has reached, the rest stay
+/// grey. The single word names the step it is at now, so the whole thing is
+/// about as wide as a timestamp: "Sealed" with one bar, "Opened" with two,
+/// "Reaction back" with all three and the word in the accent colour.
 ///
 /// It reads the step only from data the chat already has (the opened flag
 /// the read events keep live, and whether a reaction replying to the media
@@ -43,118 +44,62 @@ class SealedStatusTracker extends StatelessWidget {
   /// Creates the tracker showing [step] as current.
   const SealedStatusTracker({super.key, required this.step});
 
-  /// The step the media is at; it and every step before it are drawn as done.
+  /// The step the media is at; its bar and every bar before it are filled.
   final SealStep step;
 
-  /// The visible label of each step, in order.
+  /// The word shown for each step.
   static const Map<SealStep, String> labels = {
     SealStep.sealed: 'Sealed',
     SealStep.opened: 'Opened',
     SealStep.reactionBack: 'Reaction back',
   };
 
-  /// How long a dot or connector takes to fill when the step moves on while
-  /// the sender is watching (the "opened" event arrives live).
+  /// How long a bar takes to fill when the step moves on while the sender is
+  /// watching (the "opened" event arrives live).
   static const Duration fillDuration = Duration(milliseconds: 250);
 
   @override
   Widget build(BuildContext context) {
-    const steps = SealStep.values;
+    final reacti = context.reacti;
+    // brandAccent is lime in dark and a dark olive in light, so a filled bar
+    // stands out on either chat background.
+    final accent = reacti.brandAccent;
+    final finished = step == SealStep.reactionBack;
     return Semantics(
       label: 'Status: ${labels[step]}',
       excludeSemantics: true,
-      // A Wrap, not a Row: with large accessibility text the three steps
-      // drop to a second line instead of overflowing the bubble.
-      child: Wrap(
+      child: Row(
         key: const Key('seal-tracker'),
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 5.w,
-        runSpacing: 2.h,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (final s in steps) ...[
-            if (s.index > 0) _connector(context, done: s.index <= step.index),
-            _StepLabel(
-              label: labels[s]!,
-              done: s.index <= step.index,
-              current: s == step,
+          for (final s in SealStep.values)
+            AnimatedContainer(
+              key: Key('seal-tracker-bar-${s.name}'),
+              duration: fillDuration,
+              width: 11.w,
+              height: 3,
+              margin: EdgeInsetsDirectional.only(end: 3.w),
+              decoration: BoxDecoration(
+                color: s.index <= step.index ? accent : reacti.outline,
+                borderRadius: BorderRadius.circular(ReactiRadius.pill),
+              ),
             ),
-          ],
+          SizedBox(width: 3.w),
+          // Flexible: with large accessibility text the word wraps instead
+          // of pushing the bars off the bubble.
+          Flexible(
+            child: Text(
+              labels[step]!,
+              key: const Key('seal-tracker-current'),
+              style: TextStyle(
+                fontSize: 11.sp,
+                fontWeight: finished ? FontWeight.w600 : FontWeight.w500,
+                color: finished ? accent : reacti.textSecondary,
+              ),
+            ),
+          ),
         ],
       ),
-    );
-  }
-
-  /// The short line leading into a step: accent once that step is [done].
-  Widget _connector(BuildContext context, {required bool done}) =>
-      AnimatedContainer(
-        duration: fillDuration,
-        width: 12.w,
-        height: 1.5,
-        // outline, not hairline: on the light chat background a hairline
-        // connector all but disappears.
-        color: done ? context.reacti.brandAccent : context.reacti.outline,
-      );
-}
-
-/// One step of [SealedStatusTracker]: a dot and its label.
-///
-/// A [done] step is an accent disc with a tick and an accent label; a step
-/// still ahead is a hollow grey ring with a grey label. [current] only adds
-/// the bold weight, so the eye lands on where the media is now.
-class _StepLabel extends StatelessWidget {
-  const _StepLabel({
-    required this.label,
-    required this.done,
-    required this.current,
-  });
-
-  /// The step's text.
-  final String label;
-
-  /// Whether the media has reached (or passed) this step.
-  final bool done;
-
-  /// Whether this is the step the media is at.
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) {
-    final reacti = context.reacti;
-    // brandAccent is lime in dark and a dark olive in light, so a done step
-    // stands out on either chat background.
-    final accent = reacti.brandAccent;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4.w,
-      children: [
-        AnimatedContainer(
-          key: current ? const Key('seal-tracker-current') : null,
-          duration: SealedStatusTracker.fillDuration,
-          width: 12.w,
-          height: 12.w,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: done ? accent : Colors.transparent,
-            border: Border.all(
-              color: done ? accent : reacti.textTertiary,
-              width: 1.5,
-            ),
-          ),
-          // The tick is the canvas colour, so it reads as cut out of the
-          // disc: black on lime in dark, off-white on olive in light.
-          child:
-              done ? Icon(Icons.check, size: 8.w, color: reacti.canvas) : null,
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.sp,
-            fontWeight: current ? FontWeight.w600 : FontWeight.w400,
-            color: done ? accent : reacti.textSecondary,
-          ),
-        ),
-      ],
     );
   }
 }
