@@ -70,6 +70,7 @@ class SenderMessageWidget extends StatefulWidget {
     this.readReceiptsEnabled = true,
     this.isEdited = false,
     this.isForwarded = false,
+    this.closeToNext = false,
     this.oneTimeLabel,
     this.sealStep,
   });
@@ -90,6 +91,11 @@ class SenderMessageWidget extends StatefulWidget {
 
   /// Whether this message was forwarded (shows a "Forwarded" label above it).
   final bool isForwarded;
+
+  /// Whether the next message in the thread is from the same person on the
+  /// same day. The bubble then sits close to it, so a run of messages reads
+  /// as one group.
+  final bool closeToNext;
 
   /// Whether the recipient has seen this message. Drives the text double-check
   /// and the reaction "watched" dot; ignored for plain media bubbles.
@@ -345,7 +351,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
               maxWidth: MediaQuery.of(context).size.width * 0.75,
             ),
             child: Padding(
-              padding: EdgeInsets.only(bottom: 10.h),
+              padding: EdgeInsets.only(bottom: widget.closeToNext ? 2.h : 10.h),
               child: GestureDetector(
                 onLongPressStart:
                     (details) => widget.onLongPress(details.globalPosition),

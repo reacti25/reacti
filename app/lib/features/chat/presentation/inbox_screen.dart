@@ -35,6 +35,7 @@ import 'full_screen_image_viewer.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
 import 'widget/chat_app_bar_title.dart';
+import 'widget/chat_bubble_layout.dart';
 import 'widget/day_pill.dart';
 import 'widget/message_thread_skeleton.dart';
 import 'widget/chat_reply_banner.dart';
@@ -744,6 +745,16 @@ class _InboxScreenState extends State<InboxScreen>
                               file: data.file,
                             );
                           }
+                          // The message after this one sits one slot further
+                          // down the reversed list; a run from one person on
+                          // one day is drawn close together.
+                          final newer = index > 0 ? cList[index - 1] : null;
+                          final closeToNext = closesRun(
+                            senderId: data.sender?.id,
+                            sentAt: data.sentAtUtc,
+                            newerSenderId: newer?.sender?.id,
+                            newerSentAt: newer?.sentAtUtc,
+                          );
                           final Widget bubble =
                               isMine
                                   ? SenderMessageWidget(
@@ -778,6 +789,7 @@ class _InboxScreenState extends State<InboxScreen>
                                     readReceiptsEnabled: _readReceiptsEnabled,
                                     isEdited: data.isEdited == true,
                                     isForwarded: data.isForwarded == true,
+                                    closeToNext: closeToNext,
                                     oneTimeLabel: _ownOneTimeLabel(data),
                                     sealStep: _sealStepOf(data),
                                     onLongPress: (position) {
@@ -871,6 +883,7 @@ class _InboxScreenState extends State<InboxScreen>
                                     onReply: () => _replyToMessage(data),
                                     isEdited: data.isEdited == true,
                                     isForwarded: data.isForwarded == true,
+                                    closeToNext: closeToNext,
                                     oneTime: data.oneTime == true,
                                     oneTimeErased: data.oneTimeErased == true,
                                     // Watched to the end: drop the reaction and

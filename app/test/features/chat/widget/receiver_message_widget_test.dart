@@ -37,6 +37,7 @@
 //     'video'` here — that initializes flick_video_player + the cache
 //     and requires real video controllers).
 
+import 'package:reacti_app/common_widget/avatar_circle.dart';
 import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
@@ -89,9 +90,11 @@ ReceiverMessageWidget _build({
   bool isGroup = false,
   bool oneTime = false,
   ReplyTo? replyTo,
+  bool closeToNext = false,
 }) {
   return ReceiverMessageWidget(
     replyTo: replyTo,
+    closeToNext: closeToNext,
     message: message,
     avatar: '',
     firstName: firstName,
@@ -125,6 +128,34 @@ void main() {
     await tester.pump();
 
     expect(find.text('hello world'), findsOneWidget);
+  });
+
+  testWidgets('shows the avatar on a bubble that ends a run of messages', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(_build(message: 'last one')));
+    await tester.pump();
+
+    expect(find.byType(AvatarCircle), findsOneWidget);
+  });
+
+  testWidgets('a bubble close to the next one has no avatar and a small gap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(_build(message: 'first of two')));
+    await tester.pump();
+    final apart = tester.getSize(find.byType(ReceiverMessageWidget)).height;
+
+    await tester.pumpWidget(
+      _wrap(_build(message: 'first of two', closeToNext: true)),
+    );
+    await tester.pump();
+
+    expect(find.byType(AvatarCircle), findsNothing);
+    expect(
+      tester.getSize(find.byType(ReceiverMessageWidget)).height,
+      lessThan(apart),
+    );
   });
 
   testWidgets('renders a caption UNDER the media, not above it', (

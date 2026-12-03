@@ -134,4 +134,50 @@ void main() {
       expect(body.style!.fontSize, greaterThan(time.style!.fontSize!));
     });
   });
+
+  group('closesRun', () {
+    final noon = DateTime(2026, 12, 3, 12);
+
+    /// Whether a message from sender 1 at noon groups with the next one.
+    bool run({int? newerSender = 1, DateTime? newerAt}) => closesRun(
+      senderId: 1,
+      sentAt: noon,
+      newerSenderId: newerSender,
+      newerSentAt: newerAt ?? noon.add(const Duration(minutes: 1)),
+    );
+
+    test('same sender on the same day is one run', () {
+      expect(run(), isTrue);
+    });
+
+    test('another sender, or no next message, ends the run', () {
+      expect(run(newerSender: 2), isFalse);
+      expect(run(newerSender: null), isFalse);
+    });
+
+    test('the next day ends the run', () {
+      expect(run(newerAt: noon.add(const Duration(days: 1))), isFalse);
+    });
+
+    test('a message without a sender or a send time never groups', () {
+      expect(
+        closesRun(
+          senderId: null,
+          sentAt: noon,
+          newerSenderId: null,
+          newerSentAt: noon,
+        ),
+        isFalse,
+      );
+      expect(
+        closesRun(
+          senderId: 1,
+          sentAt: null,
+          newerSenderId: 1,
+          newerSentAt: noon,
+        ),
+        isFalse,
+      );
+    });
+  });
 }

@@ -100,6 +100,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     this.isHighlighted = false,
     this.isEdited = false,
     this.isForwarded = false,
+    this.closeToNext = false,
     this.oneTime = false,
     this.oneTimeErased = false,
     this.oneTimeTrace,
@@ -129,6 +130,12 @@ class ReceiverMessageWidget extends StatefulWidget {
 
   /// Whether this message was forwarded (shows a "Forwarded" label above it).
   final bool isForwarded;
+
+  /// Whether the next message in the thread is from the same person on the
+  /// same day. The bubble then sits close to it and leaves the
+  /// avatar to the last bubble of the run, so a run of messages reads
+  /// as one group.
+  final bool closeToNext;
 
   /// Whether the bubble is the current target of a reply jump (tinted).
   final bool isHighlighted;
@@ -993,7 +1000,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
               maxWidth: MediaQuery.of(context).size.width * 0.75,
             ),
             child: Padding(
-              padding: EdgeInsets.only(bottom: 12.h),
+              padding: EdgeInsets.only(bottom: widget.closeToNext ? 2.h : 12.h),
               child: GestureDetector(
                 onLongPressStart:
                     (details) => widget.onLongPress(details.globalPosition),
@@ -1038,16 +1045,19 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                       ),
                     ),
 
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      child: AvatarCircle(
-                        url: widget.avatar,
-                        firstName: widget.firstName,
-                        lastName: widget.lastName,
-                        size: 24.w,
+                    // One avatar per run of messages, beside its last
+                    // bubble; the others keep the indent so they line up.
+                    if (!widget.closeToNext)
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        child: AvatarCircle(
+                          url: widget.avatar,
+                          firstName: widget.firstName,
+                          lastName: widget.lastName,
+                          size: 24.w,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
