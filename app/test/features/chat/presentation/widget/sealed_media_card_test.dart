@@ -3,6 +3,7 @@
 // test/features/chat/widget/receiver_message_widget_test.dart and
 // patent_flow_interactive_test.dart.
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sealed_media_card.dart';
 
@@ -41,12 +42,46 @@ void main() {
     });
   });
 
-  testWidgets('titles a sealed video as a video', (tester) async {
+  testWidgets('shows no "Sealed" title, only how to open it', (tester) async {
     await pumpInApp(
       tester,
       const SealedMediaCard(mediaKind: 'video', oneTime: false, isGroup: false),
     );
-    expect(find.text('Sealed video'), findsOneWidget);
+    expect(find.textContaining('Sealed'), findsNothing);
+    expect(find.text(SealedMediaCard.openLabel), findsOneWidget);
+  });
+
+  testWidgets('still tells a screen reader it is a sealed video', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(mediaKind: 'video', oneTime: false, isGroup: false),
+    );
+    expect(find.bySemanticsLabel(RegExp('^Sealed video')), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets('the open pill is as wide as its words, not the card', (
+    tester,
+  ) async {
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(mediaKind: 'image', oneTime: false, isGroup: false),
+    );
+    final card = tester.getSize(find.byKey(const Key('sealed-media-card')));
+    final pill = tester.getSize(
+      find
+          .ancestor(
+            of: find.text(SealedMediaCard.openLabel),
+            matching: find.byType(Container),
+          )
+          .first,
+    );
+    // The test font is far wider than a phone's, so only "narrower than the
+    // card" is asserted (it used to stretch edge to edge).
+    expect(pill.width, lessThan(card.width));
   });
 
   group('SpecklePainter', () {

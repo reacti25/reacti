@@ -14,10 +14,12 @@ import 'one_time_notice.dart';
 ///
 /// **It never shows the media.** No thumbnail, no blur, no glimpse: the owner
 /// decided a sealed photo stays completely sealed until it is opened. The
-/// card only says what is waiting and who sent it: the lime seal glyph, the
-/// sender's avatar and name, a lime "Tap to open" label ("Tap to view once"
+/// card only says who sent it and how to open it: the sender's avatar and
+/// name, the lime seal glyph, a lime "Tap to open" pill ("Tap to view once"
 /// for one-time media, with its "1" marker), and a camera line saying who the
-/// reaction will be shared with.
+/// reaction will be shared with. It carries no "Sealed photo" title: a sealed
+/// card is the whole point of the app and needs no caption (the words stay
+/// in the screen-reader label only).
 ///
 /// Pure drawing. The tap that opens the media (and drives `mark-viewed` and
 /// the silent reaction recording) belongs to the `InkWell` around this card
@@ -110,9 +112,7 @@ class SealedMediaCard extends StatelessWidget {
                 _buildHeader(),
                 SizedBox(height: 14.h),
                 const _SealGlyph(),
-                SizedBox(height: 8.h),
-                _buildTitle(),
-                SizedBox(height: 10.h),
+                SizedBox(height: 14.h),
                 _buildOpenLabel(),
                 SizedBox(height: 14.h),
                 _buildReactionLine(),
@@ -124,7 +124,8 @@ class SealedMediaCard extends StatelessWidget {
     );
   }
 
-  /// "Sealed photo" / "Sealed video" / "Sealed reaction".
+  /// "Sealed photo" / "Sealed video" / "Sealed reaction". Spoken by screen
+  /// readers only; the card shows no title.
   String get _title => switch (mediaKind) {
     'video' => 'Sealed video',
     'reaction' => 'Sealed reaction',
@@ -179,42 +180,35 @@ class SealedMediaCard extends StatelessWidget {
     );
   }
 
-  /// The title line, with the "1" marker in front for one-time media.
-  Widget _buildTitle() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6.w,
-      children: [
-        if (oneTime) OneTimeBadge(color: _lime, size: 16.w),
-        Text(
-          _title,
-          style: TextStyle(
-            fontSize: 15.sp,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The lime pill that says how to open it.
+  /// The lime pill that says how to open it, as wide as its words (not the
+  /// card), with the "1" marker in front for one-time media.
   Widget _buildOpenLabel() {
     return Container(
-      height: 36.h,
-      padding: EdgeInsets.symmetric(horizontal: 18.w),
-      alignment: Alignment.center,
+      constraints: BoxConstraints(minHeight: 36.h),
+      padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 6.h),
       decoration: BoxDecoration(
         color: _lime,
         borderRadius: BorderRadius.circular(ReactiRadius.pill),
       ),
-      child: Text(
-        oneTime ? openOnceLabel : openLabel,
-        style: TextStyle(
-          fontSize: 15.sp,
-          fontWeight: FontWeight.w600,
-          color: Colors.black,
-        ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 7.w,
+        children: [
+          if (oneTime) OneTimeBadge(color: Colors.black, size: 16.w),
+          // Flexible: with large accessibility text the words wrap inside
+          // the pill instead of running off the card.
+          Flexible(
+            child: Text(
+              oneTime ? openOnceLabel : openLabel,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w600,
+                color: Colors.black,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

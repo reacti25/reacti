@@ -10,11 +10,15 @@ import '../../../../support/widget_harness.dart';
 
 /// The fill of the dot that marks the current step.
 Color? _currentDotColor(WidgetTester tester) {
-  final dot = tester.widget<Container>(
+  final dot = tester.widget<AnimatedContainer>(
     find.byKey(const Key('seal-tracker-current')),
   );
   return (dot.decoration! as BoxDecoration).color;
 }
+
+/// Pumps the tracker at [step] in the dark theme.
+Future<void> _pumpAt(WidgetTester tester, SealStep step) =>
+    pumpInApp(tester, SealedStatusTracker(step: step), theme: AppTheme.dark);
 
 void main() {
   group('sealStepFor', () {
@@ -41,21 +45,41 @@ void main() {
       expect(find.text('Reaction back'), findsOneWidget);
     });
 
-    testWidgets('marks only the current step, with a lime dot in dark', (
+    testWidgets('at "Sealed" only the first step is ticked', (tester) async {
+      await _pumpAt(tester, SealStep.sealed);
+
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      final ahead = tester.widget<Text>(find.text('Opened'));
+      expect(ahead.style!.color, ReactiColors.dark.textSecondary);
+    });
+
+    testWidgets('at "Opened" the steps passed stay lit, the next is hollow', (
       tester,
     ) async {
-      await pumpInApp(
-        tester,
-        const SealedStatusTracker(step: SealStep.opened),
-        theme: AppTheme.dark,
-      );
+      await _pumpAt(tester, SealStep.opened);
 
-      expect(find.byKey(const Key('seal-tracker-current')), findsOneWidget);
+      expect(find.byIcon(Icons.check), findsNWidgets(2));
       expect(_currentDotColor(tester), ReactiColors.dark.brandAccent);
+      final passed = tester.widget<Text>(find.text('Sealed'));
       final current = tester.widget<Text>(find.text('Opened'));
-      final other = tester.widget<Text>(find.text('Sealed'));
+      final ahead = tester.widget<Text>(find.text('Reaction back'));
+      expect(passed.style!.color, ReactiColors.dark.brandAccent);
+      expect(passed.style!.fontWeight, FontWeight.w400);
       expect(current.style!.fontWeight, FontWeight.w600);
-      expect(other.style!.color, ReactiColors.dark.textSecondary);
+      expect(ahead.style!.color, ReactiColors.dark.textSecondary);
+    });
+
+    testWidgets('at "Reaction back" all three steps are ticked', (
+      tester,
+    ) async {
+      await _pumpAt(tester, SealStep.reactionBack);
+
+      expect(find.byIcon(Icons.check), findsNWidgets(3));
+      expect(find.byKey(const Key('seal-tracker-current')), findsOneWidget);
+      for (final label in SealedStatusTracker.labels.values) {
+        final text = tester.widget<Text>(find.text(label));
+        expect(text.style!.color, ReactiColors.dark.brandAccent);
+      }
     });
 
     testWidgets('uses the legible dark olive accent in light', (tester) async {

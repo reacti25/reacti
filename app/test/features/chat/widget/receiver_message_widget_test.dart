@@ -205,7 +205,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Tap to open'), findsOneWidget);
-      expect(find.text('Sealed photo'), findsOneWidget);
+      expect(find.text('Sealed photo'), findsNothing);
       expect(find.text('Maya'), findsOneWidget);
       expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
       expect(
