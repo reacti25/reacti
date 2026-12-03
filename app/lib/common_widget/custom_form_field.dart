@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../gen/colors.gen.dart';
+import '../theme/reacti_scale.dart';
 
 /// The app's shared styled text input field.
 ///
@@ -87,7 +87,7 @@ final class CustomFormField extends StatelessWidget {
   /// When `true`, the field is read-only (focusable but not editable).
   final bool isRead;
 
-  /// Optional border corner radius; defaults to a screen-scaled 6.
+  /// Optional border corner radius; defaults to the medium radius (12).
   final double? borderRadius;
 
   /// Optional outer padding around the field.
@@ -139,7 +139,6 @@ final class CustomFormField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final bool isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: padding ?? EdgeInsets.zero,
       child: TextFormField(
@@ -163,7 +162,7 @@ final class CustomFormField extends StatelessWidget {
         enabled: isEnabled,
         decoration: InputDecoration(
           filled: true,
-          fillColor: fillColor ?? context.reacti.surfaceVariant,
+          fillColor: fillColor ?? context.reacti.card,
           isDense: true,
           suffixIcon: suffixIcon,
           prefixIcon:
@@ -181,40 +180,21 @@ final class CustomFormField extends StatelessWidget {
             fontWeight: FontWeight.w400,
             // color: AppColors.cD12E34,
           ),
-          focusedErrorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(borderRadius ?? 6.r),
-            borderSide: BorderSide(color: AppColors.cE5E5E5, width: 1.w),
+          // One quiet look for every form in the app: a filled, softly
+          // rounded field with no outline at rest (the fill alone sets it
+          // off the canvas), an accent outline while typing and a red one
+          // on an error.
+          contentPadding: EdgeInsets.symmetric(
+            horizontal: 14.w,
+            vertical: 14.h,
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(borderRadius ?? 6.r),
-            borderSide: BorderSide(
-              color: focusBorderColor ?? AppColors.cE5E5E5,
-              width: 1.w,
-            ),
+          focusedErrorBorder: _border(Colors.red),
+          focusedBorder: _border(
+            focusBorderColor ?? context.reacti.brandAccent,
           ),
-          disabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(borderRadius ?? 6.r),
-            borderSide: const BorderSide(
-              // color: disableColor ?? AppColors.c6D6D6D.withOpacity(0.19),
-              width: 1,
-            ),
-          ),
-          errorBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(borderRadius ?? 6.r),
-            borderSide: const BorderSide(color: Colors.red, width: 1),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(borderRadius ?? 6.r),
-            // Light: a clearly-visible outline so the field reads as a bounded
-            // box on the canvas (the old cE5E5E5 blended into it). Dark keeps
-            // its original faint light border.
-            borderSide: BorderSide(
-              color:
-                  enableBorderColor ??
-                  (isDark ? AppColors.cE5E5E5 : context.reacti.outline),
-              width: isDark ? 0.5.w : 1.w,
-            ),
-          ),
+          disabledBorder: _border(Colors.transparent),
+          errorBorder: _border(Colors.red),
+          enabledBorder: _border(enableBorderColor ?? Colors.transparent),
         ),
         style:
             style ??
@@ -225,4 +205,10 @@ final class CustomFormField extends StatelessWidget {
       ),
     );
   }
+
+  /// The field's outline in [color], 1.5 px wide, with the field's corners.
+  OutlineInputBorder _border(Color color) => OutlineInputBorder(
+    borderRadius: BorderRadius.circular(borderRadius ?? ReactiRadius.medium.r),
+    borderSide: BorderSide(color: color, width: 1.5),
+  );
 }
