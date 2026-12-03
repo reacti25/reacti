@@ -38,7 +38,11 @@
 //     and requires real video controllers).
 
 import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
+import 'package:reacti_app/constants/app_constants.dart';
+import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/widget/one_time_notice.dart';
+import 'package:reacti_app/features/chat/presentation/widget/receiver_reply_quote.dart';
+import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/theme/app_theme.dart';
@@ -83,8 +87,10 @@ ReceiverMessageWidget _build({
   String? firstName,
   bool isGroup = false,
   bool oneTime = false,
+  ReplyTo? replyTo,
 }) {
   return ReceiverMessageWidget(
+    replyTo: replyTo,
     message: message,
     avatar: '',
     firstName: firstName,
@@ -320,12 +326,45 @@ void main() {
   // video path on purpose (see the file header), so these check the frame
   // around the player, not playback.
   group('returned reaction', () {
-    ReceiverMessageWidget reaction({String? firstName}) => _build(
-      file: 'https://example.invalid/reaction.mp4',
-      fileType: 'reaction',
-      messageType: 'reaction',
-      firstName: firstName,
+    ReceiverMessageWidget reaction({String? firstName, ReplyTo? replyTo}) =>
+        _build(
+          file: 'https://example.invalid/reaction.mp4',
+          fileType: 'reaction',
+          messageType: 'reaction',
+          firstName: firstName,
+          replyTo: replyTo,
+        );
+
+    /// A photo that the reaction answers, sent by user [senderId].
+    ReplyTo photoFrom(int senderId) => ReplyTo(
+      id: 5,
+      senderId: senderId,
+      file: 'https://example.invalid/original.jpg',
+      mediaType: 'image',
     );
+
+    testWidgets('to my own photo shows the photo once: as its thumbnail, '
+        'with no quote tile above', (tester) async {
+      await appData.write(kKeyUserId, 99);
+      addTearDown(() => appData.remove(kKeyUserId));
+      await tester.pumpWidget(_wrap(reaction(replyTo: photoFrom(99))));
+      await tester.pump();
+
+      expect(find.byKey(const Key('reaction-original')), findsOneWidget);
+      expect(find.byType(ReceiverReplyQuote), findsNothing);
+    });
+
+    testWidgets("to someone else's photo keeps the quote tile (no thumbnail)", (
+      tester,
+    ) async {
+      await appData.write(kKeyUserId, 99);
+      addTearDown(() => appData.remove(kKeyUserId));
+      await tester.pumpWidget(_wrap(reaction(replyTo: photoFrom(7))));
+      await tester.pump();
+
+      expect(find.byKey(const Key('reaction-original')), findsNothing);
+      expect(find.byType(ReceiverReplyQuote), findsOneWidget);
+    });
 
     testWidgets("is titled with the reactor's name", (tester) async {
       await tester.pumpWidget(_wrap(reaction(firstName: 'Maya')));

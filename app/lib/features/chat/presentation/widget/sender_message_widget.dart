@@ -15,12 +15,13 @@ import 'package:showcaseview/showcaseview.dart' show TooltipPosition;
 import '../../../tour/first_run_tour.dart';
 import '../../../../helpers/video_controller_cache.dart';
 import '../../../../theme/app_theme.dart';
-import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import '../full_screen_image_viewer.dart';
+import '../full_screen_video_viewer.dart';
 import 'forwarded_label.dart';
 import 'message_status_ticks.dart';
 import 'one_time_notice.dart';
+import 'returned_reaction_bubble.dart';
 import 'sealed_status_tracker.dart';
 import 'sender_reply_quote.dart';
 import 'sender_text_bubble.dart';
@@ -576,165 +577,103 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
     );
   }
 
-  /// Builds the bubble for an outgoing reaction message — a labelled
-  /// "Reaction" header above the reaction video (with an upload-progress
-  /// overlay while local) and a timestamp with a sent indicator.
+  /// Builds my own reaction the way a friend's reaction is drawn (see
+  /// [ReturnedReactionBubble]): "Your reaction", the clip in the lime-ringed
+  /// circle, "Replay" and full screen, against the right edge. Under the
+  /// title sit the time and the quiet "watched" dot (a spinner while the
+  /// reaction is still uploading).
+  ///
+  /// Drawing only: the clip is the same cached player, and how the reaction
+  /// is recorded and uploaded is untouched.
   Widget _buildReactionBubble() {
-    // final replyTo = widget.replyTo;
-
+    final manager = _flickManager;
     return Padding(
       padding: EdgeInsets.only(right: 3.w, bottom: 10.h),
-      child: Container(
-        decoration: BoxDecoration(
-          color: context.reacti.bubbleOut,
-          borderRadius: chatBubbleRadius(outgoing: true),
-        ),
-        clipBehavior: Clip.hardEdge,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // ── Reaction label + video ────────────────────────
-            Padding(
-              padding: EdgeInsets.all(6.sp),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                children: [
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.videocam_rounded,
-                        size: 14.sp,
-                        color: context.reacti.brandAccent,
-                      ),
-                      SizedBox(width: 4.w),
-                      Text(
-                        "Reaction",
-                        style: TextStyle(
-                          fontSize: 12.sp,
-                          color: context.reacti.brandAccent,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ],
+      child: ReturnedReactionBubble(
+        outgoing: true,
+        name: null,
+        subtitle: widget.time ?? '',
+        // The reaction is the app's only "did they see my reaction" signal:
+        // a grey dot that turns green once the recipient watches it.
+        trailing:
+            widget.isLocal
+                ? MessageStatusTicks(
+                  status: MessageTickStatus.sending,
+                  spinnerColor: context.reacti.textSecondary,
+                  size: 11,
+                )
+                : ReactionSeenDot(
+                  seen: widget.isSeen && widget.readReceiptsEnabled,
+                ),
+        video: _buildReactionCircleVideo(),
+        onReplay:
+            manager == null
+                ? null
+                : () => manager.flickControlManager?.replay(),
+        onFullScreen:
+            manager == null
+                ? null
+                : () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder:
+                        (_) => FullScreenVideoViewer(flickManager: manager),
                   ),
-                  SizedBox(height: 4.h),
+                ),
+      ),
+    );
+  }
 
-                  // ── Video player with upload progress overlay ─
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8.r),
-                    child: Stack(
-                      children: [
-                        ConstrainedBox(
-                          constraints: BoxConstraints(maxHeight: 200.h),
-                          child:
-                              _flickManager != null
-                                  ? ValueListenableBuilder(
-                                    valueListenable:
-                                        _flickManager!
-                                            .flickVideoManager!
-                                            .videoPlayerController!,
-                                    builder: (context, value, child) {
-                                      return AspectRatio(
-                                        aspectRatio:
-                                            value.isInitialized
-                                                ? value.aspectRatio
-                                                : 16 / 9,
-                                        child: FlickVideoPlayer(
-                                          key: ValueKey(_flickManager),
-                                          flickManager: _flickManager!,
-                                          flickVideoWithControls:
-                                              const FlickVideoWithControls(
-                                                videoFit: BoxFit.cover,
-                                                controls:
-                                                    CustomFlickPortraitControls(),
-                                              ),
-                                        ),
-                                      );
-                                    },
-                                  )
-                                  : Container(
-                                    height: 100.h,
-                                    width: double.infinity,
-                                    alignment: Alignment.center,
-                                    child: const CircularProgressIndicator(),
-                                  ),
-                        ),
-
-                        // Upload progress overlay
-                        if (widget.isLocal &&
-                            widget.uploadProgress != null &&
-                            widget.uploadProgress! < 1.0)
-                          Positioned.fill(
-                            child: Container(
-                              color: Colors.black54,
-                              child: Center(
-                                child: Stack(
-                                  alignment: Alignment.center,
-                                  children: [
-                                    SizedBox(
-                                      height: 40.sp,
-                                      width: 40.sp,
-                                      child: CircularProgressIndicator(
-                                        value: widget.uploadProgress,
-                                        color: Colors.white,
-                                        strokeWidth: 3.w,
-                                      ),
-                                    ),
-                                    Text(
-                                      "${(widget.uploadProgress! * 100).toInt()}%",
-                                      style: TextFontStyle
-                                          .headline12w400CFFFFFFPoppins
-                                          .copyWith(
-                                            fontSize: 11.sp,
-                                            fontWeight: FontWeight.bold,
-                                          ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+  /// The reaction clip filling the square the circle clips, under the
+  /// upload-progress ring while it is still being sent. The player's own
+  /// full-screen toggle would be cut off by the circle, so full screen has
+  /// its own button beside "Replay".
+  Widget _buildReactionCircleVideo() {
+    final manager = _flickManager;
+    final progress = widget.uploadProgress;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (manager == null)
+          const Center(child: CircularProgressIndicator())
+        else
+          FlickVideoPlayer(
+            key: ValueKey(manager),
+            flickManager: manager,
+            flickVideoWithControls: const FlickVideoWithControls(
+              videoFit: BoxFit.cover,
+              controls: CustomFlickPortraitControls(
+                showFullscreenToggle: false,
+              ),
+            ),
+          ),
+        if (widget.isLocal && progress != null && progress < 1.0)
+          ColoredBox(
+            color: Colors.black54,
+            child: Center(
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  SizedBox.square(
+                    dimension: 40.sp,
+                    child: CircularProgressIndicator(
+                      value: progress,
+                      color: Colors.white,
+                      strokeWidth: 3.w,
                     ),
                   ),
-
-                  SizedBox(height: 4.h),
-                  // ── Timestamp + reaction "watched" dot ────────
-                  // The reaction is the app's only "did they see my reaction"
-                  // signal: a quiet grey→green dot once the recipient watches
-                  // it (a spinner while the reaction is still uploading).
-                  Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        widget.time ?? "",
-                        style: TextStyle(
-                          fontSize: 11.sp,
-                          color: context.reacti.onBubbleOut.withValues(
-                            alpha: 0.6,
-                          ),
-                        ),
-                      ),
-                      SizedBox(width: 4.w),
-                      widget.isLocal
-                          ? MessageStatusTicks(
-                            status: MessageTickStatus.sending,
-                            spinnerColor: context.reacti.onBubbleOut,
-                            size: 11,
-                          )
-                          : ReactionSeenDot(
-                            seen: widget.isSeen && widget.readReceiptsEnabled,
-                          ),
-                    ],
+                  Text(
+                    "${(progress * 100).toInt()}%",
+                    style: TextStyle(
+                      fontSize: 11.sp,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
                   ),
                 ],
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }

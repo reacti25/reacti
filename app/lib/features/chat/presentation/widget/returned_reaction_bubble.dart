@@ -4,11 +4,14 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/reacti_scale.dart';
 
-/// A reaction someone sent back, drawn as the moment the app is built for:
-/// a header ("Maya's reaction"), the clip in a large circle with a lime ring
-/// and glow, and a lime "Replay" button.
+/// A reaction, drawn as the moment the app is built for: a header ("Maya's
+/// reaction", or "Your reaction" for the one I sent), the clip in a large
+/// circle with a lime ring and glow, and a lime "Replay" button.
 ///
-/// Pure layout. The receiver bubble passes in the [video] (its existing
+/// Both sides of a chat use it, so my own reaction looks like the one I get
+/// back: a friend's sits on the left, mine ([outgoing]) on the right.
+///
+/// Pure layout. The message bubble passes in the [video] (its existing
 /// player, already clipped to fit), the optional [original] thumbnail, and
 /// the callbacks; how reactions are uploaded, received, watched or erased is
 /// not touched here.
@@ -20,6 +23,10 @@ class ReturnedReactionBubble extends StatelessWidget {
   /// clip shown inside the ring, [original] an optional tiny thumbnail of the
   /// media it answers, [onReplay] restarts the clip (null hides the button),
   /// and [onFullScreen] opens the clip full screen (null hides that button).
+  /// [outgoing] marks my own reaction: titled "Your reaction" and laid out
+  /// against the right edge. [onOriginalTap] runs when the [original]
+  /// thumbnail is tapped (jump to that message), and [trailing] is a small
+  /// mark after the subtitle (the sender's "watched" dot).
   const ReturnedReactionBubble({
     super.key,
     required this.name,
@@ -28,6 +35,9 @@ class ReturnedReactionBubble extends StatelessWidget {
     this.original,
     this.onReplay,
     this.onFullScreen,
+    this.outgoing = false,
+    this.onOriginalTap,
+    this.trailing,
   });
 
   /// Diameter of the circle, before `.w` scaling.
@@ -51,8 +61,19 @@ class ReturnedReactionBubble extends StatelessWidget {
   /// Opens the clip full screen; null hides the button.
   final VoidCallback? onFullScreen;
 
-  /// "Maya's reaction", or "Reaction" without a name.
+  /// Whether this is my own reaction rather than one sent back to me.
+  final bool outgoing;
+
+  /// Runs when the [original] thumbnail is tapped; null leaves it inert.
+  final VoidCallback? onOriginalTap;
+
+  /// A small mark shown after the subtitle, if any.
+  final Widget? trailing;
+
+  /// "Your reaction" for my own; otherwise "Maya's reaction", or "Reaction"
+  /// without a name.
   String get title {
+    if (outgoing) return 'Your reaction';
     final n = name?.trim() ?? '';
     return n.isEmpty ? 'Reaction' : "$n's reaction";
   }
@@ -62,7 +83,8 @@ class ReturnedReactionBubble extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.only(top: 2.h, bottom: 2.h),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment:
+            outgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
           _buildHeader(context),
@@ -84,9 +106,13 @@ class ReturnedReactionBubble extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (original != null) ...[
-          ClipRRect(
-            borderRadius: BorderRadius.circular(ReactiRadius.small.r),
-            child: SizedBox(width: 32.w, height: 32.w, child: original),
+          GestureDetector(
+            key: const Key('reaction-original'),
+            onTap: onOriginalTap,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(ReactiRadius.small.r),
+              child: SizedBox(width: 32.w, height: 32.w, child: original),
+            ),
           ),
           SizedBox(width: 10.w),
         ],
@@ -118,9 +144,19 @@ class ReturnedReactionBubble extends StatelessWidget {
                   ),
                 ],
               ),
-              Text(
-                subtitle,
-                style: TextStyle(fontSize: 12.sp, color: reacti.textSecondary),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                spacing: 4.w,
+                children: [
+                  Text(
+                    subtitle,
+                    style: TextStyle(
+                      fontSize: 12.sp,
+                      color: reacti.textSecondary,
+                    ),
+                  ),
+                  if (trailing != null) trailing!,
+                ],
               ),
             ],
           ),

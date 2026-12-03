@@ -1011,7 +1011,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                                 context,
                               ).colorScheme.onSurface.withValues(alpha: 0.5),
                             ),
-                          if (widget.replyTo != null)
+                          // A reaction that already shows the photo it
+                          // answers as its own thumbnail needs no quote tile
+                          // above it: that drew the same photo twice.
+                          if (widget.replyTo != null && !_reactionShowsOriginal)
                             ReceiverReplyQuote(
                               replyTo: widget.replyTo,
                               onTapReply: widget.onTapReply,
@@ -1156,6 +1159,12 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       name: widget.firstName,
       subtitle: widget.oneTime ? 'Plays once' : time,
       original: _buildOriginalThumbnail(),
+      // The thumbnail stands in for the quote tile, so it jumps to the
+      // original message the way a tap on the tile did.
+      onOriginalTap: () {
+        final id = widget.replyTo?.id;
+        if (id is int) widget.onTapReply?.call(id);
+      },
       video: _buildReactionCircleVideo(),
       // A one-time reaction plays once: no replay.
       onReplay:
@@ -1165,6 +1174,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       onFullScreen: _flickManager == null ? null : _openFullScreenVideo,
     );
   }
+
+  /// Whether this is an opened reaction whose bubble already carries a
+  /// thumbnail of the photo it answers (see [_buildOriginalThumbnail]).
+  bool get _reactionShowsOriginal =>
+      widget.messageType == 'reaction' &&
+      !_isBlurred &&
+      _buildOriginalThumbnail() != null;
 
   /// A tiny thumbnail of the photo this reaction answers, or null.
   ///

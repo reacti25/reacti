@@ -20,7 +20,12 @@ import '../../../../support/fake_video_player_platform.dart';
 Widget _wrap(Widget child) => ScreenUtilInit(
   designSize: const Size(375, 812),
   minTextAdapt: true,
-  builder: (context, _) => MaterialApp(home: Scaffold(body: child)),
+  // Scrollable, as in the chat list: the round reaction bubble is taller
+  // than the test viewport.
+  builder:
+      (context, _) => MaterialApp(
+        home: Scaffold(body: SingleChildScrollView(child: child)),
+      ),
 );
 
 SenderMessageWidget _reaction({
