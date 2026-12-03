@@ -1,6 +1,7 @@
 import 'package:reacti_app/common_widget/person_row.dart';
 import 'package:reacti_app/common_widget/pill_button.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
+import 'package:reacti_app/helpers/feedback_service.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/toast.dart';
 import 'package:reacti_app/networks/api_access.dart';
@@ -91,7 +92,10 @@ class _RequestsScreenState extends State<RequestsScreen> {
                             children: [
                               PillButton.primary(
                                 label: 'Accept',
-                                onPressed: () => _accept(person!.id!),
+                                onPressed: () {
+                                  FeedbackService.confirmed();
+                                  _accept(person!.id!);
+                                },
                               ),
                               SizedBox(width: 8.w),
                               PillButton.quiet(
