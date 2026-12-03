@@ -38,6 +38,7 @@ import '../../logic/playback_start_detector.dart';
 import '../../logic/video_watch_window.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
+import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import 'forwarded_label.dart';
 import 'one_time_notice.dart';
@@ -1228,8 +1229,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   Widget _buildImageMedia() {
     return GestureDetector(
       onTap: _openFullScreenImage,
+      // Frameless, with the same corners as a text bubble, so a photo reads
+      // as a message rather than a boxed attachment.
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8.r),
+        borderRadius: chatBubbleRadius(outgoing: false),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: 200.h),
           child: InboxCustomNetworkImage(
@@ -1273,32 +1276,24 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// Builds the unblurred video player using the cached [_flickManager];
   /// shows a spinner until the controller is ready.
   Widget _buildVideoMedia() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(
-          color: isDark ? Colors.white54 : context.reacti.hairline,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12.r),
-        child:
-            _flickManager != null
-                ? ValueListenableBuilder(
-                  valueListenable:
-                      _flickManager!.flickVideoManager!.videoPlayerController!,
-                  builder: (context, value, child) {
-                    return RepaintBoundary(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: 200.h),
-                        child: _buildPlayerStack(),
-                      ),
-                    );
-                  },
-                )
-                : const CircularProgressIndicator(),
-      ),
+    // Frameless like a photo: no outline, the corners of a text bubble.
+    return ClipRRect(
+      borderRadius: chatBubbleRadius(outgoing: false),
+      child:
+          _flickManager != null
+              ? ValueListenableBuilder(
+                valueListenable:
+                    _flickManager!.flickVideoManager!.videoPlayerController!,
+                builder: (context, value, child) {
+                  return RepaintBoundary(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: 200.h),
+                      child: _buildPlayerStack(),
+                    ),
+                  );
+                },
+              )
+              : const CircularProgressIndicator(),
     );
   }
 

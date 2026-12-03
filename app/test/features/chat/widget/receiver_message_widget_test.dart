@@ -40,6 +40,7 @@
 import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_bubble_layout.dart';
 import 'package:reacti_app/features/chat/presentation/widget/one_time_notice.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_reply_quote.dart';
 import 'package:reacti_app/helpers/di.dart';
@@ -325,6 +326,25 @@ void main() {
   // the clip in a lime-ringed circle, and a lime "Replay". Kept off the
   // video path on purpose (see the file header), so these check the frame
   // around the player, not playback.
+  testWidgets('an opened photo is frameless, with the corners of a bubble', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(_build(file: 'https://example.invalid/p.jpg', fileType: 'image')),
+    );
+    await tester.pump();
+
+    final clip = tester.widget<ClipRRect>(
+      find
+          .ancestor(
+            of: find.byType(InboxCustomNetworkImage),
+            matching: find.byType(ClipRRect),
+          )
+          .first,
+    );
+    expect(clip.borderRadius, chatBubbleRadius(outgoing: false));
+  });
+
   group('returned reaction', () {
     ReceiverMessageWidget reaction({String? firstName, ReplyTo? replyTo}) =>
         _build(

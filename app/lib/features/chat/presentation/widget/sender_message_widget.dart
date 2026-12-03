@@ -15,6 +15,7 @@ import 'package:showcaseview/showcaseview.dart' show TooltipPosition;
 import '../../../tour/first_run_tour.dart';
 import '../../../../helpers/video_controller_cache.dart';
 import '../../../../theme/app_theme.dart';
+import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
@@ -380,7 +381,9 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                                 bottom: 10.h,
                               ),
                               child: ClipRRect(
-                                borderRadius: BorderRadius.circular(12.r),
+                                // The corners of a text bubble, so a sent
+                                // photo or video reads as a message.
+                                borderRadius: chatBubbleRadius(outgoing: true),
                                 child: Stack(
                                   children: [
                                     ConstrainedBox(
