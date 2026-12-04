@@ -88,13 +88,34 @@ class SealedStatusTracker extends StatelessWidget {
           // Flexible: with large accessibility text the word wraps instead
           // of pushing the bars off the bubble.
           Flexible(
-            child: Text(
-              labels[step]!,
-              key: const Key('seal-tracker-current'),
-              style: TextStyle(
-                fontSize: 11.sp,
-                fontWeight: finished ? FontWeight.w600 : FontWeight.w500,
-                color: finished ? accent : reacti.textSecondary,
+            // When the step moves on while the sender is watching (it was
+            // opened, the reaction came back) the new word pops in, so the
+            // moment is noticed without anything larger on screen.
+            child: AnimatedSwitcher(
+              duration: fillDuration,
+              transitionBuilder:
+                  (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 0.8,
+                        end: 1,
+                      ).animate(animation),
+                      alignment: Alignment.centerLeft,
+                      child: child,
+                    ),
+                  ),
+              child: KeyedSubtree(
+                key: ValueKey(step),
+                child: Text(
+                  labels[step]!,
+                  key: const Key('seal-tracker-current'),
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    fontWeight: finished ? FontWeight.w600 : FontWeight.w500,
+                    color: finished ? accent : reacti.textSecondary,
+                  ),
+                ),
               ),
             ),
           ),

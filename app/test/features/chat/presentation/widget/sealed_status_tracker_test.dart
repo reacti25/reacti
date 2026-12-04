@@ -83,6 +83,22 @@ void main() {
       expect(word.style!.fontWeight, FontWeight.w600);
     });
 
+    testWidgets('the new word pops in when the step moves on, then settles', (
+      tester,
+    ) async {
+      await _pumpAt(tester, SealStep.opened);
+      await _pumpAt(tester, SealStep.reactionBack);
+      await tester.pump();
+
+      // Mid-change the old word is still fading out beside the new one.
+      expect(find.text('Opened'), findsOneWidget);
+      expect(find.text('Reaction back'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.text('Opened'), findsNothing);
+      expect(find.text('Reaction back'), findsOneWidget);
+    });
+
     testWidgets('uses the legible dark olive accent in light', (tester) async {
       await pumpInApp(
         tester,
