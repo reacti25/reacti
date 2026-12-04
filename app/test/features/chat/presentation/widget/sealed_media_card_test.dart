@@ -90,4 +90,39 @@ void main() {
       expect(painter.shouldRepaint(const SpecklePainter()), isFalse);
     });
   });
+
+  testWidgets('presses in under a finger and springs back on release', (
+    tester,
+  ) async {
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(mediaKind: 'image', oneTime: false, isGroup: false),
+    );
+    double scale() =>
+        tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
+    expect(scale(), 1);
+
+    final finger = await tester.startGesture(
+      tester.getCenter(find.byKey(const Key('sealed-media-card'))),
+    );
+    await tester.pump();
+    expect(scale(), lessThan(1));
+
+    await finger.up();
+    await tester.pump();
+    expect(scale(), 1);
+  });
+
+  testWidgets('its animations end, so a screen with a sealed card settles', (
+    tester,
+  ) async {
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(mediaKind: 'image', oneTime: false, isGroup: false),
+    );
+
+    // Throws if anything on the card animates forever.
+    await tester.pumpAndSettle();
+    expect(tester.hasRunningAnimations, isFalse);
+  });
 }

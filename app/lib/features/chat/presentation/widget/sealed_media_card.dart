@@ -48,6 +48,9 @@ class SealedMediaCard extends StatelessWidget {
   /// The text on the lime label of one-time media.
   static const String openOnceLabel = 'Tap to view once';
 
+  /// How long the single band of light takes to cross the lime label.
+  static const Duration sheenDuration = Duration(milliseconds: 1200);
+
   /// The media kind: `image`, `video` or `reaction`.
   final String? mediaKind;
 
@@ -91,34 +94,36 @@ class SealedMediaCard extends StatelessWidget {
       button: true,
       label: _semanticLabel,
       excludeSemantics: true,
-      child: Container(
-        key: const Key('sealed-media-card'),
-        width: 248.w,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: chatBubbleRadius(outgoing: false),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_surfaceTop, _surfaceBottom],
-          ),
-        ),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: _SealedBackdrop()),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildHeader(),
-                SizedBox(height: 14.h),
-                const _SealGlyph(),
-                SizedBox(height: 14.h),
-                _buildOpenLabel(),
-                SizedBox(height: 14.h),
-                _buildReactionLine(),
-              ],
+      child: _PressIn(
+        child: Container(
+          key: const Key('sealed-media-card'),
+          width: 248.w,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: chatBubbleRadius(outgoing: false),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_surfaceTop, _surfaceBottom],
             ),
-          ],
+          ),
+          child: Stack(
+            children: [
+              const Positioned.fill(child: _SealedBackdrop()),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHeader(),
+                  SizedBox(height: 14.h),
+                  const _SealGlyph(),
+                  SizedBox(height: 14.h),
+                  _buildOpenLabel(),
+                  SizedBox(height: 14.h),
+                  _buildReactionLine(),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -183,13 +188,36 @@ class SealedMediaCard extends StatelessWidget {
   /// The lime pill that says how to open it, as wide as its words (not the
   /// card), with the "1" marker in front for one-time media.
   Widget _buildOpenLabel() {
-    return Container(
-      constraints: BoxConstraints(minHeight: 36.h),
-      padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 6.h),
-      decoration: BoxDecoration(
-        color: _lime,
-        borderRadius: BorderRadius.circular(ReactiRadius.pill),
-      ),
+    final radius = BorderRadius.circular(ReactiRadius.pill);
+    // A band of light crosses the pill once when the card appears, to draw
+    // the eye to the one thing to do here. Once, not on a loop: an endless
+    // animation would also keep every "wait until the screen is still" test
+    // waiting forever.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: sheenDuration,
+      curve: Curves.easeInOut,
+      builder:
+          (context, t, child) => Container(
+            constraints: BoxConstraints(minHeight: 36.h),
+            padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 6.h),
+            decoration: BoxDecoration(color: _lime, borderRadius: radius),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: radius,
+              // The band starts off the pill's left edge (t = 0) and ends
+              // off its right edge (t = 1), so at rest nothing is drawn.
+              gradient: LinearGradient(
+                begin: Alignment(-3 + 4 * t, 0),
+                end: Alignment(-1 + 4 * t, 0),
+                colors: const [
+                  Color(0x00FFFFFF),
+                  Color(0x73FFFFFF),
+                  Color(0x00FFFFFF),
+                ],
+              ),
+            ),
+            child: child,
+          ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         spacing: 7.w,
@@ -337,4 +365,43 @@ class SpecklePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SpecklePainter oldDelegate) => false;
+}
+
+/// Shrinks [child] a touch while a finger is down on it, so the sealed card
+/// feels pressed like a real button.
+///
+/// It only listens to the raw pointer and never claims the gesture, so the
+/// tap that opens the media (owned by the `InkWell` around the card) is
+/// unaffected.
+class _PressIn extends StatefulWidget {
+  /// Creates the press-in wrapper around [child].
+  const _PressIn({required this.child});
+
+  /// The card to shrink while pressed.
+  final Widget child;
+
+  @override
+  State<_PressIn> createState() => _PressInState();
+}
+
+/// Holds whether a finger is currently down on the card.
+class _PressInState extends State<_PressIn> {
+  bool _pressed = false;
+
+  /// Records the finger going down ([pressed] true) or lifting.
+  void _set(bool pressed) => setState(() => _pressed = pressed);
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _set(true),
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1,
+        duration: const Duration(milliseconds: 110),
+        child: widget.child,
+      ),
+    );
+  }
 }
