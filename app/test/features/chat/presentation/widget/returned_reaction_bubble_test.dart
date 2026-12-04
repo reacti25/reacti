@@ -98,4 +98,38 @@ void main() {
 
     expect(find.byKey(const Key('original')), findsOneWidget);
   });
+
+  testWidgets('tapping the original thumbnail calls back', (tester) async {
+    var taps = 0;
+    await pumpInApp(
+      tester,
+      ReturnedReactionBubble(
+        name: 'Maya',
+        subtitle: '18:41',
+        video: clip,
+        original: const ColoredBox(color: Colors.orange),
+        onOriginalTap: () => taps++,
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('reaction-original')));
+    expect(taps, 1);
+  });
+
+  testWidgets('my own reaction is titled "Your reaction" and carries the '
+      'mark after its time', (tester) async {
+    await pumpInApp(
+      tester,
+      const ReturnedReactionBubble(
+        outgoing: true,
+        name: null,
+        subtitle: '18:41',
+        video: clip,
+        trailing: Icon(Icons.circle, key: Key('watched-dot')),
+      ),
+    );
+
+    expect(find.text('Your reaction'), findsOneWidget);
+    expect(find.byKey(const Key('watched-dot')), findsOneWidget);
+  });
 }

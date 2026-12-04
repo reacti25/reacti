@@ -19,13 +19,13 @@ class CustomButton extends StatelessWidget {
   /// The text label displayed inside the button.
   final String btnName;
 
-  /// Optional fixed button height; defaults to a screen-scaled 45.
+  /// Optional fixed button height; defaults to a screen-scaled 50.
   final double? height;
 
   /// Optional fixed button width; defaults to filling available width.
   final double? width;
 
-  /// Optional corner radius; defaults to a screen-scaled 8.
+  /// Optional corner radius; without one the button is a full pill.
   final double? borderRadius;
 
   /// Optional asset path for an SVG icon shown before the label.
@@ -50,12 +50,18 @@ class CustomButton extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: width ?? double.maxFinite,
-      height: height ?? 45.h,
+      height: height ?? 50.h,
       child: ElevatedButton(
         style: ElevatedButton.styleFrom(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadiusGeometry.circular(borderRadius ?? 8.r),
-          ),
+          // A flat lime pill, the same shape as the pill buttons on the
+          // redesigned screens, unless a caller asks for its own corners.
+          elevation: 0,
+          shape:
+              borderRadius == null
+                  ? const StadiumBorder()
+                  : RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(borderRadius!),
+                  ),
           backgroundColor: AppColors.allPrimaryColor,
         ),
         onPressed: onTap,
@@ -67,7 +73,7 @@ class CustomButton extends StatelessWidget {
             Text(
               btnName,
               style: TextFontStyle.headline14w600C333333Poppins.copyWith(
-                fontSize: fontSize ?? 14.sp,
+                fontSize: fontSize ?? 16.sp,
               ),
             ),
           ],

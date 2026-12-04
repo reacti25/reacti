@@ -13,9 +13,10 @@ import '../../../../theme/reacti_scale.dart';
 /// and a small 6 px "tail" corner at the bottom on the sender's side
 /// (bottom-right when [outgoing], bottom-left otherwise).
 ///
-/// ponytail: a single tail corner, not WhatsApp-style grouping (where a run
-/// of bubbles from one sender squares the corners they share). Grouping needs
-/// each bubble to know its neighbours, which the chat lists do not pass yet.
+/// ponytail: every bubble keeps its tail corner. A run of messages from one
+/// person is grouped by spacing only (see [closesRun]); squaring the corners
+/// the bubbles share, WhatsApp-style, is the upgrade if runs still read as
+/// separate messages.
 BorderRadius chatBubbleRadius({required bool outgoing}) {
   final round = Radius.circular(ReactiRadius.large.r);
   final tail = Radius.circular(ReactiRadius.small.r);
@@ -109,4 +110,21 @@ class ChatBubbleMeta extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Whether a message sits in the same run as the [newer] message right after
+/// it: both from the same sender ([senderId] equals [newerSenderId]) and sent
+/// on the same local day.
+///
+/// The one-to-one thread draws such a message close to the next one. A
+/// missing sender or send time never groups.
+bool closesRun({
+  required int? senderId,
+  required DateTime? sentAt,
+  required int? newerSenderId,
+  required DateTime? newerSentAt,
+}) {
+  if (senderId == null || senderId != newerSenderId) return false;
+  if (sentAt == null || newerSentAt == null) return false;
+  return DateUtils.isSameDay(sentAt.toLocal(), newerSentAt.toLocal());
 }

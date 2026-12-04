@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../theme/app_theme.dart';
+import '../../../../theme/reacti_scale.dart';
 
 /// Where a sender's sealed photo or video stands, as far as the app knows.
 enum SealStep {
@@ -27,92 +28,99 @@ SealStep sealStepFor({required bool opened, required bool reacted}) {
   return opened ? SealStep.opened : SealStep.sealed;
 }
 
-/// The small "Sealed · Opened · Reaction back" line under the sender's own
-/// sealed media.
+/// The tiny status mark under the sender's own sealed media: three short
+/// bars and one word.
 ///
-/// The current [step] gets a lime dot and full-strength label; the other
-/// steps stay grey, joined by short connectors. It reads the step only from
-/// data the chat already has (the opened flag the read events keep live, and
-/// whether a reaction replying to the media is in the thread), so it adds no
-/// new socket wiring.
+/// The bars are the path (sealed, opened, reaction back): one is filled in
+/// the accent colour for every step the media has reached, the rest stay
+/// grey. The single word names the step it is at now, so the whole thing is
+/// about as wide as a timestamp: "Sealed" with one bar, "Opened" with two,
+/// "Reaction back" with all three and the word in the accent colour.
+///
+/// It reads the step only from data the chat already has (the opened flag
+/// the read events keep live, and whether a reaction replying to the media
+/// is in the thread), so it adds no new socket wiring.
 class SealedStatusTracker extends StatelessWidget {
   /// Creates the tracker showing [step] as current.
   const SealedStatusTracker({super.key, required this.step});
 
-  /// The step shown as current.
+  /// The step the media is at; its bar and every bar before it are filled.
   final SealStep step;
 
-  /// The visible label of each step, in order.
+  /// The word shown for each step.
   static const Map<SealStep, String> labels = {
     SealStep.sealed: 'Sealed',
     SealStep.opened: 'Opened',
     SealStep.reactionBack: 'Reaction back',
   };
 
+  /// How long a bar takes to fill when the step moves on while the sender is
+  /// watching (the "opened" event arrives live).
+  static const Duration fillDuration = Duration(milliseconds: 250);
+
   @override
   Widget build(BuildContext context) {
-    final steps = SealStep.values;
+    final reacti = context.reacti;
+    // brandAccent is lime in dark and a dark olive in light, so a filled bar
+    // stands out on either chat background.
+    final accent = reacti.brandAccent;
+    final finished = step == SealStep.reactionBack;
     return Semantics(
       label: 'Status: ${labels[step]}',
       excludeSemantics: true,
-      // A Wrap, not a Row: with large accessibility text the three steps
-      // drop to a second line instead of overflowing the bubble.
-      child: Wrap(
+      child: Row(
         key: const Key('seal-tracker'),
-        crossAxisAlignment: WrapCrossAlignment.center,
-        spacing: 5.w,
-        runSpacing: 2.h,
+        mainAxisSize: MainAxisSize.min,
         children: [
-          for (var i = 0; i < steps.length; i++) ...[
-            if (i > 0) _connector(context),
-            _StepLabel(label: labels[steps[i]]!, current: steps[i] == step),
-          ],
+          for (final s in SealStep.values)
+            AnimatedContainer(
+              key: Key('seal-tracker-bar-${s.name}'),
+              duration: fillDuration,
+              width: 11.w,
+              height: 3,
+              margin: EdgeInsetsDirectional.only(end: 3.w),
+              decoration: BoxDecoration(
+                color: s.index <= step.index ? accent : reacti.outline,
+                borderRadius: BorderRadius.circular(ReactiRadius.pill),
+              ),
+            ),
+          SizedBox(width: 3.w),
+          // Flexible: with large accessibility text the word wraps instead
+          // of pushing the bars off the bubble.
+          Flexible(
+            // When the step moves on while the sender is watching (it was
+            // opened, the reaction came back) the new word pops in, so the
+            // moment is noticed without anything larger on screen.
+            child: AnimatedSwitcher(
+              duration: fillDuration,
+              transitionBuilder:
+                  (child, animation) => FadeTransition(
+                    opacity: animation,
+                    child: ScaleTransition(
+                      scale: Tween<double>(
+                        begin: 0.8,
+                        end: 1,
+                      ).animate(animation),
+                      alignment: Alignment.centerLeft,
+                      child: child,
+                    ),
+                  ),
+              child: KeyedSubtree(
+                key: ValueKey(step),
+                child: Text(
+                  labels[step]!,
+                  key: const Key('seal-tracker-current'),
+                  style: TextStyle(
+                    fontSize: 11.sp,
+                    fontWeight: finished ? FontWeight.w600 : FontWeight.w500,
+                    color: finished ? accent : reacti.textSecondary,
+                  ),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
-    );
-  }
-
-  /// The short line between two steps.
-  Widget _connector(BuildContext context) =>
-      Container(width: 10.w, height: 1.5, color: context.reacti.hairline);
-}
-
-/// One step of [SealedStatusTracker]: a dot and its label, lime when
-/// [current], grey otherwise.
-class _StepLabel extends StatelessWidget {
-  const _StepLabel({required this.label, required this.current});
-
-  /// The step's text.
-  final String label;
-
-  /// Whether this is the step the media is at.
-  final bool current;
-
-  @override
-  Widget build(BuildContext context) {
-    // brandAccent is lime in dark and a dark olive in light, so the current
-    // step stands out on either chat background.
-    final color =
-        current ? context.reacti.brandAccent : context.reacti.textTertiary;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 4.w,
-      children: [
-        Container(
-          key: current ? const Key('seal-tracker-current') : null,
-          width: 7.w,
-          height: 7.w,
-          decoration: BoxDecoration(shape: BoxShape.circle, color: color),
-        ),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 11.sp,
-            fontWeight: current ? FontWeight.w600 : FontWeight.w400,
-            color: current ? color : context.reacti.textSecondary,
-          ),
-        ),
-      ],
     );
   }
 }

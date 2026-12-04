@@ -35,6 +35,8 @@ import 'full_screen_image_viewer.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
 import 'widget/chat_app_bar_title.dart';
+import 'widget/chat_bubble_layout.dart';
+import 'widget/day_pill.dart';
 import 'widget/message_thread_skeleton.dart';
 import 'widget/chat_reply_banner.dart';
 import 'widget/delete_choice_sheet.dart';
@@ -743,146 +745,177 @@ class _InboxScreenState extends State<InboxScreen>
                               file: data.file,
                             );
                           }
-                          return isMine
-                              ? SenderMessageWidget(
-                                key: _messageKeys.putIfAbsent(
-                                  data.id ?? 0,
-                                  () => GlobalKey(),
-                                ),
-                                isBlur: data.isBlurred,
-                                message: data.text ?? "",
-                                time: data.humanizeDate ?? "",
-                                file: data.file ?? "",
-                                mediaType: data.mediaType ?? "",
-                                // Without this the bubble can't tell a reaction
-                                // from plain media, so 1:1 reactions rendered as
-                                // media (no "Reaction" label, no watched dot).
-                                messageType: data.messageType,
-                                isBlocked: response.data?.isBlocked,
-                                messageId: data.id!,
-                                receiverId: widget.id,
-                                isLocal: data.isLocal == true,
-                                localPath: data.localPath,
-                                uploadProgress: data.uploadProgress,
-                                isHighlighted: _highlightedMessageId == data.id,
-                                // Text "seen" is the peer's read status; a
-                                // reaction's "watched" is its is_viewed flag.
-                                // (Media shows no tick.)
-                                isSeen:
-                                    data.messageType == 'reaction'
-                                        ? data.isSeen
-                                        : data.status == 'read',
-                                readReceiptsEnabled: _readReceiptsEnabled,
-                                isEdited: data.isEdited == true,
-                                isForwarded: data.isForwarded == true,
-                                oneTimeLabel: _ownOneTimeLabel(data),
-                                sealStep: _sealStepOf(data),
-                                onLongPress: (position) {
-                                  _showMessageMenu(
-                                    context,
-                                    position,
-                                    data,
-                                    index,
-                                    isMine: true,
-                                  );
-                                },
-                                onReply: () => _replyToMessage(data),
-                                replyTo: data.replyTo,
-                                onTapReply: _jumpToMessage,
-                              )
-                              : ReceiverMessageWidget(
-                                key: _messageKeys.putIfAbsent(
-                                  data.id ?? 0,
-                                  () => GlobalKey(),
-                                ),
-                                message: data.text ?? "",
-                                // The sender is the friend on a received bubble;
-                                // receiver is the current user (the owner bug).
-                                avatar: data.sender?.avatar ?? "",
-                                firstName: data.sender?.firstName,
-                                lastName: data.sender?.lastName,
-                                time: data.humanizeDate ?? "",
-                                file: data.file,
-                                fileType: data.mediaType,
-                                // Needed so a received reaction is recognised as
-                                // one — it gates marking the reaction "watched"
-                                // (which greens the sender's dot).
-                                messageType: data.messageType,
-                                // Seal media for the receiver, tolerating both the
-                                // REST bool and realtime int forms of is_blurred.
-                                isBlurred: isMediaSealed(data.isBlurred),
-                                isHighlighted: _highlightedMessageId == data.id,
-                                messageId: data.id,
-                                userId: widget.id,
-                                // No optimistic insert here: in 1:1 the reactor is
-                                // on the room channel, so the realtime echo gets
-                                // reconciled in and stripped the reaction styling
-                                // (it rendered as plain media until a re-enter).
-                                // Instead, refetch on success so the correct
-                                // server copy (with its "Reaction" header + dot)
-                                // shows automatically. mergeInboxThread dedupes by
-                                // id, so the echo + refetch never double it.
-                                onReactionSuccess: (tempId, success, serverId) {
-                                  if (success) {
-                                    // Adopt the real server id into the
-                                    // optimistic reaction immediately so the
-                                    // live "watched" event (which carries the
-                                    // real id) can match it — otherwise a fast
-                                    // media-sender watch races the re-fetch
-                                    // below and the dot only greens on a later
-                                    // watch.
-                                    if (serverId != null) {
-                                      final index = cList.indexWhere(
-                                        (item) => item.id == tempId,
+                          // The message after this one sits one slot further
+                          // down the reversed list; a run from one person on
+                          // one day is drawn close together.
+                          final newer = index > 0 ? cList[index - 1] : null;
+                          final closeToNext = closesRun(
+                            senderId: data.sender?.id,
+                            sentAt: data.sentAtUtc,
+                            newerSenderId: newer?.sender?.id,
+                            newerSentAt: newer?.sentAtUtc,
+                          );
+                          final Widget bubble =
+                              isMine
+                                  ? SenderMessageWidget(
+                                    key: _messageKeys.putIfAbsent(
+                                      data.id ?? 0,
+                                      () => GlobalKey(),
+                                    ),
+                                    isBlur: data.isBlurred,
+                                    message: data.text ?? "",
+                                    time: data.humanizeDate ?? "",
+                                    file: data.file ?? "",
+                                    mediaType: data.mediaType ?? "",
+                                    // Without this the bubble can't tell a reaction
+                                    // from plain media, so 1:1 reactions rendered as
+                                    // media (no "Reaction" label, no watched dot).
+                                    messageType: data.messageType,
+                                    isBlocked: response.data?.isBlocked,
+                                    messageId: data.id!,
+                                    receiverId: widget.id,
+                                    isLocal: data.isLocal == true,
+                                    localPath: data.localPath,
+                                    uploadProgress: data.uploadProgress,
+                                    isHighlighted:
+                                        _highlightedMessageId == data.id,
+                                    // Text "seen" is the peer's read status; a
+                                    // reaction's "watched" is its is_viewed flag.
+                                    // (Media shows no tick.)
+                                    isSeen:
+                                        data.messageType == 'reaction'
+                                            ? data.isSeen
+                                            : data.status == 'read',
+                                    readReceiptsEnabled: _readReceiptsEnabled,
+                                    isEdited: data.isEdited == true,
+                                    isForwarded: data.isForwarded == true,
+                                    closeToNext: closeToNext,
+                                    oneTimeLabel: _ownOneTimeLabel(data),
+                                    sealStep: _sealStepOf(data),
+                                    onLongPress: (position) {
+                                      _showMessageMenu(
+                                        context,
+                                        position,
+                                        data,
+                                        index,
+                                        isMine: true,
                                       );
-                                      if (index != -1) {
-                                        setState(() {
-                                          cList[index] = cList[index].copyWith(
-                                            id: serverId,
-                                            isLocal: false,
+                                    },
+                                    onReply: () => _replyToMessage(data),
+                                    replyTo: data.replyTo,
+                                    onTapReply: _jumpToMessage,
+                                  )
+                                  : ReceiverMessageWidget(
+                                    key: _messageKeys.putIfAbsent(
+                                      data.id ?? 0,
+                                      () => GlobalKey(),
+                                    ),
+                                    message: data.text ?? "",
+                                    // The sender is the friend on a received bubble;
+                                    // receiver is the current user (the owner bug).
+                                    avatar: data.sender?.avatar ?? "",
+                                    firstName: data.sender?.firstName,
+                                    lastName: data.sender?.lastName,
+                                    time: data.humanizeDate ?? "",
+                                    file: data.file,
+                                    fileType: data.mediaType,
+                                    // Needed so a received reaction is recognised as
+                                    // one — it gates marking the reaction "watched"
+                                    // (which greens the sender's dot).
+                                    messageType: data.messageType,
+                                    // Seal media for the receiver, tolerating both the
+                                    // REST bool and realtime int forms of is_blurred.
+                                    isBlurred: isMediaSealed(data.isBlurred),
+                                    isHighlighted:
+                                        _highlightedMessageId == data.id,
+                                    messageId: data.id,
+                                    userId: widget.id,
+                                    // No optimistic insert here: in 1:1 the reactor is
+                                    // on the room channel, so the realtime echo gets
+                                    // reconciled in and stripped the reaction styling
+                                    // (it rendered as plain media until a re-enter).
+                                    // Instead, refetch on success so the correct
+                                    // server copy (with its "Reaction" header + dot)
+                                    // shows automatically. mergeInboxThread dedupes by
+                                    // id, so the echo + refetch never double it.
+                                    onReactionSuccess: (
+                                      tempId,
+                                      success,
+                                      serverId,
+                                    ) {
+                                      if (success) {
+                                        // Adopt the real server id into the
+                                        // optimistic reaction immediately so the
+                                        // live "watched" event (which carries the
+                                        // real id) can match it — otherwise a fast
+                                        // media-sender watch races the re-fetch
+                                        // below and the dot only greens on a later
+                                        // watch.
+                                        if (serverId != null) {
+                                          final index = cList.indexWhere(
+                                            (item) => item.id == tempId,
                                           );
-                                        });
+                                          if (index != -1) {
+                                            setState(() {
+                                              cList[index] = cList[index]
+                                                  .copyWith(
+                                                    id: serverId,
+                                                    isLocal: false,
+                                                  );
+                                            });
+                                          }
+                                        }
+                                        getInboxMessageRx.getInboxMessage(
+                                          id: widget.id,
+                                        );
                                       }
-                                    }
-                                    getInboxMessageRx.getInboxMessage(
-                                      id: widget.id,
-                                    );
-                                  }
-                                },
-                                onUnblur: () {
-                                  setState(() {
-                                    final messageIndex = cList.indexWhere(
-                                      (item) => item.id == data.id,
-                                    );
-                                    if (messageIndex != -1) {
-                                      cList[messageIndex].isBlurred = 0;
-                                    }
-                                  });
-                                },
-                                onReply: () => _replyToMessage(data),
-                                isEdited: data.isEdited == true,
-                                isForwarded: data.isForwarded == true,
-                                oneTime: data.oneTime == true,
-                                oneTimeErased: data.oneTimeErased == true,
-                                // Watched to the end: drop the reaction and
-                                // leave the trace of the media it answered,
-                                // without waiting for the server's signal.
-                                onOneTimeFinished: () {
-                                  _removeMessages({data.id});
-                                  _markErased(data.replyTo?.id);
-                                },
-                                onLongPress: (position) {
-                                  _showMessageMenu(
-                                    context,
-                                    position,
-                                    data,
-                                    index,
-                                    isMine: false,
+                                    },
+                                    onUnblur: () {
+                                      setState(() {
+                                        final messageIndex = cList.indexWhere(
+                                          (item) => item.id == data.id,
+                                        );
+                                        if (messageIndex != -1) {
+                                          cList[messageIndex].isBlurred = 0;
+                                        }
+                                      });
+                                    },
+                                    onReply: () => _replyToMessage(data),
+                                    isEdited: data.isEdited == true,
+                                    isForwarded: data.isForwarded == true,
+                                    closeToNext: closeToNext,
+                                    oneTime: data.oneTime == true,
+                                    oneTimeErased: data.oneTimeErased == true,
+                                    // Watched to the end: drop the reaction and
+                                    // leave the trace of the media it answered,
+                                    // without waiting for the server's signal.
+                                    onOneTimeFinished: () {
+                                      _removeMessages({data.id});
+                                      _markErased(data.replyTo?.id);
+                                    },
+                                    onLongPress: (position) {
+                                      _showMessageMenu(
+                                        context,
+                                        position,
+                                        data,
+                                        index,
+                                        isMine: false,
+                                      );
+                                    },
+                                    replyTo: data.replyTo,
+                                    onTapReply: _jumpToMessage,
                                   );
-                                },
-                                replyTo: data.replyTo,
-                                onTapReply: _jumpToMessage,
-                              );
+                          // A pill names each new day; the message before
+                          // this one sits one slot further up the reversed
+                          // list.
+                          return withDayPill(
+                            bubble,
+                            current: data.sentAtUtc,
+                            older:
+                                index + 1 < cList.length
+                                    ? cList[index + 1].sentAtUtc
+                                    : null,
+                          );
                         },
                       ),
                     ),

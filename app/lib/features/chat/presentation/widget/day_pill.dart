@@ -1,0 +1,96 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+
+import '../../../../theme/app_theme.dart';
+import '../../../../theme/reacti_scale.dart';
+
+/// Short month names for [dayLabel]. The app is English-only, so a fixed
+/// list avoids pulling in a date-formatting package for one label.
+const List<String> _months = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', //
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+/// How a calendar [day] reads on a pill, seen from [now]: "Today",
+/// "Yesterday", "12 Nov" within this year, "12 Nov 2025" otherwise.
+///
+/// Both are compared as local dates, the way the reader's own calendar
+/// counts days.
+String dayLabel(DateTime day, {required DateTime now}) {
+  final d = DateUtils.dateOnly(day.toLocal());
+  final today = DateUtils.dateOnly(now.toLocal());
+  final daysAgo = today.difference(d).inDays;
+  if (daysAgo == 0) return 'Today';
+  if (daysAgo == 1) return 'Yesterday';
+  final date = '${d.day} ${_months[d.month - 1]}';
+  return d.year == today.year ? date : '$date ${d.year}';
+}
+
+/// The label of the pill to draw above a message sent at [current], or null
+/// when it needs none.
+///
+/// A pill opens every new day: it is drawn when the message before it in the
+/// thread ([older]) was sent on another local day, and above the oldest
+/// loaded message (no [older]). A message without a send time gets none, so
+/// a thread from a server that does not send times simply has no pills.
+String? dayPillLabel({
+  required DateTime? current,
+  required DateTime? older,
+  DateTime? now,
+}) {
+  if (current == null) return null;
+  if (older != null &&
+      DateUtils.isSameDay(current.toLocal(), older.toLocal())) {
+    return null;
+  }
+  return dayLabel(current, now: now ?? DateTime.now());
+}
+
+/// [bubble] with a [DayPill] above it when it is the first message of its
+/// day (see [dayPillLabel]); otherwise [bubble] itself, untouched.
+Widget withDayPill(
+  Widget bubble, {
+  required DateTime? current,
+  required DateTime? older,
+}) {
+  final label = dayPillLabel(current: current, older: older);
+  if (label == null) return bubble;
+  return Column(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [Center(child: DayPill(label: label)), bubble],
+  );
+}
+
+/// The small centred capsule that names a day between messages ("Today",
+/// "Yesterday", "12 Nov"), as chat apps do, so a long thread can be read by
+/// day instead of by the "3 days ago" on each bubble.
+class DayPill extends StatelessWidget {
+  /// Creates a pill showing [label].
+  const DayPill({super.key, required this.label});
+
+  /// The day's name.
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final reacti = context.reacti;
+    return Container(
+      key: const Key('day-pill'),
+      margin: EdgeInsets.only(top: 6.h, bottom: 12.h),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 4.h),
+      decoration: BoxDecoration(
+        color: reacti.card,
+        borderRadius: BorderRadius.circular(ReactiRadius.pill),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          fontSize: 12.sp,
+          fontWeight: FontWeight.w500,
+          color: reacti.textSecondary,
+        ),
+      ),
+    );
+  }
+}

@@ -31,6 +31,7 @@ import 'forward_picker_screen.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
 import 'widget/chat_app_bar_title.dart';
+import 'widget/day_pill.dart';
 import 'widget/chat_reply_banner.dart';
 import 'widget/delete_choice_sheet.dart';
 import 'widget/group_reaction_cluster.dart';
@@ -1151,25 +1152,37 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                               data.sender?.id != appData.read(kKeyUserId) &&
                               !data.viewerHasReacted &&
                               data.reactionsWaiting > 0;
+                          // A pill names each new day; the row before this
+                          // one sits one slot further up the reversed list.
+                          Widget dated(Widget bubble) => withDayPill(
+                            bubble,
+                            current: data.sentAtUtc,
+                            older:
+                                index + 1 < rows.length
+                                    ? rows[index + 1].message.sentAtUtc
+                                    : null,
+                          );
                           if (row.reactions.isEmpty && !reactionsLocked) {
-                            return _buildBubble(data);
+                            return dated(_buildBubble(data));
                           }
                           // A media with reactions (or reactions waiting)
                           // renders as one framed cluster: the original on
                           // top, its reactions indented beneath.
-                          return GroupReactionCluster(
-                            original: _buildBubble(data),
-                            reactions: [
-                              for (final r in row.reactions)
-                                _buildBubble(r, inCluster: true),
-                            ],
-                            footer:
-                                reactionsLocked
-                                    ? ReactionsWaitingStrip(
-                                      waiting: data.reactionsWaiting,
-                                      mediaType: data.mediaType,
-                                    )
-                                    : null,
+                          return dated(
+                            GroupReactionCluster(
+                              original: _buildBubble(data),
+                              reactions: [
+                                for (final r in row.reactions)
+                                  _buildBubble(r, inCluster: true),
+                              ],
+                              footer:
+                                  reactionsLocked
+                                      ? ReactionsWaitingStrip(
+                                        waiting: data.reactionsWaiting,
+                                        mediaType: data.mediaType,
+                                      )
+                                      : null,
+                            ),
                           );
                         },
                       ),

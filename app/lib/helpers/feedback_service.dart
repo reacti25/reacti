@@ -54,6 +54,18 @@ class FeedbackService {
     _play(_receivePlayer, 'sounds/receive.wav');
   }
 
+  /// A firm tap when a long-press lifts something (the message action menu),
+  /// the way iOS and WhatsApp confirm a long-press. No sound.
+  static void longPressLift() {
+    if (_enabled) HapticFeedback.mediumImpact();
+  }
+
+  /// A light tap confirming a deliberate choice (accepting a friend request).
+  /// No sound.
+  static void confirmed() {
+    if (_enabled) HapticFeedback.lightImpact();
+  }
+
   /// Builds a low-latency player, tolerating a missing plugin (e.g. in tests).
   @visibleForTesting
   static AudioPlayer? newPlayer() {

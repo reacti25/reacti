@@ -38,6 +38,7 @@ import '../../logic/playback_start_detector.dart';
 import '../../logic/video_watch_window.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
+import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import 'forwarded_label.dart';
 import 'one_time_notice.dart';
@@ -99,6 +100,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     this.isHighlighted = false,
     this.isEdited = false,
     this.isForwarded = false,
+    this.closeToNext = false,
     this.oneTime = false,
     this.oneTimeErased = false,
     this.oneTimeTrace,
@@ -128,6 +130,12 @@ class ReceiverMessageWidget extends StatefulWidget {
 
   /// Whether this message was forwarded (shows a "Forwarded" label above it).
   final bool isForwarded;
+
+  /// Whether the next message in the thread is from the same person on the
+  /// same day. The bubble then sits close to it and leaves the
+  /// avatar to the last bubble of the run, so a run of messages reads
+  /// as one group.
+  final bool closeToNext;
 
   /// Whether the bubble is the current target of a reply jump (tinted).
   final bool isHighlighted;
@@ -992,7 +1000,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
               maxWidth: MediaQuery.of(context).size.width * 0.75,
             ),
             child: Padding(
-              padding: EdgeInsets.only(bottom: 12.h),
+              padding: EdgeInsets.only(bottom: widget.closeToNext ? 2.h : 12.h),
               child: GestureDetector(
                 onLongPressStart:
                     (details) => widget.onLongPress(details.globalPosition),
@@ -1011,7 +1019,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                                 context,
                               ).colorScheme.onSurface.withValues(alpha: 0.5),
                             ),
-                          if (widget.replyTo != null)
+                          // A reaction that already shows the photo it
+                          // answers as its own thumbnail needs no quote tile
+                          // above it: that drew the same photo twice.
+                          if (widget.replyTo != null && !_reactionShowsOriginal)
                             ReceiverReplyQuote(
                               replyTo: widget.replyTo,
                               onTapReply: widget.onTapReply,
@@ -1034,16 +1045,19 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                       ),
                     ),
 
-                    Positioned(
-                      bottom: 0,
-                      left: 0,
-                      child: AvatarCircle(
-                        url: widget.avatar,
-                        firstName: widget.firstName,
-                        lastName: widget.lastName,
-                        size: 24.w,
+                    // One avatar per run of messages, beside its last
+                    // bubble; the others keep the indent so they line up.
+                    if (!widget.closeToNext)
+                      Positioned(
+                        bottom: 0,
+                        left: 0,
+                        child: AvatarCircle(
+                          url: widget.avatar,
+                          firstName: widget.firstName,
+                          lastName: widget.lastName,
+                          size: 24.w,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -1156,6 +1170,12 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       name: widget.firstName,
       subtitle: widget.oneTime ? 'Plays once' : time,
       original: _buildOriginalThumbnail(),
+      // The thumbnail stands in for the quote tile, so it jumps to the
+      // original message the way a tap on the tile did.
+      onOriginalTap: () {
+        final id = widget.replyTo?.id;
+        if (id is int) widget.onTapReply?.call(id);
+      },
       video: _buildReactionCircleVideo(),
       // A one-time reaction plays once: no replay.
       onReplay:
@@ -1165,6 +1185,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       onFullScreen: _flickManager == null ? null : _openFullScreenVideo,
     );
   }
+
+  /// Whether this is an opened reaction whose bubble already carries a
+  /// thumbnail of the photo it answers (see [_buildOriginalThumbnail]).
+  bool get _reactionShowsOriginal =>
+      widget.messageType == 'reaction' &&
+      !_isBlurred &&
+      _buildOriginalThumbnail() != null;
 
   /// A tiny thumbnail of the photo this reaction answers, or null.
   ///
@@ -1212,8 +1239,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   Widget _buildImageMedia() {
     return GestureDetector(
       onTap: _openFullScreenImage,
+      // Frameless, with the same corners as a text bubble, so a photo reads
+      // as a message rather than a boxed attachment.
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(8.r),
+        borderRadius: chatBubbleRadius(outgoing: false),
         child: ConstrainedBox(
           constraints: BoxConstraints(maxHeight: 200.h),
           child: InboxCustomNetworkImage(
@@ -1257,32 +1286,24 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// Builds the unblurred video player using the cached [_flickManager];
   /// shows a spinner until the controller is ready.
   Widget _buildVideoMedia() {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(12.r),
-        border: Border.all(
-          color: isDark ? Colors.white54 : context.reacti.hairline,
-        ),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12.r),
-        child:
-            _flickManager != null
-                ? ValueListenableBuilder(
-                  valueListenable:
-                      _flickManager!.flickVideoManager!.videoPlayerController!,
-                  builder: (context, value, child) {
-                    return RepaintBoundary(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(maxHeight: 200.h),
-                        child: _buildPlayerStack(),
-                      ),
-                    );
-                  },
-                )
-                : const CircularProgressIndicator(),
-      ),
+    // Frameless like a photo: no outline, the corners of a text bubble.
+    return ClipRRect(
+      borderRadius: chatBubbleRadius(outgoing: false),
+      child:
+          _flickManager != null
+              ? ValueListenableBuilder(
+                valueListenable:
+                    _flickManager!.flickVideoManager!.videoPlayerController!,
+                builder: (context, value, child) {
+                  return RepaintBoundary(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxHeight: 200.h),
+                      child: _buildPlayerStack(),
+                    ),
+                  );
+                },
+              )
+              : const CircularProgressIndicator(),
     );
   }
 

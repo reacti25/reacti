@@ -8,13 +8,17 @@ import 'package:reacti_app/theme/app_theme.dart';
 
 import '../../../../support/widget_harness.dart';
 
-/// The fill of the dot that marks the current step.
-Color? _currentDotColor(WidgetTester tester) {
-  final dot = tester.widget<Container>(
-    find.byKey(const Key('seal-tracker-current')),
+/// The fill of the bar drawn for [step].
+Color? _barColor(WidgetTester tester, SealStep step) {
+  final bar = tester.widget<AnimatedContainer>(
+    find.byKey(Key('seal-tracker-bar-${step.name}')),
   );
-  return (dot.decoration! as BoxDecoration).color;
+  return (bar.decoration! as BoxDecoration).color;
 }
+
+/// Pumps the tracker at [step] in the dark theme.
+Future<void> _pumpAt(WidgetTester tester, SealStep step) =>
+    pumpInApp(tester, SealedStatusTracker(step: step), theme: AppTheme.dark);
 
 void main() {
   group('sealStepFor', () {
@@ -33,29 +37,66 @@ void main() {
   });
 
   group('SealedStatusTracker', () {
-    testWidgets('shows all three steps', (tester) async {
-      await pumpInApp(tester, const SealedStatusTracker(step: SealStep.sealed));
+    const dark = ReactiColors.dark;
 
-      expect(find.text('Sealed'), findsOneWidget);
-      expect(find.text('Opened'), findsOneWidget);
-      expect(find.text('Reaction back'), findsOneWidget);
-    });
-
-    testWidgets('marks only the current step, with a lime dot in dark', (
+    testWidgets('shows one word, the current step, and three bars', (
       tester,
     ) async {
-      await pumpInApp(
-        tester,
-        const SealedStatusTracker(step: SealStep.opened),
-        theme: AppTheme.dark,
-      );
+      await _pumpAt(tester, SealStep.opened);
 
-      expect(find.byKey(const Key('seal-tracker-current')), findsOneWidget);
-      expect(_currentDotColor(tester), ReactiColors.dark.brandAccent);
-      final current = tester.widget<Text>(find.text('Opened'));
-      final other = tester.widget<Text>(find.text('Sealed'));
-      expect(current.style!.fontWeight, FontWeight.w600);
-      expect(other.style!.color, ReactiColors.dark.textSecondary);
+      expect(find.text('Opened'), findsOneWidget);
+      expect(find.text('Sealed'), findsNothing);
+      expect(find.text('Reaction back'), findsNothing);
+      expect(find.byType(AnimatedContainer), findsNWidgets(3));
+    });
+
+    testWidgets('at "Sealed" only the first bar is filled', (tester) async {
+      await _pumpAt(tester, SealStep.sealed);
+
+      expect(_barColor(tester, SealStep.sealed), dark.brandAccent);
+      expect(_barColor(tester, SealStep.opened), dark.outline);
+      expect(_barColor(tester, SealStep.reactionBack), dark.outline);
+    });
+
+    testWidgets('at "Opened" two bars are filled and the word stays grey', (
+      tester,
+    ) async {
+      await _pumpAt(tester, SealStep.opened);
+
+      expect(_barColor(tester, SealStep.sealed), dark.brandAccent);
+      expect(_barColor(tester, SealStep.opened), dark.brandAccent);
+      expect(_barColor(tester, SealStep.reactionBack), dark.outline);
+      final word = tester.widget<Text>(find.text('Opened'));
+      expect(word.style!.color, dark.textSecondary);
+    });
+
+    testWidgets('at "Reaction back" all bars and the word are lime', (
+      tester,
+    ) async {
+      await _pumpAt(tester, SealStep.reactionBack);
+
+      for (final step in SealStep.values) {
+        expect(_barColor(tester, step), dark.brandAccent);
+      }
+      final word = tester.widget<Text>(find.text('Reaction back'));
+      expect(word.style!.color, dark.brandAccent);
+      expect(word.style!.fontWeight, FontWeight.w600);
+    });
+
+    testWidgets('the new word pops in when the step moves on, then settles', (
+      tester,
+    ) async {
+      await _pumpAt(tester, SealStep.opened);
+      await _pumpAt(tester, SealStep.reactionBack);
+      await tester.pump();
+
+      // Mid-change the old word is still fading out beside the new one.
+      expect(find.text('Opened'), findsOneWidget);
+      expect(find.text('Reaction back'), findsOneWidget);
+
+      await tester.pumpAndSettle();
+      expect(find.text('Opened'), findsNothing);
+      expect(find.text('Reaction back'), findsOneWidget);
     });
 
     testWidgets('uses the legible dark olive accent in light', (tester) async {
@@ -65,7 +106,10 @@ void main() {
         theme: AppTheme.light,
       );
 
-      expect(_currentDotColor(tester), ReactiColors.light.brandAccent);
+      expect(
+        _barColor(tester, SealStep.reactionBack),
+        ReactiColors.light.brandAccent,
+      );
     });
   });
 }

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../constants/text_font_style.dart';
+import '../../../../helpers/feedback_service.dart';
 
 /// A single selectable row in the [showMessageActionMenu] popup.
 ///
@@ -54,6 +55,8 @@ Future<void> showMessageActionMenu(
   required Offset tapPosition,
   required List<MessageAction> actions,
 }) {
+  // The menu is opened by a long-press, so confirm the lift under the finger.
+  FeedbackService.longPressLift();
   return showGeneralDialog(
     context: context,
     barrierDismissible: true,

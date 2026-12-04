@@ -14,10 +14,12 @@ import 'one_time_notice.dart';
 ///
 /// **It never shows the media.** No thumbnail, no blur, no glimpse: the owner
 /// decided a sealed photo stays completely sealed until it is opened. The
-/// card only says what is waiting and who sent it: the lime seal glyph, the
-/// sender's avatar and name, a lime "Tap to open" label ("Tap to view once"
+/// card only says who sent it and how to open it: the sender's avatar and
+/// name, the lime seal glyph, a lime "Tap to open" pill ("Tap to view once"
 /// for one-time media, with its "1" marker), and a camera line saying who the
-/// reaction will be shared with.
+/// reaction will be shared with. It carries no "Sealed photo" title: a sealed
+/// card is the whole point of the app and needs no caption (the words stay
+/// in the screen-reader label only).
 ///
 /// Pure drawing. The tap that opens the media (and drives `mark-viewed` and
 /// the silent reaction recording) belongs to the `InkWell` around this card
@@ -45,6 +47,9 @@ class SealedMediaCard extends StatelessWidget {
 
   /// The text on the lime label of one-time media.
   static const String openOnceLabel = 'Tap to view once';
+
+  /// How long the single band of light takes to cross the lime label.
+  static const Duration sheenDuration = Duration(milliseconds: 1200);
 
   /// The media kind: `image`, `video` or `reaction`.
   final String? mediaKind;
@@ -89,42 +94,43 @@ class SealedMediaCard extends StatelessWidget {
       button: true,
       label: _semanticLabel,
       excludeSemantics: true,
-      child: Container(
-        key: const Key('sealed-media-card'),
-        width: 248.w,
-        clipBehavior: Clip.antiAlias,
-        decoration: BoxDecoration(
-          borderRadius: chatBubbleRadius(outgoing: false),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [_surfaceTop, _surfaceBottom],
-          ),
-        ),
-        child: Stack(
-          children: [
-            const Positioned.fill(child: _SealedBackdrop()),
-            Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                _buildHeader(),
-                SizedBox(height: 14.h),
-                const _SealGlyph(),
-                SizedBox(height: 8.h),
-                _buildTitle(),
-                SizedBox(height: 10.h),
-                _buildOpenLabel(),
-                SizedBox(height: 14.h),
-                _buildReactionLine(),
-              ],
+      child: _PressIn(
+        child: Container(
+          key: const Key('sealed-media-card'),
+          width: 248.w,
+          clipBehavior: Clip.antiAlias,
+          decoration: BoxDecoration(
+            borderRadius: chatBubbleRadius(outgoing: false),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [_surfaceTop, _surfaceBottom],
             ),
-          ],
+          ),
+          child: Stack(
+            children: [
+              const Positioned.fill(child: _SealedBackdrop()),
+              Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  _buildHeader(),
+                  SizedBox(height: 14.h),
+                  const _SealGlyph(),
+                  SizedBox(height: 14.h),
+                  _buildOpenLabel(),
+                  SizedBox(height: 14.h),
+                  _buildReactionLine(),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  /// "Sealed photo" / "Sealed video" / "Sealed reaction".
+  /// "Sealed photo" / "Sealed video" / "Sealed reaction". Spoken by screen
+  /// readers only; the card shows no title.
   String get _title => switch (mediaKind) {
     'video' => 'Sealed video',
     'reaction' => 'Sealed reaction',
@@ -179,42 +185,58 @@ class SealedMediaCard extends StatelessWidget {
     );
   }
 
-  /// The title line, with the "1" marker in front for one-time media.
-  Widget _buildTitle() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6.w,
-      children: [
-        if (oneTime) OneTimeBadge(color: _lime, size: 16.w),
-        Text(
-          _title,
-          style: TextStyle(
-            fontSize: 15.sp,
-            fontWeight: FontWeight.w600,
-            color: Colors.white,
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// The lime pill that says how to open it.
+  /// The lime pill that says how to open it, as wide as its words (not the
+  /// card), with the "1" marker in front for one-time media.
   Widget _buildOpenLabel() {
-    return Container(
-      height: 36.h,
-      padding: EdgeInsets.symmetric(horizontal: 18.w),
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: _lime,
-        borderRadius: BorderRadius.circular(ReactiRadius.pill),
-      ),
-      child: Text(
-        oneTime ? openOnceLabel : openLabel,
-        style: TextStyle(
-          fontSize: 15.sp,
-          fontWeight: FontWeight.w600,
-          color: Colors.black,
-        ),
+    final radius = BorderRadius.circular(ReactiRadius.pill);
+    // A band of light crosses the pill once when the card appears, to draw
+    // the eye to the one thing to do here. Once, not on a loop: an endless
+    // animation would also keep every "wait until the screen is still" test
+    // waiting forever.
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: sheenDuration,
+      curve: Curves.easeInOut,
+      builder:
+          (context, t, child) => Container(
+            constraints: BoxConstraints(minHeight: 36.h),
+            padding: EdgeInsets.symmetric(horizontal: 18.w, vertical: 6.h),
+            decoration: BoxDecoration(color: _lime, borderRadius: radius),
+            foregroundDecoration: BoxDecoration(
+              borderRadius: radius,
+              // The band starts off the pill's left edge (t = 0) and ends
+              // off its right edge (t = 1), so at rest nothing is drawn.
+              gradient: LinearGradient(
+                begin: Alignment(-3 + 4 * t, 0),
+                end: Alignment(-1 + 4 * t, 0),
+                colors: const [
+                  Color(0x00FFFFFF),
+                  Color(0x73FFFFFF),
+                  Color(0x00FFFFFF),
+                ],
+              ),
+            ),
+            child: child,
+          ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 7.w,
+        children: [
+          if (oneTime) OneTimeBadge(color: Colors.black, size: 16.w),
+          // Flexible: with large accessibility text the words wrap inside
+          // the pill instead of running off the card.
+          Flexible(
+            child: Text(
+              oneTime ? openOnceLabel : openLabel,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 15.sp,
+                fontWeight: FontWeight.w600,
+                color: Colors.black,
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -343,4 +365,43 @@ class SpecklePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(SpecklePainter oldDelegate) => false;
+}
+
+/// Shrinks [child] a touch while a finger is down on it, so the sealed card
+/// feels pressed like a real button.
+///
+/// It only listens to the raw pointer and never claims the gesture, so the
+/// tap that opens the media (owned by the `InkWell` around the card) is
+/// unaffected.
+class _PressIn extends StatefulWidget {
+  /// Creates the press-in wrapper around [child].
+  const _PressIn({required this.child});
+
+  /// The card to shrink while pressed.
+  final Widget child;
+
+  @override
+  State<_PressIn> createState() => _PressInState();
+}
+
+/// Holds whether a finger is currently down on the card.
+class _PressInState extends State<_PressIn> {
+  bool _pressed = false;
+
+  /// Records the finger going down ([pressed] true) or lifting.
+  void _set(bool pressed) => setState(() => _pressed = pressed);
+
+  @override
+  Widget build(BuildContext context) {
+    return Listener(
+      onPointerDown: (_) => _set(true),
+      onPointerUp: (_) => _set(false),
+      onPointerCancel: (_) => _set(false),
+      child: AnimatedScale(
+        scale: _pressed ? 0.97 : 1,
+        duration: const Duration(milliseconds: 110),
+        child: widget.child,
+      ),
+    );
+  }
 }

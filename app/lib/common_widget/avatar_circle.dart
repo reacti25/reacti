@@ -39,19 +39,21 @@ class AvatarCircle extends StatelessWidget {
     'placeholder-image',
   ];
 
-  /// Palette the per-name background colour is chosen from. Mid-tone colours
-  /// so the white initials stay legible on every one.
+  /// Palette the per-name background colour is chosen from: ten muted
+  /// mid-tones, so a list of initials stays calm next to the brand lime (the
+  /// only loud colour in the app) and the white initials stay legible on
+  /// every one, on the light and the dark canvas alike.
   static const List<Color> _palette = [
-    Color(0xFF1ABC9C),
-    Color(0xFF3498DB),
-    Color(0xFF9B59B6),
-    Color(0xFFE67E22),
-    Color(0xFFE74C3C),
-    Color(0xFF16A085),
-    Color(0xFF2980B9),
-    Color(0xFF8E44AD),
-    Color(0xFFD35400),
-    Color(0xFFC0392B),
+    Color(0xFF5B7C99), // slate blue
+    Color(0xFF6B8E7B), // sage
+    Color(0xFF8A6FA8), // soft violet
+    Color(0xFFB07D56), // clay
+    Color(0xFFA8656B), // dusty rose
+    Color(0xFF4F8A8B), // teal
+    Color(0xFF7A7FA8), // periwinkle
+    Color(0xFF8C8A5E), // khaki
+    Color(0xFF9A7B4F), // ochre
+    Color(0xFF7D6E8F), // plum grey
   ];
 
   /// Creates an [AvatarCircle] of the given [size].
