@@ -156,7 +156,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   UIHelper.verticalSpace(8.h),
 
                   CustomFormField(
-                    hintText: "Enter your full name",
+                    hintText: "Enter your first name",
                     fillColor: fieldFill,
                     controller: _fNameController,
                   ),
@@ -172,7 +172,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   UIHelper.verticalSpace(8.h),
 
                   CustomFormField(
-                    hintText: "Enter your full name",
+                    hintText: "Enter your last name",
                     fillColor: fieldFill,
                     controller: _lNameController,
                   ),
@@ -241,9 +241,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           .waitingForSuccess()
                           .then((success) {
                             if (success) {
-                              ToastUtil.showSuccessMessage(
-                                "Profile updated successfully",
-                              );
+                              ToastUtil.showSuccessMessage("Profile saved");
                               getProfileRx.getProfile();
                               NavigationService.goBack;
                             }

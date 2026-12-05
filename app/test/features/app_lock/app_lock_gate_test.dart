@@ -4,6 +4,7 @@
 // protection: a cover that does not actually cover leaks the last thread, and
 // a switch anyone holding the phone can flip protects nobody.
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -244,7 +245,26 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(SwitchListTile), findsNothing);
-      expect(find.textContaining('no Face ID'), findsOneWidget);
+      expect(find.textContaining('no screen lock'), findsOneWidget);
+    });
+
+    // The sheet said "Face ID" and "iOS Settings" on Android phones too.
+    testWidgets('names Face ID on iPhone and the screen lock on Android', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      await pumpBounded(tester, const AppLockSettingsSheet());
+      await tester.pumpAndSettle();
+      expect(find.text('Require Face ID'), findsOneWidget);
+
+      debugDefaultTargetPlatformOverride = TargetPlatform.android;
+      await pumpBounded(tester, const SizedBox());
+      await pumpBounded(tester, const AppLockSettingsSheet());
+      await tester.pumpAndSettle();
+      expect(find.text('Require screen lock'), findsOneWidget);
+      expect(find.textContaining('Face ID'), findsNothing);
+
+      debugDefaultTargetPlatformOverride = null;
     });
   });
 }

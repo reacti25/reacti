@@ -412,7 +412,7 @@ class _SignupScreenState extends State<SignupScreen> {
       isObsecure: provider.isResetNewPassVisible,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Write your new pasword";
+          return "Enter a password";
         }
         if (value.length < 8) {
           return "Minimum password length is 8";

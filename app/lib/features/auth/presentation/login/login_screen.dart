@@ -6,7 +6,6 @@ import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/helpers_method.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
-import 'package:reacti_app/helpers/toast.dart';
 import 'package:reacti_app/helpers/ui_helpers.dart';
 import 'package:reacti_app/features/onboard/presentation/welcome_screen.dart';
 import 'package:reacti_app/provider/auth_provider.dart';
@@ -156,9 +155,6 @@ class _LoginScreenState extends State<LoginScreen> {
                                 .waitingForSuccess()
                                 .then((success) {
                                   if (success) {
-                                    ToastUtil.showSuccessMessage(
-                                      "Login Successful",
-                                    );
                                     NavigationService.navigateToReplacementUntil(
                                       Routes.navigationScreen,
                                     );
@@ -268,7 +264,6 @@ class _LoginScreenState extends State<LoginScreen> {
               .waitingForSuccess()
               .then((success) {
                 if (success) {
-                  ToastUtil.showSuccessMessage("Login Successful");
                   NavigationService.navigateToReplacementUntil(
                     Routes.navigationScreen,
                   );

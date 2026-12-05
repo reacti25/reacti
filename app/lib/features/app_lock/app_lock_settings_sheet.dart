@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:reacti_app/features/app_lock/app_lock_settings.dart';
@@ -25,6 +26,13 @@ class AppLockSettingsSheet extends StatefulWidget {
 }
 
 class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
+  /// Whether this is an iPhone: the sheet names Face ID there and speaks of
+  /// fingerprint, face and screen lock on Android.
+  bool get _isIos => defaultTargetPlatform == TargetPlatform.iOS;
+
+  /// What unlocks the app, as the person would call it on this phone.
+  String get _unlock => _isIos ? 'Face ID' : 'your fingerprint or face';
+
   late bool _enabled = AppLockSettings.enabled;
   late AppLockDelay _delay = AppLockSettings.delay;
 
@@ -109,7 +117,7 @@ class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
                 ),
                 SizedBox(height: 8.h),
                 Text(
-                  'Ask for Face ID before opening Reacti, so the reactions your '
+                  'Ask for $_unlock before opening Reacti, so the reactions your '
                   'friends sent you stay private if someone else picks up your '
                   'phone.',
                   style: TextStyle(
@@ -120,9 +128,9 @@ class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
                 SizedBox(height: 16.h),
                 if (_supported == false)
                   Text(
-                    "This phone has no Face ID, Touch ID or passcode set up, so "
-                    'there is nothing for Reacti to lock with. Add a passcode in '
-                    'iOS Settings to use App Lock.',
+                    'This phone has no screen lock set up, so there is nothing '
+                    "for Reacti to lock with. Add a passcode in your phone's "
+                    'Settings to use App Lock.',
                     style: TextStyle(
                       color: reacti.textSecondary,
                       fontSize: 14.sp,
@@ -136,7 +144,7 @@ class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
                     // a switch whose outcome is not yet known.
                     onChanged: _supported == null ? null : _toggle,
                     title: Text(
-                      'Require Face ID',
+                      _isIos ? 'Require Face ID' : 'Require screen lock',
                       style: TextStyle(
                         color: reacti.textPrimary,
                         fontSize: 16.sp,
@@ -178,8 +186,11 @@ class _AppLockSettingsSheetState extends State<AppLockSettingsSheet> {
                   ),
                   SizedBox(height: 8.h),
                   Text(
-                    "If Face ID doesn't recognise you, your phone's passcode "
-                    'always works.',
+                    _isIos
+                        ? "If Face ID doesn't recognise you, your phone's "
+                            'passcode always works.'
+                        : "If your fingerprint or face isn't recognised, your "
+                            "phone's passcode always works.",
                     style: TextStyle(
                       color: reacti.textSecondary,
                       fontSize: 13.sp,

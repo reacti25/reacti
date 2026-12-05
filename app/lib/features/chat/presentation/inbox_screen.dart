@@ -1086,7 +1086,7 @@ class _InboxScreenState extends State<InboxScreen>
   void _unblockUser() {
     blockUserRx.blockUser(id: widget.id).waitingForSuccess().then((success) {
       if (success) {
-        ToastUtil.showSuccessMessage("User unblocked successfully");
+        ToastUtil.showSuccessMessage('${widget.name} is unblocked');
         getInboxMessageRx.getInboxMessage(id: widget.id);
       }
     });

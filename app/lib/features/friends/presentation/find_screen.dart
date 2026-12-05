@@ -910,7 +910,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
       return _buildContactsMessage(
         title: 'Contacts are turned off',
         body:
-            'iOS only asks once, so Reacti can no longer show you the '
+            'Your phone only asks once, so Reacti can no longer show you the '
             'permission dialog. You can switch Contacts on for Reacti in '
             'Settings, and turn it back off there whenever you like.',
         actionLabel: 'Open Settings',
@@ -926,7 +926,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
         return _buildContactsMessage(
           title: 'Contacts are turned off',
           body:
-              'iOS only asks once, so Reacti cannot show you the permission '
+              'Your phone only asks once, so Reacti cannot show you the permission '
               'dialog again. Switch Contacts on for Reacti in Settings, and '
               'off again there whenever you want.',
           actionLabel: 'Open Settings',
