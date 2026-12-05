@@ -34,6 +34,46 @@ void main() {
     expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
   });
 
+  testWidgets('names the sender only when asked to (a group)', (tester) async {
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(
+        mediaKind: 'image',
+        oneTime: false,
+        firstName: 'Noa',
+        time: '13:05',
+      ),
+    );
+    expect(find.text('Noa'), findsNothing);
+    expect(find.text('13:05'), findsOneWidget);
+
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(
+        mediaKind: 'image',
+        oneTime: false,
+        firstName: 'Noa',
+        showName: true,
+        time: '13:05',
+      ),
+    );
+    expect(find.text('Noa'), findsOneWidget);
+  });
+
+  testWidgets('the time sits in the bottom corner of the card', (tester) async {
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(mediaKind: 'image', oneTime: true, time: '13:05'),
+    );
+
+    final card = tester.getRect(find.byKey(const Key('sealed-media-card')));
+    final time = tester.getRect(find.text('13:05'));
+    expect(time.center.dx, greaterThan(card.center.dx));
+    expect(time.center.dy, greaterThan(card.center.dy));
+    expect(time.bottom, lessThanOrEqualTo(card.bottom));
+    expect(time.right, lessThanOrEqualTo(card.right));
+  });
+
   testWidgets('still tells a screen reader it is a sealed video', (
     tester,
   ) async {

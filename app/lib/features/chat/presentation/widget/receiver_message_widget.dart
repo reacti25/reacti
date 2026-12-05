@@ -101,6 +101,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     this.isEdited = false,
     this.isForwarded = false,
     this.closeToNext = false,
+    this.startsRun = true,
     this.oneTime = false,
     this.oneTimeErased = false,
     this.oneTimeTrace,
@@ -132,10 +133,15 @@ class ReceiverMessageWidget extends StatefulWidget {
   final bool isForwarded;
 
   /// Whether the next message in the thread is from the same person on the
-  /// same day. The bubble then sits close to it and leaves the
+  /// same day. The bubble then sits close to it and, in a group, leaves the
   /// avatar to the last bubble of the run, so a run of messages reads
   /// as one group.
   final bool closeToNext;
+
+  /// Whether the message before this one is from someone else (or another
+  /// day), so this bubble opens a run. In a group only the bubble that opens
+  /// a run names its sender, as WhatsApp does.
+  final bool startsRun;
 
   /// Whether the bubble is the current target of a reply jump (tinted).
   final bool isHighlighted;
@@ -1010,7 +1016,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                   children: [
                     /// 🟢 Message + File bubble
                     Padding(
-                      padding: EdgeInsets.only(left: 38.w),
+                      // Room for the sender's picture, in a group only.
+                      padding: EdgeInsets.only(left: widget.isGroup ? 38.w : 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1041,14 +1048,22 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                               time: widget.time,
                               hasFile: hasFile,
                               isEdited: widget.isEdited,
+                              // A text that opens a run in a group names
+                              // its sender (a caption under media does not).
+                              senderName:
+                                  widget.isGroup && widget.startsRun && !hasFile
+                                      ? widget.firstName
+                                      : null,
                             ),
                         ],
                       ),
                     ),
 
-                    // One avatar per run of messages, beside its last
+                    // As in WhatsApp: no picture beside a message in a
+                    // one-to-one chat (the top bar says who it is), and in a
+                    // group one picture per run of messages, beside its last
                     // bubble; the others keep the indent so they line up.
-                    if (!widget.closeToNext)
+                    if (widget.isGroup && !widget.closeToNext)
                       Positioned(
                         bottom: 0,
                         left: 0,
@@ -1502,8 +1517,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         mediaKind: widget.fileType ?? widget.messageType,
         oneTime: widget.oneTime,
         firstName: widget.firstName,
-        lastName: widget.lastName,
-        avatar: widget.avatar,
+        showName: widget.isGroup && widget.startsRun,
         time: widget.time,
       ),
     );
