@@ -84,6 +84,10 @@ final class EndPoints {
   /// Path for verifying the OTP sent during password recovery.
   static String verifyForgetPass() => "/verify-otp";
 
+  /// Path for adding members to the group identified by [groupId].
+  static String addGroupMembers(int groupId) =>
+      "/auth/group/$groupId/add-members";
+
   /// Path for emailing a new sign-up code to a pending registration.
   static String resendRegisterOtp() => "/resend-register-otp";
 

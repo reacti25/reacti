@@ -151,7 +151,11 @@ final class RouteGenerator {
         ),
       Routes.editGroupRoute => () => EditGroupScreen(groupId: arg('groupId')),
       Routes.groupDetailsRoute => () => GroupDetailsScreen(id: arg('id')),
-      Routes.addMemberRoute => () => AddMemberScreen(groupId: arg('groupId')),
+      Routes.addMemberRoute =>
+        () => AddMemberScreen(
+          groupId: arg('groupId'),
+          memberIds: arg('memberIds') ?? const {},
+        ),
       Routes.editProfileRoute => () => const EditProfileScreen(),
       Routes.privacyRoute => () => const PrivacyScreen(),
       Routes.analyticsSettingsRoute => () => const AnalyticsSettingsScreen(),

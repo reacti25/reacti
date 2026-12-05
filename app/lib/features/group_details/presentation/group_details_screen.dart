@@ -93,10 +93,18 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
         stream: groupDetailsRx.getGroupDetailsStream,
         builder: (context, asyncSnapshot) {
           if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-            return const Center(child: CircularProgressIndicator());
+            return Scaffold(
+              appBar: AppBar(),
+              body: const Center(child: CircularProgressIndicator()),
+            );
           } else if (asyncSnapshot.hasData) {
             GroupDetailsResponse response = asyncSnapshot.data;
             final group = response.data?.group;
+            final myRole = groupRoleOf(
+              appData.read(kKeyUserId),
+              group?.members,
+            );
+            final canEdit = myRole == 'owner' || myRole == 'admin';
             return Scaffold(
               appBar: AppBar(
                 centerTitle: false,
@@ -119,20 +127,6 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                 actions: [
                   Builder(
                     builder: (context) {
-                      final myUserId = appData.read(kKeyUserId);
-
-                      // Resolve the viewer's role from the member list so the
-                      // overflow menu can be tailored to their permissions;
-                      // fall back to 'member' when they are not found.
-                      final myRole =
-                          group?.members
-                              ?.firstWhere(
-                                (m) => m.user?.id == myUserId,
-                                orElse: () => Member(role: 'member'),
-                              )
-                              .role ??
-                          'member';
-
                       return PopupMenuButton<String>(
                         onSelected: (String value) {
                           switch (value) {
@@ -144,11 +138,23 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                               );
                               break;
                             case 'add_member':
-                              log('Add Member');
+                              // The picker closes with `true` once people
+                              // were added: show them in the list.
                               NavigationService.navigateToWithArgs(
                                 Routes.addMemberRoute,
-                                {'groupId': widget.id},
-                              );
+                                {
+                                  'groupId': widget.id,
+                                  'memberIds': {
+                                    for (final m
+                                        in group?.members ?? <Member>[])
+                                      if (m.user?.id != null) m.user!.id!,
+                                  },
+                                },
+                              ).then((added) {
+                                if (added == true) {
+                                  groupDetailsRx.getGroupDetails(id: widget.id);
+                                }
+                              });
                               break;
                             case 'leave':
                               _confirmAndLeave();
@@ -159,7 +165,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                           final List<PopupMenuEntry<String>> menuItems = [];
 
                           // Owner/Admin: Edit & Add Member
-                          if (myRole == 'owner' || myRole == 'admin') {
+                          if (canEdit) {
                             menuItems.addAll([
                               const PopupMenuItem<String>(
                                 value: 'edit',
@@ -218,22 +224,36 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                             child: GroupAvatar(url: group?.avatar, size: 90.w),
                           ),
 
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              padding: EdgeInsets.all(6.sp),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.allPrimaryColor,
-                              ),
-                              child: SvgPicture.asset(
-                                Assets.icons.cameraIcon,
-                                height: 16.h,
-                                width: 16.w,
+                          // The camera badge opens Edit group, where the
+                          // photo is changed. It looked tappable and did
+                          // nothing; members, who cannot edit, do not see it.
+                          if (canEdit)
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: InkWell(
+                                key: const Key('group-photo-edit'),
+                                customBorder: const CircleBorder(),
+                                onTap:
+                                    () => NavigationService.navigateToWithArgs(
+                                      Routes.editGroupRoute,
+                                      {'groupId': widget.id},
+                                    ),
+                                child: Container(
+                                  padding: EdgeInsets.all(6.sp),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: AppColors.allPrimaryColor,
+                                  ),
+                                  child: SvgPicture.asset(
+                                    Assets.icons.cameraIcon,
+                                    height: 16.h,
+                                    width: 16.w,
+                                    semanticsLabel: 'Change group photo',
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -307,7 +327,30 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
               ),
             );
           } else {
-            return SizedBox.shrink();
+            // The group could not be loaded: it was a blank screen with no
+            // way back.
+            return Scaffold(
+              appBar: AppBar(),
+              body: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      "Couldn't open this group.",
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        color: context.reacti.textSecondary,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          () => groupDetailsRx.getGroupDetails(id: widget.id),
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
         },
       ),
@@ -381,14 +424,7 @@ class GroupMemberListTile extends StatelessWidget {
 
     // Resolve the viewer's role from the member list to decide which
     // moderation actions are permitted; default to 'member' if absent.
-    final myRole =
-        members
-            ?.firstWhere(
-              (m) => m.user?.id == myUserId,
-              orElse: () => Member(role: 'member'),
-            )
-            .role ??
-        'member';
+    final myRole = groupRoleOf(myUserId, members);
 
     final memberRole = data?.role ?? 'member';
     final isMyself = myUserId == data?.user?.id;
@@ -600,3 +636,12 @@ String memberDisplayName(String? firstName, String? lastName) => [
 /// upper case, the way a person would write it.
 String memberRoleLabel(String role) =>
     role.isEmpty ? role : role[0].toUpperCase() + role.substring(1);
+
+/// The role ("owner", "admin" or "member") of user [userId] in [members];
+/// "member" when they are not in the list.
+String groupRoleOf(Object? userId, List<Member>? members) {
+  for (final m in members ?? const <Member>[]) {
+    if (m.user?.id == userId) return m.role ?? 'member';
+  }
+  return 'member';
+}
