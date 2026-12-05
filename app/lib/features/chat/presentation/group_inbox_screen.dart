@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -27,6 +28,8 @@ import '../../../common_widget/load_error_retry.dart';
 import '../../../helpers/di.dart';
 import '../../../networks/auth_token_store.dart';
 import '../../../networks/api_access.dart';
+import '../../group_details/model/group_details_response.dart'
+    show GroupDetailsResponse;
 import 'forward_picker_screen.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
@@ -602,6 +605,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     // count clears on return. Fire-and-forget — never blocks opening the group.
     GroupMarkReadApi.instance.markRead(widget.roomId);
 
+    // The member names for the title line. Fire-and-forget: a failure only
+    // leaves the title without its second line.
+    unawaited(groupDetailsRx.getGroupDetails(id: widget.roomId));
+
     _scrollController.addListener(_scrollListener);
   }
 
@@ -1075,10 +1082,35 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                   }
                 });
           },
-          child: ChatAppBarTitle(
-            name: widget.name,
-            imageUrl: widget.groupImage,
-            isGroup: true,
+          // The member names under the title come from the group details,
+          // fetched once on open. Until they arrive, or if that fails, the
+          // title shows the name alone.
+          child: StreamBuilder(
+            stream: groupDetailsRx.getGroupDetailsStream,
+            builder: (context, snapshot) {
+              final data = snapshot.data;
+              final group =
+                  data is GroupDetailsResponse ? data.data?.group : null;
+              return ChatAppBarTitle(
+                name: widget.name,
+                imageUrl: widget.groupImage,
+                isGroup: true,
+                // The shared stream replays the last group looked at, so
+                // only this group's own details count.
+                subtitle:
+                    group?.id == widget.roomId
+                        ? groupMemberLine(
+                          (group?.members ?? const []).map(
+                            (m) => (
+                              id: m.user?.id,
+                              firstName: m.user?.firstName,
+                            ),
+                          ),
+                          myId: appData.read(kKeyUserId),
+                        )
+                        : null,
+              );
+            },
           ),
         ),
         centerTitle: true,
