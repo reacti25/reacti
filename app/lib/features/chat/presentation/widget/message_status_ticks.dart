@@ -3,8 +3,8 @@ import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// The three delivery states shown beside an outgoing text message.
-enum MessageTickStatus { sending, sent, seen }
+/// The delivery states shown beside an outgoing text message.
+enum MessageTickStatus { sending, sent, seen, failed }
 
 /// Maps raw message flags to a [MessageTickStatus].
 ///
@@ -66,6 +66,13 @@ class MessageStatusTicks extends StatelessWidget {
             color: spinnerColor ?? tint,
             strokeWidth: 1.5.w,
           ),
+        );
+      case MessageTickStatus.failed:
+        // The send failed: a red mark instead of a spinner that never ends.
+        return Icon(
+          Icons.error_outline_rounded,
+          size: s,
+          color: Theme.of(context).colorScheme.error,
         );
       case MessageTickStatus.sent:
         return Icon(Icons.check_rounded, size: s, color: tint);
