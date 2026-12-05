@@ -72,7 +72,7 @@ class ChatBubbleText extends StatelessWidget {
   }
 }
 
-/// The small trailing row of a text bubble: an optional "edited" label, the
+/// The small trailing row of a text bubble: an optional "Edited" label, the
 /// [time], and an optional [status] widget (the sent ticks).
 class ChatBubbleMeta extends StatelessWidget {
   /// Creates the meta row. [color] tints the time and label.
@@ -87,10 +87,10 @@ class ChatBubbleMeta extends StatelessWidget {
   /// Human-readable timestamp; null shows an empty string.
   final String? time;
 
-  /// Colour of the time and the "edited" label.
+  /// Colour of the time and the "Edited" label.
   final Color color;
 
-  /// Whether to show the "edited" label before the time.
+  /// Whether to show the "Edited" label before the time.
   final bool isEdited;
 
   /// Trailing status indicator (sent bubbles only).
@@ -103,8 +103,7 @@ class ChatBubbleMeta extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       spacing: 3.w,
       children: [
-        if (isEdited)
-          Text("edited", style: style.copyWith(fontStyle: FontStyle.italic)),
+        if (isEdited) Text("Edited", style: style),
         Text(time ?? "", style: style),
         if (status != null) status!,
       ],

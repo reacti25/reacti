@@ -19,12 +19,65 @@ void main() {
       expect(dayLabel(DateTime(2026, 12, 2, 23, 59), now: now), 'Yesterday');
     });
 
+    test('two to six days back is the weekday name', () {
+      // 3 Dec 2026 is a Thursday.
+      expect(dayLabel(DateTime(2026, 12, 1), now: now), 'Tuesday');
+      expect(dayLabel(DateTime(2026, 11, 27), now: now), 'Friday');
+      // A full week back is a date again, so "Thursday" never means today's
+      // weekday a week ago.
+      expect(dayLabel(DateTime(2026, 11, 26), now: now), '26 Nov');
+    });
+
     test('earlier this year is day and month', () {
       expect(dayLabel(DateTime(2026, 11, 12), now: now), '12 Nov');
     });
 
     test('another year adds the year', () {
       expect(dayLabel(DateTime(2025, 11, 12), now: now), '12 Nov 2025');
+    });
+  });
+
+  group('clockTime', () {
+    /// What [clockTime] returns for 13:05, on a phone set to 24 hours or not.
+    Future<String> at(WidgetTester tester, {required bool use24}) async {
+      late String shown;
+      await pumpInApp(
+        tester,
+        MediaQuery(
+          data: MediaQueryData(alwaysUse24HourFormat: use24),
+          child: Builder(
+            builder: (context) {
+              shown = clockTime(context, DateTime(2026, 12, 3, 13, 5));
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return shown;
+    }
+
+    testWidgets('follows the phone: 24 hour', (tester) async {
+      expect(await at(tester, use24: true), '13:05');
+    });
+
+    testWidgets('follows the phone: 12 hour', (tester) async {
+      expect(await at(tester, use24: false), '1:05 PM');
+    });
+
+    testWidgets('a message with no send time shows the fallback', (
+      tester,
+    ) async {
+      late String shown;
+      await pumpInApp(
+        tester,
+        Builder(
+          builder: (context) {
+            shown = clockTime(context, null, fallback: 'Just now');
+            return const SizedBox();
+          },
+        ),
+      );
+      expect(shown, 'Just now');
     });
   });
 

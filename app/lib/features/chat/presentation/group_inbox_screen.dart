@@ -857,7 +857,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         ? SenderMessageWidget(
           key: _messageKeys.putIfAbsent(data.id ?? 0, () => GlobalKey()),
           message: data.text ?? "",
-          time: data.createdAt ?? "",
+          time: clockTime(
+            context,
+            data.sentAtUtc,
+            fallback: data.createdAt ?? "",
+          ),
           file: data.file ?? "",
           mediaType: data.mediaType,
           messageType: data.messageType,
@@ -892,7 +896,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           avatar: data.sender?.avatar ?? "",
           firstName: data.sender?.firstName,
           lastName: data.sender?.lastName,
-          time: data.createdAt ?? "",
+          time: clockTime(
+            context,
+            data.sentAtUtc,
+            fallback: data.createdAt ?? "",
+          ),
           file: data.file,
           fileType: data.mediaType,
           messageType: data.messageType,
