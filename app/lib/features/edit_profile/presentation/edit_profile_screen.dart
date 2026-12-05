@@ -279,7 +279,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.allPrimaryColor,
+                    color: context.reacti.brandAccent,
                     width: 2.sp,
                   ),
                 ),

@@ -5,7 +5,6 @@ import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/inbox_seen_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sender_message_widget.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
@@ -23,6 +22,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../analytics/media_seal_analytics.dart';
 import '../../../analytics/message_delivery_analytics.dart';
 import '../../../constants/app_constants.dart';
+import '../../../common_widget/confirm_dialog.dart';
 import '../../../common_widget/load_error_retry.dart';
 import '../../../helpers/di.dart';
 import '../../../helpers/video_controller_cache.dart';
@@ -1375,16 +1375,25 @@ class BlockAndReportWidget extends StatelessWidget {
       icon: Icon(Icons.more_vert, color: context.reacti.iconPrimary),
       padding: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
-      onSelected: (value) {
+      onSelected: (value) async {
         if (value == 'block') {
-          blockUserRx.blockUser(id: widget.id).waitingForSuccess().then((
-            success,
-          ) {
-            if (success) {
-              ToastUtil.showSuccessMessage("User blocked successfully");
-              getInboxMessageRx.getInboxMessage(id: widget.id);
-            }
-          });
+          // Blocking cuts the other person off at once, so it asks first.
+          final confirmed = await confirmAction(
+            context,
+            title: 'Block ${widget.name}?',
+            message:
+                "They won't be able to message you. You can unblock them "
+                'from this chat.',
+            confirmLabel: 'Block',
+            destructive: true,
+          );
+          if (!confirmed) return;
+          final success =
+              await blockUserRx.blockUser(id: widget.id).waitingForSuccess();
+          if (success) {
+            ToastUtil.showSuccessMessage('${widget.name} is blocked');
+            getInboxMessageRx.getInboxMessage(id: widget.id);
+          }
         } else {
           NavigationService.navigateToWithArgs(Routes.reportUserRoute, {
             'name': widget.name,
@@ -1400,9 +1409,9 @@ class BlockAndReportWidget extends StatelessWidget {
                 // const Icon(Icons.delete_outline),
                 // UIHelper.horizontalSpace(16.w),
                 Text(
-                  "Block This User",
+                  'Block',
                   style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: AppColors.c000000,
+                    color: context.reacti.textPrimary,
                   ),
                 ),
               ],
@@ -1415,9 +1424,9 @@ class BlockAndReportWidget extends StatelessWidget {
                 // const Icon(Icons.delete_outline),
                 // UIHelper.horizontalSpace(16.w),
                 Text(
-                  "Report This User",
+                  'Report',
                   style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: AppColors.c000000,
+                    color: context.reacti.textPrimary,
                   ),
                 ),
               ],

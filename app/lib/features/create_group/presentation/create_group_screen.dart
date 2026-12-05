@@ -137,7 +137,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: AppColors.allPrimaryColor,
+                                color: context.reacti.brandAccent,
                                 width: 2.sp,
                               ),
                             ),
@@ -285,7 +285,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                       ConnectionState.waiting) {
                     return Center(
                       child: CircularProgressIndicator(
-                        color: AppColors.allPrimaryColor,
+                        color: context.reacti.brandAccent,
                       ),
                     );
                   } else if (asyncSnapshot.hasData) {

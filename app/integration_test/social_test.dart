@@ -98,7 +98,12 @@ Future<void> blockAndUnblock(WidgetTester tester, E2eUser alpha) async {
       matching: find.byIcon(Icons.more_vert),
     ),
   );
-  await tapWhenShown(tester, 'Block This User');
+  await tapWhenShown(tester, 'Block');
+  // The "are you sure?" dialog.
+  final confirm = find.byKey(const Key('confirm-action'));
+  await pumpUntilFound(tester, confirm);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(confirm);
   await waitFor(blocked, what: 'smoke-f to be blocked', tester: tester);
   await tapWhenShown(tester, 'Unblock');
   await waitFor(

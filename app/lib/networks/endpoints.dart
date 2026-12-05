@@ -273,6 +273,11 @@ final class EndPoints {
   static String addGroupAdmin(int groupId, int userId) =>
       "/auth/group/$groupId/make-admin/$userId";
 
+  /// Path for taking the admin role away from member [userId] in group
+  /// [groupId]; they stay in the group as a member.
+  static String removeGroupAdmin(int groupId, int userId) =>
+      "/auth/group/$groupId/remove-admin/$userId";
+
   /// Path for removing member [userId] from group [groupId].
   static String removeMember(int groupId, int userId) =>
       "/auth/group/$groupId/remove-member/$userId";

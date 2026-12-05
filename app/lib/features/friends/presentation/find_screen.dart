@@ -798,7 +798,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
           height: 24.h,
           child: CircularProgressIndicator(
             strokeWidth: 2.0,
-            color: AppColors.allPrimaryColor,
+            color: context.reacti.brandAccent,
           ),
         ),
       ),
@@ -902,7 +902,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (_loading) {
       return Center(
-        child: CircularProgressIndicator(color: AppColors.allPrimaryColor),
+        child: CircularProgressIndicator(color: context.reacti.brandAccent),
       );
     }
 

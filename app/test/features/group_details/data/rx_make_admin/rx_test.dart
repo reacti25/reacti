@@ -40,6 +40,10 @@ class _ThrowingMakeGroupAdminApi implements MakeGroupAdminApi {
     lastUserId = userId;
     throw errorToThrow;
   }
+
+  @override
+  Future<Map> removeGroupAdmin({required int groupId, required int userId}) =>
+      makeGroupAdmin(groupId: groupId, userId: userId);
 }
 
 /// A fake [MakeGroupAdminApi] that returns a preset map — lets us
@@ -55,6 +59,18 @@ class _SucceedingMakeGroupAdminApi implements MakeGroupAdminApi {
     required int groupId,
     required int userId,
   }) async => response;
+
+  /// The ids of the most recent [removeGroupAdmin] call, group then user.
+  (int, int)? removed;
+
+  @override
+  Future<Map> removeGroupAdmin({
+    required int groupId,
+    required int userId,
+  }) async {
+    removed = (groupId, userId);
+    return response;
+  }
 }
 
 void main() {
@@ -98,6 +114,31 @@ void main() {
         expect(rx.getGroupMediaStream.value, same(response));
       },
     );
+
+    test('removeGroupAdmin() sends the group and the member, emits the '
+        'response and returns true', () async {
+      final response = {'success': true, 'message': 'demoted'};
+      final api = _SucceedingMakeGroupAdminApi(response);
+      final fetcher = BehaviorSubject<Map>();
+      final rx = MakeGroupAdminRx(api: api, empty: {}, dataFetcher: fetcher);
+
+      expect(await rx.removeGroupAdmin(groupId: 3, userId: 8), isTrue);
+      expect(api.removed, (3, 8));
+      expect(fetcher.value, same(response));
+    });
+
+    test('removeGroupAdmin() returns false when the request fails', () async {
+      final error = Exception('network down');
+      final fetcher = BehaviorSubject<Map>();
+      final rx = MakeGroupAdminRx(
+        api: _ThrowingMakeGroupAdminApi(error),
+        empty: {},
+        dataFetcher: fetcher,
+      );
+      expectLater(fetcher.stream, emitsError(error));
+
+      expect(await rx.removeGroupAdmin(groupId: 3, userId: 8), isFalse);
+    });
 
     test('defaults the api to the shared singleton when none is injected', () {
       final rx = MakeGroupAdminRx(

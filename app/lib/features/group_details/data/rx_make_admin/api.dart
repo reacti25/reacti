@@ -6,7 +6,8 @@ import '../../../../../networks/dio/dio.dart';
 import '../../../../../networks/endpoints.dart';
 import '../../../../../networks/exception_handler/data_source.dart';
 
-/// HTTP data source for promoting a group member to admin.
+/// HTTP data source for promoting a group member to admin and taking the
+/// role away again.
 ///
 /// Implemented as a lazy singleton so callers share one API instance.
 /// Not `final` so a test can supply a fake via `implements MakeGroupAdminApi`.
@@ -43,5 +44,21 @@ class MakeGroupAdminApi {
     } catch (error) {
       rethrow;
     }
+  }
+
+  /// Takes the admin role away from member [userId] in group [groupId].
+  ///
+  /// The mirror of [makeGroupAdmin]: a POST against
+  /// [EndPoints.removeGroupAdmin], the decoded body on HTTP 200, the default
+  /// [Failure] on any other status.
+  Future<Map> removeGroupAdmin({
+    required int groupId,
+    required int userId,
+  }) async {
+    final Response response = await postHttp(
+      EndPoints.removeGroupAdmin(groupId, userId),
+    );
+    if (response.statusCode != 200) throw const Failure();
+    return json.decode(json.encode(response.data));
   }
 }

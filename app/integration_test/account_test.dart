@@ -99,7 +99,8 @@ Future<void> deleteAccount(WidgetTester tester) async {
   await tapVisible(tester, find.text('Settings'));
   await pumpUntilFound(tester, find.text('Delete Account'));
   await tapVisible(tester, find.text('Delete Account'));
-  final confirm = find.widgetWithText(CustomButton, 'Delete');
+  // The "are you sure?" dialog.
+  final confirm = find.byKey(const Key('confirm-action'));
   await pumpUntilFound(tester, confirm);
   await tester.pump(const Duration(seconds: 1));
   await tester.tap(confirm);

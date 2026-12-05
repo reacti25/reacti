@@ -1,3 +1,4 @@
+import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/person_row.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
@@ -44,31 +45,16 @@ class _FriendsScreenState extends State<FriendsScreen> {
   /// way back is a fresh friend request the other person has to accept.
   Future<void> _confirmAndUnfriend(Datum friend) async {
     final name = friend.name ?? 'this person';
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text('Unfriend $name?'),
-            content: Text(
-              "You won't be able to send each other Reactis. You'd have to "
-              'send a new friend request to undo it.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text(
-                  'Unfriend',
-                  style: TextStyle(color: Colors.red),
-                ),
-              ),
-            ],
-          ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'Unfriend $name?',
+      message:
+          "You won't be able to send each other Reactis. You'd have to "
+          'send a new friend request to undo it.',
+      confirmLabel: 'Unfriend',
+      destructive: true,
     );
-    if (confirmed != true || friend.id == null || !mounted) return;
+    if (!confirmed || friend.id == null || !mounted) return;
 
     final ok = await unfriendUserRx.unfriendUser(id: friend.id!);
     if (!mounted) return;

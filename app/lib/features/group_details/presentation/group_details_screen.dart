@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/custom_network_image.dart';
 import 'package:reacti_app/common_widget/group_avatar.dart';
 import 'package:reacti_app/constants/app_constants.dart';
@@ -55,28 +56,16 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
   /// asks first — and it asks before the request, not after, because there is
   /// nothing to undo once the membership row is gone.
   Future<void> _confirmAndLeave() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: const Text('Leave group?'),
-            content: const Text(
-              "You'll stop receiving messages from this group. Someone in it "
-              'would have to add you back.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Leave', style: TextStyle(color: Colors.red)),
-              ),
-            ],
-          ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'Leave group?',
+      message:
+          "You'll stop receiving messages from this group. Someone in it "
+          'would have to add you back.',
+      confirmLabel: 'Leave',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     final ok = await leaveGroupRx.leaveGroup(groupId: widget.id);
     if (!mounted) return;
@@ -221,7 +210,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: AppColors.allPrimaryColor,
+                                color: context.reacti.brandAccent,
                                 width: 2.sp,
                               ),
                             ),
@@ -254,7 +243,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                       indicator: UnderlineTabIndicator(
                         borderSide: BorderSide(
                           width: 2.4.w,
-                          color: AppColors.allPrimaryColor,
+                          color: context.reacti.brandAccent,
                         ),
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(5.r),
@@ -270,7 +259,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                     ),
 
                     Container(
-                      color: AppColors.allPrimaryColor.withValues(alpha: 0.3),
+                      color: context.reacti.hairline,
                       height: 1.h,
                       width: double.infinity,
                     ),
@@ -477,43 +466,7 @@ class GroupMemberListTile extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16.r),
                 ),
-                onSelected: (value) {
-                  switch (value) {
-                    case 'make_admin':
-                      log(
-                        "Make Admin pressed for ${data?.user?.firstName} ${data?.user?.lastName} user id ${data!.user!.id!} Group ID $id",
-                      );
-
-                      // Promote the member, then refresh group details so the
-                      // updated role badge is reflected in the list.
-                      makeGroupAdminRx
-                          .makeGroupAdmin(groupId: id, userId: data!.user!.id!)
-                          .waitingForSuccess()
-                          .then((success) {
-                            if (success) {
-                              groupDetailsRx.getGroupDetails(id: id);
-                            }
-                          });
-                      // Api Call for make group admin
-                      break;
-                    case 'remove_admin':
-                      log("Remove Admin pressed for ${data?.user?.firstName}");
-                      break;
-                    case 'remove':
-                      // Remove the member, then refresh group details so the
-                      // member disappears from the list on success.
-                      removeMemberRx
-                          .removeMember(groupId: id, userId: data!.user!.id!)
-                          .waitingForSuccess()
-                          .then((success) {
-                            if (success) {
-                              groupDetailsRx.getGroupDetails(id: id);
-                            }
-                          });
-                      log("Remove Member pressed for ${data?.user?.firstName}");
-                      break;
-                  }
-                },
+                onSelected: (value) => _onMemberAction(context, value),
                 itemBuilder: (context) {
                   final List<PopupMenuEntry<String>> menuItems = [];
 
@@ -523,22 +476,31 @@ class GroupMemberListTile extends StatelessWidget {
                       menuItems.addAll([
                         PopupMenuItem(
                           value: 'remove_admin',
-                          child: Text("Remove Admin", style: _menuStyle),
+                          child: Text(
+                            "Remove Admin",
+                            style: _menuStyle(context),
+                          ),
                         ),
                         PopupMenuItem(
                           value: 'remove',
-                          child: Text("Remove from Group", style: _menuStyle),
+                          child: Text(
+                            "Remove from Group",
+                            style: _menuStyle(context),
+                          ),
                         ),
                       ]);
                     } else if (memberRole == 'member') {
                       menuItems.addAll([
                         PopupMenuItem(
                           value: 'make_admin',
-                          child: Text("Make Admin", style: _menuStyle),
+                          child: Text("Make Admin", style: _menuStyle(context)),
                         ),
                         PopupMenuItem(
                           value: 'remove',
-                          child: Text("Remove from Group", style: _menuStyle),
+                          child: Text(
+                            "Remove from Group",
+                            style: _menuStyle(context),
+                          ),
                         ),
                       ]);
                     }
@@ -549,7 +511,10 @@ class GroupMemberListTile extends StatelessWidget {
                       menuItems.add(
                         PopupMenuItem(
                           value: 'remove',
-                          child: Text("Remove from Group", style: _menuStyle),
+                          child: Text(
+                            "Remove from Group",
+                            style: _menuStyle(context),
+                          ),
                         ),
                       );
                     }
@@ -564,7 +529,61 @@ class GroupMemberListTile extends StatelessWidget {
     );
   }
 
-  /// Shared text style for the moderation popup menu entries.
-  TextStyle get _menuStyle => TextFontStyle.headline12w400CFFFFFFPoppins
-      .copyWith(color: AppColors.c000000);
+  /// Runs the member-menu [action] ('make_admin', 'remove_admin' or
+  /// 'remove') after the user confirms it, then reloads the group so the
+  /// list shows the new role or the member gone.
+  ///
+  /// Each of these changes what another person can do in the group, and all
+  /// three used to run on the first tap of a small menu.
+  Future<void> _onMemberAction(BuildContext context, String action) async {
+    final userId = data?.user?.id;
+    if (userId == null) return;
+    final name = data?.user?.firstName?.trim();
+    final who = (name == null || name.isEmpty) ? 'this member' : name;
+
+    final confirmed = await switch (action) {
+      'make_admin' => confirmAction(
+        context,
+        title: 'Make $who an admin?',
+        message: 'Admins can add and remove members.',
+        confirmLabel: 'Make admin',
+      ),
+      'remove_admin' => confirmAction(
+        context,
+        title: 'Remove $who as admin?',
+        message: 'They stay in the group as a member.',
+        confirmLabel: 'Remove admin',
+        destructive: true,
+      ),
+      _ => confirmAction(
+        context,
+        title: 'Remove $who from the group?',
+        message: "They won't get this group's messages any more.",
+        confirmLabel: 'Remove',
+        destructive: true,
+      ),
+    };
+    if (!confirmed) return;
+
+    final request = switch (action) {
+      'make_admin' => makeGroupAdminRx.makeGroupAdmin(
+        groupId: id,
+        userId: userId,
+      ),
+      'remove_admin' => makeGroupAdminRx.removeGroupAdmin(
+        groupId: id,
+        userId: userId,
+      ),
+      _ => removeMemberRx.removeMember(groupId: id, userId: userId),
+    };
+    if (await request.waitingForSuccess()) {
+      groupDetailsRx.getGroupDetails(id: id);
+    }
+  }
+
+  /// Text style for the member menu entries, in the theme's text colour (it
+  /// was black, unreadable on the dark menu).
+  TextStyle _menuStyle(BuildContext context) => TextFontStyle
+      .headline12w400CFFFFFFPoppins
+      .copyWith(color: context.reacti.textPrimary);
 }

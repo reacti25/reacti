@@ -111,6 +111,11 @@ void main() {
 
     await pumpUntilFound(tester, find.text('Log Out'));
     await tapVisible(tester, 'Log Out');
+    // The "are you sure?" dialog.
+    final confirm = find.byKey(const Key('confirm-action'));
+    await pumpUntilFound(tester, confirm);
+    await tester.pump(const Duration(seconds: 1));
+    await tester.tap(confirm);
     await pumpUntilFound(tester, find.text('Sign In'));
     final changed = await E2eUser.login(
       endpoints.url,
