@@ -71,6 +71,20 @@ void main() {
     expect(labelColor(tester), ReactiColors.light.onBrandFill);
   });
 
+  // Lime on a white bar is too faint to mark a state by colour alone.
+  testWidgets('the selected label is bolder than an unselected one', (
+    tester,
+  ) async {
+    FontWeight? weight() =>
+        tester.widget<Text>(find.text('Chat')).style?.fontWeight;
+
+    await pumpItem(tester, theme: AppTheme.light, selected: true);
+    expect(weight(), FontWeight.w700);
+
+    await pumpItem(tester, theme: AppTheme.light, selected: false);
+    expect(weight(), isNot(FontWeight.w700));
+  });
+
   testWidgets('light unselected: transparent pill', (tester) async {
     await pumpItem(tester, theme: AppTheme.light, selected: false);
     expect(pillColor(tester), Colors.transparent);

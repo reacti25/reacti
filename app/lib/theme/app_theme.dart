@@ -126,6 +126,22 @@ final class AppTheme {
         color: c.card,
         textStyle: baseText.bodyMedium,
       ),
+      // The few screens that still show a stock SnackBar get the look of the
+      // app's toast (ToastUtil): a dark floating capsule with white text.
+      // ponytail: styled here instead of rewriting nine call sites; they sit
+      // at the bottom and have no icon, move them to ToastUtil if that jars.
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Color(0xFF2C2C2E),
+        contentTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(18)),
+        ),
+      ),
       dividerTheme: DividerThemeData(color: c.hairline, space: 1),
       listTileTheme: ListTileThemeData(
         iconColor: c.iconPrimary,

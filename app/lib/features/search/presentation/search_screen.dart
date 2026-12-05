@@ -1,7 +1,7 @@
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
-import 'package:reacti_app/common_widget/custom_network_image.dart';
+import 'package:reacti_app/common_widget/avatar_circle.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/search/model/all_user_response.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
@@ -178,12 +178,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ClipOval(
-                        child: CustomNetworkImage(
-                          urls: data?.avatar ?? "",
-                          height: 70.h,
-                          width: 70.w,
-                        ),
+                      AvatarCircle(
+                        url: data?.avatar,
+                        firstName: data?.fullName,
+                        size: 70.w,
                       ),
                       UIHelper.horizontalSpace(12.w),
                       Expanded(

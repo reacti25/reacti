@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:reacti_app/common_widget/custom_form_field.dart';
-import 'package:reacti_app/common_widget/custom_network_image.dart';
+import 'package:reacti_app/common_widget/avatar_circle.dart';
 import 'package:reacti_app/common_widget/group_avatar.dart';
 import 'package:reacti_app/features/friends/model/friend_list_response.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
@@ -218,13 +218,10 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                             Stack(
                               clipBehavior: Clip.none,
                               children: [
-                                ClipOval(
-                                  child: CustomNetworkImage(
-                                    urls: contact.avatar ?? "",
-                                    // noImageUrl: Assets.images.userImage.path,
-                                    height: 40.h,
-                                    width: 40.w,
-                                  ),
+                                AvatarCircle(
+                                  url: contact.avatar,
+                                  firstName: contact.name,
+                                  size: 40.w,
                                 ),
                                 Positioned(
                                   right: -5.w,
@@ -408,14 +405,7 @@ class ContactListTile extends StatelessWidget {
         onTap: onTap,
         child: Row(
           children: [
-            ClipOval(
-              child: CustomNetworkImage(
-                width: 34.w,
-                height: 34.h,
-                urls: imageUrl,
-                // noImageUrl: Assets.images.userImage.path,
-              ),
-            ),
+            AvatarCircle(url: imageUrl, firstName: name, size: 34.w),
             UIHelper.horizontalSpace(8.w),
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
