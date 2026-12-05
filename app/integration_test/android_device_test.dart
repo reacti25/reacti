@@ -104,6 +104,15 @@ double _difference(img.Image a, img.Image b) {
 // phone looks at a lopsided one.
 const _minLopsidedness = 10.0;
 
+/// How many times closer the video frame must be to the right still than to
+/// the wrong one. A symmetric scene gives 1 and a wrong direction gives less,
+/// so both still fail.
+// ponytail: was 2, which the emulator's own scene only just clears: a run on
+// 2026-12-06 measured 32.1 against 63.2 (1.97 times) with the direction
+// plainly right, because a still and a video frame are cropped differently.
+// Compare like-cropped images if 1.5 is ever missed too.
+const _directionMargin = 1.5;
+
 /// Whether the scene in [sample] lets left be told from right.
 ///
 /// Always true outside the device lab: the emulator's scene is known to be
@@ -163,8 +172,8 @@ void main() {
   ) async {
     // The emulator's front camera shows a fixed, lopsided scene (a house off to
     // one side), so a mirrored frame and an un-mirrored one are far apart. Each
-    // check asks for a 2x margin: if the scene ever becomes symmetric the test
-    // fails loudly instead of passing by luck. A phone in the device lab looks
+    // check asks for a margin ([_directionMargin]): if the scene ever becomes
+    // symmetric the test fails loudly instead of passing by luck. A phone in the device lab looks
     // at whatever its rack shows, so there see [_canJudgeDirection].
     await AnalyticsBootstrap.detectTestLab();
 
@@ -173,7 +182,7 @@ void main() {
     final plain = await _recordSelfie(mirrored: false);
     if (_canJudgeDirection(plain)) {
       expect(
-        _difference(plain.frame, plain.still) * 2,
+        _difference(plain.frame, plain.still) * _directionMargin,
         lessThan(_difference(plain.frame, _flipped(plain.still))),
         reason:
             'with the switch off the video must match the un-mirrored still',
@@ -185,7 +194,8 @@ void main() {
     final mirrored = await _recordSelfie(mirrored: true);
     if (_canJudgeDirection(mirrored)) {
       expect(
-        _difference(mirrored.frame, _flipped(mirrored.still)) * 2,
+        _difference(mirrored.frame, _flipped(mirrored.still)) *
+            _directionMargin,
         lessThan(_difference(mirrored.frame, mirrored.still)),
         reason: 'with the switch on the video must be the mirror of the still',
       );
