@@ -1,5 +1,6 @@
 import 'dart:developer';
 
+import 'package:reacti_app/common_widget/avatar_circle.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/custom_network_image.dart';
 import 'package:reacti_app/common_widget/group_avatar.dart';
@@ -92,7 +93,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
         stream: groupDetailsRx.getGroupDetailsStream,
         builder: (context, asyncSnapshot) {
           if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-            return CircularProgressIndicator();
+            return const Center(child: CircularProgressIndicator());
           } else if (asyncSnapshot.hasData) {
             GroupDetailsResponse response = asyncSnapshot.data;
             final group = response.data?.group;
@@ -402,12 +403,11 @@ class GroupMemberListTile extends StatelessWidget {
       child: Row(
         spacing: 12.w,
         children: [
-          ClipOval(
-            child: CustomNetworkImage(
-              width: 40.w,
-              height: 40.h,
-              urls: data?.user?.avatar ?? "",
-            ),
+          AvatarCircle(
+            url: data?.user?.avatar,
+            firstName: data?.user?.firstName,
+            lastName: data?.user?.lastName,
+            size: 40.w,
           ),
           Expanded(
             child: Column(
@@ -417,10 +417,17 @@ class GroupMemberListTile extends StatelessWidget {
                 Row(
                   spacing: 12.w,
                   children: [
-                    Text(
-                      "${data?.user?.firstName} ${data?.user?.lastName}",
-                      style: TextFontStyle.headline16w500CFFFFFFPoppins
-                          .copyWith(color: context.reacti.textPrimary),
+                    Flexible(
+                      child: Text(
+                        memberDisplayName(
+                          data?.user?.firstName,
+                          data?.user?.lastName,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextFontStyle.headline16w500CFFFFFFPoppins
+                            .copyWith(color: context.reacti.textPrimary),
+                      ),
                     ),
                     memberRole == 'member'
                         ? SizedBox.shrink()
@@ -434,18 +441,12 @@ class GroupMemberListTile extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20.r),
                           ),
                           child: Text(
-                            memberRole,
+                            memberRoleLabel(memberRole),
                             style: TextFontStyle.headline12w400CFFFFFFPoppins
                                 .copyWith(color: AppColors.c000000),
                           ),
                         ),
                   ],
-                ),
-                Text(
-                  data?.user?.lastActivityAt ?? "",
-                  style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: context.reacti.textSecondary,
-                  ),
                 ),
               ],
             ),
@@ -587,3 +588,15 @@ class GroupMemberListTile extends StatelessWidget {
       .headline12w400CFFFFFFPoppins
       .copyWith(color: context.reacti.textPrimary);
 }
+
+/// A member's name as shown in the list: the parts that exist, joined by a
+/// space. A missing part used to print as the word "null".
+String memberDisplayName(String? firstName, String? lastName) => [
+  firstName?.trim(),
+  lastName?.trim(),
+].where((part) => part != null && part.isNotEmpty).join(' ');
+
+/// The badge text for a server [role] ("owner", "admin"): first letter in
+/// upper case, the way a person would write it.
+String memberRoleLabel(String role) =>
+    role.isEmpty ? role : role[0].toUpperCase() + role.substring(1);

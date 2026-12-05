@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:reacti_app/common_widget/custom_form_field.dart';
 import 'package:reacti_app/common_widget/custom_network_image.dart';
+import 'package:reacti_app/common_widget/group_avatar.dart';
 import 'package:reacti_app/features/friends/model/friend_list_response.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
@@ -144,12 +145,11 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                             child: ClipOval(
                               child:
                                   imageFile == null
-                                      ? CustomNetworkImage(
-                                        height: 90.h,
-                                        width: 90.w,
-                                        urls:
-                                            "https://upload.wikimedia.org/wikipedia/commons/thumb/6/65/No-Image-Placeholder.svg/1665px-No-Image-Placeholder.svg.png",
-                                      )
+                                      // No photo picked yet: the same people
+                                      // icon a photo-less group gets in the
+                                      // chat list (it was a picture fetched
+                                      // from Wikipedia).
+                                      ? GroupAvatar(url: null, size: 90.w)
                                       : Image.file(
                                         File(imageFile.path),
                                         height: 90.h,

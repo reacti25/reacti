@@ -75,7 +75,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
             stream: groupDetailsRx.getGroupDetailsStream,
             builder: (context, asyncSnapshot) {
               if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-                return CircularProgressIndicator();
+                return const Center(child: CircularProgressIndicator());
               } else if (asyncSnapshot.hasData) {
                 GroupDetailsResponse response = asyncSnapshot.data;
                 final group = response.data?.group;

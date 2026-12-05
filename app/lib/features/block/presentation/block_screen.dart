@@ -1,4 +1,5 @@
-import 'package:reacti_app/common_widget/custom_network_image.dart';
+import 'package:reacti_app/common_widget/avatar_circle.dart';
+import 'package:reacti_app/features/chat/presentation/widget/day_pill.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
@@ -83,12 +84,11 @@ class _BlockScreenState extends State<BlockScreen> {
                       child: Row(
                         spacing: 12.w,
                         children: [
-                          ClipOval(
-                            child: CustomNetworkImage(
-                              height: 50.h,
-                              width: 50.w,
-                              urls: data?.blockedUser?.avatar ?? "",
-                            ),
+                          AvatarCircle(
+                            url: data?.blockedUser?.avatar,
+                            firstName: data?.blockedUser?.firstName,
+                            lastName: data?.blockedUser?.lastName,
+                            size: 50.w,
                           ),
                           Expanded(
                             child: Column(
@@ -104,7 +104,10 @@ class _BlockScreenState extends State<BlockScreen> {
                                       ),
                                 ),
                                 Text(
-                                  "Blocked at ${data?.createdAt ?? ""}",
+                                  blockedOnLabel(
+                                    data?.createdAt,
+                                    now: DateTime.now(),
+                                  ),
                                   style: TextFontStyle
                                       .headline12w400CFFFFFFPoppins
                                       .copyWith(
@@ -149,4 +152,22 @@ class _BlockScreenState extends State<BlockScreen> {
       ),
     );
   }
+}
+
+/// The line under a blocked person's name: "Blocked today", "Blocked
+/// yesterday", "Blocked 12 Nov". [createdAt] is the server's timestamp, which
+/// used to be printed as it came; when it cannot be read the line is just
+/// "Blocked".
+String blockedOnLabel(String? createdAt, {required DateTime now}) {
+  final at = DateTime.tryParse(createdAt ?? '');
+  if (at == null) return 'Blocked';
+  final day = dayLabel(at, now: now);
+  // "Today" and "Yesterday" read mid-sentence in lower case; a weekday
+  // ("Monday") and a date ("12 Nov") stay as they are.
+  final words = switch (day) {
+    'Today' => 'today',
+    'Yesterday' => 'yesterday',
+    _ => day,
+  };
+  return 'Blocked $words';
 }

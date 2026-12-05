@@ -103,7 +103,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         stream: getProfileRx.getProfileStream,
         builder: (context, asyncSnapshot) {
           if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-            return CircularProgressIndicator();
+            return const Center(child: CircularProgressIndicator());
           } else if (asyncSnapshot.hasData) {
             ProfileResponse response = asyncSnapshot.data;
             final data = response.data;
@@ -205,7 +205,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     hintText: "Enter your email",
                     fillColor: fieldFill,
                     controller: _emailController,
-                    inputType: TextInputType.phone,
+                    inputType: TextInputType.emailAddress,
                     isRead: true,
                   ),
                   UIHelper.verticalSpace(20.h),
