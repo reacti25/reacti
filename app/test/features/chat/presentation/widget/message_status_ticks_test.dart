@@ -5,7 +5,6 @@
 // MessageStatusTicks, plus the reaction grey→green dot.
 
 import 'package:reacti_app/features/chat/presentation/widget/message_status_ticks.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
