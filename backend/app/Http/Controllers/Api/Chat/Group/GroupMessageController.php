@@ -197,7 +197,7 @@ class GroupMessageController extends Controller
     }
 
     /**
-     * List all media (file) messages in a group, newest first.
+     * List the group's media the caller has already opened, newest first.
      *
      * Applies the missing-group (404) and not-a-member (403) guard
      * clauses, then delegates to {@see GroupMessageService::messageMedia()}.
@@ -221,7 +221,7 @@ class GroupMessageController extends Controller
             return response()->json(['success' => false, 'message' => 'You are not a member of this group', 'code' => 403], 403);
         }
 
-        $messages = $this->groupMessageService->messageMedia($group_id);
+        $messages = $this->groupMessageService->messageMedia($group_id, $authUser->id);
 
         return response()->json([
             'success' => true,

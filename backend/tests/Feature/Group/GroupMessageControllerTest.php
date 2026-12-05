@@ -7,6 +7,7 @@ use App\Events\GroupMessageViewedEvent;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
+use App\Models\GroupMessageUserStatus;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
@@ -742,6 +743,7 @@ class GroupMessageControllerTest extends TestCase
             'sender_id' => $admin->id,
             'file' => 'uploads/group_message/photo.jpg',
         ]);
+        $this->setMediaStatus($mediaMsg, $member, blurred: false);
         GroupMessage::factory()->create([
             'group_id' => $group->id,
             'sender_id' => $admin->id,
@@ -758,6 +760,63 @@ class GroupMessageControllerTest extends TestCase
 
         $ids = collect($resp->json('data.media'))->pluck('id')->all();
         $this->assertContains($mediaMsg->id, $ids);
+    }
+
+    /**
+     * Media a member has not opened yet stays out of their gallery, so it
+     * cannot be seen without opening it in the chat (which records the
+     * reaction). The sender sees their own; a member who joined later (no
+     * status row) does not; once opened, it appears.
+     */
+    #[Test]
+    public function message_media_leaves_out_media_the_member_has_not_opened(): void
+    {
+        [$admin, $member, $group] = $this->makeGroupWithMember();
+        $url = "/api/auth/group/{$group->id}/messages/media";
+
+        $sealed = GroupMessage::factory()->create([
+            'group_id' => $group->id,
+            'sender_id' => $admin->id,
+            'file' => 'uploads/group_message/sealed.jpg',
+        ]);
+        $noRow = GroupMessage::factory()->create([
+            'group_id' => $group->id,
+            'sender_id' => $admin->id,
+            'file' => 'uploads/group_message/before-joining.jpg',
+        ]);
+        $reaction = GroupMessage::factory()->create([
+            'group_id' => $group->id,
+            'sender_id' => $admin->id,
+            'message_type' => 'reaction',
+            'file' => 'uploads/group_message/reaction.mp4',
+        ]);
+        $this->setMediaStatus($sealed, $member, blurred: true);
+
+        $ids = fn ($user) => collect(
+            $this->actingAs($user, 'api')->getJson($url)->assertOk()->json('data.media')
+        )->pluck('id')->all();
+
+        $this->assertEqualsCanonicalizing([$reaction->id], $ids($member));
+        $this->assertEqualsCanonicalizing(
+            [$sealed->id, $noRow->id, $reaction->id],
+            $ids($admin),
+            'the sender sees their own media',
+        );
+
+        $this->setMediaStatus($sealed, $member, blurred: false);
+        $this->assertEqualsCanonicalizing([$sealed->id, $reaction->id], $ids($member));
+    }
+
+    /**
+     * Set one member's sealed / opened state for a media message, as the
+     * send and mark-viewed endpoints do.
+     */
+    private function setMediaStatus(GroupMessage $message, User $user, bool $blurred): void
+    {
+        GroupMessageUserStatus::updateOrCreate(
+            ['message_id' => $message->id, 'user_id' => $user->id],
+            ['is_blurred' => $blurred, 'is_viewed' => ! $blurred],
+        );
     }
 
     /** Unknown group id → 404. */
