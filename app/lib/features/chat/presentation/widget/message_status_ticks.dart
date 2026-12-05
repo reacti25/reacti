@@ -1,4 +1,5 @@
 import 'package:reacti_app/gen/colors.gen.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -97,9 +98,15 @@ class ReactionSeenDot extends StatelessWidget {
     return Container(
       height: d,
       width: d,
+      // Watched is a filled dot, not yet watched a hollow ring: the two
+      // differ by shape as well as colour, and both read on a light page.
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: seen ? AppColors.allPrimaryColor : Colors.white38,
+        color: seen ? context.reacti.brandAccent : null,
+        border:
+            seen
+                ? null
+                : Border.all(color: context.reacti.textTertiary, width: 1.5),
       ),
     );
   }

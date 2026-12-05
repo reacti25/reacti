@@ -614,7 +614,9 @@ class _StagedAttachmentPreview extends StatelessWidget {
           Flexible(
             child: Text(
               isVideo ? '1 video ready to send' : '1 photo ready to send',
-              style: TextFontStyle.headline14w500CFFFFFFPoppins,
+              style: TextFontStyle.headline14w500CFFFFFFPoppins.copyWith(
+                color: context.reacti.textPrimary,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

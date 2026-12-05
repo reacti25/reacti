@@ -49,10 +49,11 @@ class _StubSendMessageRx extends SendMessageRx {
   List<(int, int)> progressReports = [];
 }
 
-Widget _wrap(Widget child) => ScreenUtilInit(
+Widget _wrap(Widget child, {ThemeData? theme}) => ScreenUtilInit(
   designSize: const Size(375, 812),
   minTextAdapt: true,
-  builder: (context, _) => MaterialApp(home: Scaffold(body: child)),
+  builder:
+      (context, _) => MaterialApp(theme: theme, home: Scaffold(body: child)),
 );
 
 void main() {
@@ -109,6 +110,21 @@ void main() {
     );
     return container.decoration! as BoxDecoration;
   }
+
+  // The label was white on the white composer card in light mode.
+  testWidgets('the staged attachment label is readable in light mode', (
+    tester,
+  ) async {
+    usePhoneSurface(tester);
+    image.value = XFile('/tmp/clip.mp4');
+    mediaType.value = 'video';
+
+    await tester.pumpWidget(_wrap(composer(), theme: AppTheme.light));
+    await tester.pump();
+
+    final label = tester.widget<Text>(find.text('1 video ready to send'));
+    expect(label.style!.color, ReactiColors.light.textPrimary);
+  });
 
   testWidgets(
     'staged attachment renders inside the composer container with a remove control and label',

@@ -276,7 +276,7 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                   ),
                 ),
               UIHelper.verticalSpace(8.h),
-              Divider(color: AppColors.cFFFFFF.withValues(alpha: 0.5)),
+              Divider(color: context.reacti.hairline),
               UIHelper.verticalSpace(16.h),
               StreamBuilder(
                 stream: getFriendListRx.getFriendListStream,

@@ -157,7 +157,8 @@ class _ConnectInviterScreenState extends State<ConnectInviterScreen> {
                       inviter.firstName.isNotEmpty
                           ? inviter.firstName[0].toUpperCase()
                           : '?',
-                      style: TextFontStyle.headline20w600CFFFFFFPoppins,
+                      style: TextFontStyle.headline20w600CFFFFFFPoppins
+                          .copyWith(color: context.reacti.textPrimary),
                     )
                     : null,
           ),
