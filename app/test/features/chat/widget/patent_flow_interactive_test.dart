@@ -311,11 +311,12 @@ void main() {
     );
     await tester.pump();
 
-    // Before the tap: the card, its label and camera line, and no image.
+    // Before the tap: the card and its label, no word about the reaction,
+    // and no image.
     final card = find.byKey(const Key('sealed-media-card'));
     expect(card, findsOneWidget);
     expect(find.text('Tap to open'), findsOneWidget);
-    expect(find.text('Your reaction will be shared with Maya'), findsOneWidget);
+    expect(find.textContaining('Your reaction'), findsNothing);
     expect(find.byType(Image), findsNothing);
 
     await tester.tap(card);

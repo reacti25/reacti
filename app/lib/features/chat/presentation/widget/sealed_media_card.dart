@@ -16,10 +16,12 @@ import 'one_time_notice.dart';
 /// decided a sealed photo stays completely sealed until it is opened. The
 /// card only says who sent it and how to open it: the sender's avatar and
 /// name, the lime seal glyph, a lime "Tap to open" pill ("Tap to view once"
-/// for one-time media, with its "1" marker), and a camera line saying who the
-/// reaction will be shared with. It carries no "Sealed photo" title: a sealed
-/// card is the whole point of the app and needs no caption (the words stay
-/// in the screen-reader label only).
+/// for one-time media, with its "1" marker). It carries no "Sealed photo"
+/// title: a sealed card is the whole point of the app and needs no caption
+/// (the words stay in the screen-reader label only). It also says nothing
+/// about the reaction: the owner does not want the viewer reminded of the
+/// camera at the moment of opening, so the reaction stays natural (the
+/// welcome screens and the walkthrough explain it beforehand).
 ///
 /// Pure drawing. The tap that opens the media (and drives `mark-viewed` and
 /// the silent reaction recording) belongs to the `InkWell` around this card
@@ -28,14 +30,13 @@ class SealedMediaCard extends StatelessWidget {
   /// Creates the sealed card.
   ///
   /// [mediaKind] is the message's media kind (`image`, `video` or
-  /// `reaction`), [oneTime] whether it opens once, [isGroup] whether it was
-  /// sent to a group. [firstName], [lastName] and [avatar] describe the
+  /// `reaction`) and [oneTime] whether it opens once. [firstName],
+  /// [lastName] and [avatar] describe the
   /// sender; [time] is the send time shown in the corner.
   const SealedMediaCard({
     super.key,
     required this.mediaKind,
     required this.oneTime,
-    required this.isGroup,
     this.firstName,
     this.lastName,
     this.avatar,
@@ -57,10 +58,7 @@ class SealedMediaCard extends StatelessWidget {
   /// Whether this is one-time media.
   final bool oneTime;
 
-  /// Whether it was sent to a group (the reaction goes to the group).
-  final bool isGroup;
-
-  /// Sender's first name; used in the header and the camera line.
+  /// Sender's first name, shown in the header.
   final String? firstName;
 
   /// Sender's last name, for the avatar initials.
@@ -118,8 +116,7 @@ class SealedMediaCard extends StatelessWidget {
                   const _SealGlyph(),
                   SizedBox(height: 14.h),
                   _buildOpenLabel(),
-                  SizedBox(height: 14.h),
-                  _buildReactionLine(),
+                  SizedBox(height: 18.h),
                 ],
               ),
             ],
@@ -137,21 +134,12 @@ class SealedMediaCard extends StatelessWidget {
     _ => 'Sealed photo',
   };
 
-  /// Who the viewer's reaction goes to, as the camera line says it.
-  String get reactionLine {
-    if (isGroup) return 'Your reaction will be shared with the group';
-    final name = firstName?.trim() ?? '';
-    return name.isEmpty
-        ? 'Your reaction will be shared with the sender'
-        : 'Your reaction will be shared with $name';
-  }
-
   /// One spoken sentence for screen readers, since the visual parts are
   /// excluded from semantics as a single button.
   String get _semanticLabel {
     final from = (firstName?.trim() ?? '').isEmpty ? '' : ' from $firstName';
     final open = oneTime ? openOnceLabel : openLabel;
-    return '$_title$from. $open. $reactionLine.';
+    return '$_title$from. $open.';
   }
 
   /// Sender avatar and name on the left, send time on the right.
@@ -233,31 +221,6 @@ class SealedMediaCard extends StatelessWidget {
                 fontSize: 15.sp,
                 fontWeight: FontWeight.w600,
                 color: Colors.black,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The strip along the bottom: a camera icon and who the reaction goes to.
-  Widget _buildReactionLine() {
-    return Container(
-      width: double.infinity,
-      color: Colors.black.withValues(alpha: 0.55),
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 9.h),
-      child: Row(
-        spacing: 7.w,
-        children: [
-          Icon(Icons.photo_camera_outlined, size: 16.sp, color: Colors.white),
-          Expanded(
-            child: Text(
-              reactionLine,
-              style: TextStyle(
-                fontSize: 12.5.sp,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
               ),
             ),
           ),

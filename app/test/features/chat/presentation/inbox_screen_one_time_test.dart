@@ -141,6 +141,9 @@ class _FakeReactionRecorder extends ReactionRecorder {
   /// seconds); otherwise it is over at once.
   Completer<void>? hold;
 
+  /// How long the last recording was asked to run at most.
+  Duration? lastLength;
+
   /// The recording's result; null plays a phone that could not record.
   XFile? clip = XFile('fake/reaction.mp4');
 
@@ -151,6 +154,7 @@ class _FakeReactionRecorder extends ReactionRecorder {
     Future<void>? stopEarly,
   }) async {
     callCount++;
+    lastLength = maxDuration;
     await hold?.future;
     return clip;
   }
@@ -338,6 +342,16 @@ void main() {
     );
     expect(find.byKey(const Key('one-time-countdown')), findsOneWidget);
     expect(fakeAnalytics.countOf(Events.oneTimeOpened), 1);
+    // The photo stays open exactly as long as its reaction records: 5
+    // seconds, one value for both.
+    expect(ReactionRecorder.photoLength, const Duration(seconds: 5));
+    expect(fakeRecorder.lastLength, ReactionRecorder.photoLength);
+    expect(
+      tester
+          .widget<FullScreenImageViewer>(find.byType(FullScreenImageViewer))
+          .closesIn,
+      ReactionRecorder.photoLength,
+    );
 
     fakeRecorder.hold!.complete();
     await drain(tester);

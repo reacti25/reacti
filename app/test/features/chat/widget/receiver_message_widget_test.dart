@@ -236,7 +236,7 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
     });
 
-    testWidgets('says "Tap to open" and who the reaction goes to', (
+    testWidgets('says "Tap to open" and nothing about the reaction', (
       tester,
     ) async {
       await tester.pumpWidget(_wrap(sealedPhoto(), theme: AppTheme.dark));
@@ -245,23 +245,17 @@ void main() {
       expect(find.text('Tap to open'), findsOneWidget);
       expect(find.text('Sealed photo'), findsNothing);
       expect(find.text('Maya'), findsOneWidget);
-      expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
-      expect(
-        find.text('Your reaction will be shared with Maya'),
-        findsOneWidget,
-      );
+      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+      expect(find.textContaining('Your reaction'), findsNothing);
     });
 
-    testWidgets('in a group the reaction is shared with the group', (
+    testWidgets('a group card says nothing about the reaction either', (
       tester,
     ) async {
       await tester.pumpWidget(_wrap(sealedPhoto(isGroup: true)));
       await tester.pump();
 
-      expect(
-        find.text('Your reaction will be shared with the group'),
-        findsOneWidget,
-      );
+      expect(find.textContaining('Your reaction'), findsNothing);
     });
 
     testWidgets('one-time media keeps its "1" and says "Tap to view once"', (
@@ -282,13 +276,12 @@ void main() {
 
       expect(
         find.bySemanticsLabel(
-          RegExp(
-            r'Sealed photo from Maya\. Tap to open\. '
-            r'Your reaction will be shared with Maya\.',
-          ),
+          RegExp(r'Sealed photo from Maya\. Tap to open\.'),
         ),
         findsOneWidget,
       );
+      // Spoken or shown, the card never mentions the reaction.
+      expect(find.bySemanticsLabel(RegExp('reaction')), findsNothing);
       handle.dispose();
     });
 

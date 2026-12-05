@@ -10,45 +10,28 @@ import 'package:reacti_app/features/chat/presentation/widget/sealed_media_card.d
 import '../../../../support/widget_harness.dart';
 
 void main() {
-  group('reactionLine', () {
-    test('names the sender in a one-to-one chat', () {
-      const card = SealedMediaCard(
-        mediaKind: 'image',
-        oneTime: false,
-        isGroup: false,
-        firstName: 'Noa',
-      );
-      expect(card.reactionLine, 'Your reaction will be shared with Noa');
-    });
-
-    test('falls back to "the sender" when the name is missing', () {
-      const card = SealedMediaCard(
-        mediaKind: 'image',
-        oneTime: false,
-        isGroup: false,
-        firstName: '  ',
-      );
-      expect(card.reactionLine, 'Your reaction will be shared with the sender');
-    });
-
-    test('says "the group" in a group, whoever sent it', () {
-      const card = SealedMediaCard(
-        mediaKind: 'video',
-        oneTime: false,
-        isGroup: true,
-        firstName: 'Noa',
-      );
-      expect(card.reactionLine, 'Your reaction will be shared with the group');
-    });
-  });
-
   testWidgets('shows no "Sealed" title, only how to open it', (tester) async {
     await pumpInApp(
       tester,
-      const SealedMediaCard(mediaKind: 'video', oneTime: false, isGroup: false),
+      const SealedMediaCard(mediaKind: 'video', oneTime: false),
     );
     expect(find.textContaining('Sealed'), findsNothing);
     expect(find.text(SealedMediaCard.openLabel), findsOneWidget);
+  });
+
+  testWidgets('says nothing about the reaction or the camera', (tester) async {
+    await pumpInApp(
+      tester,
+      const SealedMediaCard(
+        mediaKind: 'image',
+        oneTime: false,
+        firstName: 'Noa',
+      ),
+    );
+
+    // The owner's rule: no reminder of the camera at the moment of opening.
+    expect(find.textContaining('reaction'), findsNothing);
+    expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
   });
 
   testWidgets('still tells a screen reader it is a sealed video', (
@@ -57,7 +40,7 @@ void main() {
     final handle = tester.ensureSemantics();
     await pumpInApp(
       tester,
-      const SealedMediaCard(mediaKind: 'video', oneTime: false, isGroup: false),
+      const SealedMediaCard(mediaKind: 'video', oneTime: false),
     );
     expect(find.bySemanticsLabel(RegExp('^Sealed video')), findsOneWidget);
     handle.dispose();
@@ -68,7 +51,7 @@ void main() {
   ) async {
     await pumpInApp(
       tester,
-      const SealedMediaCard(mediaKind: 'image', oneTime: false, isGroup: false),
+      const SealedMediaCard(mediaKind: 'image', oneTime: false),
     );
     final card = tester.getSize(find.byKey(const Key('sealed-media-card')));
     final pill = tester.getSize(
@@ -96,7 +79,7 @@ void main() {
   ) async {
     await pumpInApp(
       tester,
-      const SealedMediaCard(mediaKind: 'image', oneTime: false, isGroup: false),
+      const SealedMediaCard(mediaKind: 'image', oneTime: false),
     );
     double scale() =>
         tester.widget<AnimatedScale>(find.byType(AnimatedScale)).scale;
@@ -118,7 +101,7 @@ void main() {
   ) async {
     await pumpInApp(
       tester,
-      const SealedMediaCard(mediaKind: 'image', oneTime: false, isGroup: false),
+      const SealedMediaCard(mediaKind: 'image', oneTime: false),
     );
 
     // Throws if anything on the card animates forever.

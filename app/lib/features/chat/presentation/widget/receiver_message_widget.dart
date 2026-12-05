@@ -518,9 +518,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
 
   /// How long the reaction to a photo is recorded, which is also how long a
   /// one-time photo stays open ([_closeOneTime]).
-  static const Duration _photoReactionLength = Duration(seconds: 4);
+  static const Duration _photoReactionLength = ReactionRecorder.photoLength;
 
-  /// Records the silent 4-second front-camera reaction. Delegates to
+  /// Records the silent front-camera reaction (5 seconds for a photo).
+  /// Delegates to
   /// the global [reactionRecorder] so the camera dependency can be
   /// swapped out in tests (see
   /// `app/test/features/chat/widget/patent_flow_interactive_test.dart`).
@@ -1500,7 +1501,6 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       child: SealedMediaCard(
         mediaKind: widget.fileType ?? widget.messageType,
         oneTime: widget.oneTime,
-        isGroup: widget.isGroup,
         firstName: widget.firstName,
         lastName: widget.lastName,
         avatar: widget.avatar,
