@@ -631,22 +631,36 @@ class GroupMessageService
     }
 
     /**
-     * List all media (file) messages in a group, newest first.
+     * List the group's media (file) messages this member may already see,
+     * newest first.
      *
-     * Used by the group's shared-media gallery. The caller is responsible
-     * for confirming the group exists and that the auth user is a member
-     * before invoking this method.
+     * Used by the group's shared-media gallery. Media a member has not
+     * opened yet is left out: showing it here would let them see it without
+     * opening it in the chat, so no reaction would be recorded. A member
+     * without a status row (joined after it was sent) counts as not opened,
+     * as in the thread. The caller is responsible for confirming the group
+     * exists and that the auth user is a member before invoking this method.
      *
      * @param  int  $group_id  The group.
+     * @param  int  $authUserId  The member asking.
      * @return LengthAwarePaginator The paginated media messages.
      */
-    public function messageMedia($group_id): LengthAwarePaginator
+    public function messageMedia($group_id, int $authUserId): LengthAwarePaginator
     {
         $perPage = 50;
         $messages = GroupMessage::where('group_id', $group_id)
             ->whereNotNull('file')
             // A one-timer in the shared gallery would be a second viewing.
             ->where('one_time', false)
+            // Their own media, reaction videos (never sealed), or media they
+            // have opened.
+            ->where(function ($q) use ($authUserId) {
+                $q->where('sender_id', $authUserId)
+                    ->orWhere('message_type', 'reaction')
+                    ->orWhereHas('messageStatus', function ($status) use ($authUserId) {
+                        $status->where('user_id', $authUserId)->where('is_blurred', false);
+                    });
+            })
             ->with([
                 'sender:id,first_name,last_name,avatar,last_activity_at',
             ])
