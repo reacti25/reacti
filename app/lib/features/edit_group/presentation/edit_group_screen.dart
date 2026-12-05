@@ -14,6 +14,7 @@ import '../../../common_widget/custom_network_image.dart';
 import '../../../constants/text_font_style.dart';
 import '../../../gen/assets.gen.dart';
 import '../../../gen/colors.gen.dart';
+import '../../../theme/app_theme.dart';
 import '../../../networks/api_access.dart';
 import '../../group_details/model/group_details_response.dart';
 
@@ -74,7 +75,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
             stream: groupDetailsRx.getGroupDetailsStream,
             builder: (context, asyncSnapshot) {
               if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-                return CircularProgressIndicator();
+                return const Center(child: CircularProgressIndicator());
               } else if (asyncSnapshot.hasData) {
                 GroupDetailsResponse response = asyncSnapshot.data;
                 final group = response.data?.group;
@@ -92,7 +93,7 @@ class _EditGroupScreenState extends State<EditGroupScreen> {
                                 decoration: BoxDecoration(
                                   shape: BoxShape.circle,
                                   border: Border.all(
-                                    color: AppColors.allPrimaryColor,
+                                    color: context.reacti.brandAccent,
                                     width: 2.sp,
                                   ),
                                 ),

@@ -5,7 +5,6 @@ import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/inbox_seen_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sender_message_widget.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
@@ -23,12 +22,14 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../analytics/media_seal_analytics.dart';
 import '../../../analytics/message_delivery_analytics.dart';
 import '../../../constants/app_constants.dart';
+import '../../../common_widget/confirm_dialog.dart';
 import '../../../common_widget/load_error_retry.dart';
 import '../../../helpers/di.dart';
 import '../../../helpers/video_controller_cache.dart';
 import '../../../networks/auth_token_store.dart';
 import '../logic/edit_window.dart';
 import '../logic/message_reconciler.dart';
+import '../logic/video_send_compressor.dart';
 import '../model/inbox_response.dart';
 import 'forward_picker_screen.dart';
 import 'full_screen_image_viewer.dart';
@@ -153,12 +154,98 @@ class _InboxScreenState extends State<InboxScreen>
         if (i != -1) cList[i] = cList[i].copyWith(isLocal: false);
       });
     } else {
-      // Drop the optimistic bubble and re-sync: a message the backend actually
-      // saved (before a best-effort broadcast failed) reappears; a truly failed
-      // one stays gone. Same rationale as the composer's onSuccess failure path.
-      setState(() => cList.removeWhere((c) => c.id == tempId));
-      getInboxMessageRx.getInboxMessage(id: widget.id);
+      _markSendFailed(tempId);
     }
+  }
+
+  /// Marks the optimistic message [tempId] as not sent, and re-syncs.
+  ///
+  /// The bubble stays, with "Not sent. Tap to retry." under it. It used to be
+  /// removed, and the typed text or picked photo was already cleared, so
+  /// nothing was left to try again.
+  ///
+  /// The re-sync is for the send that reports failure although the backend
+  /// saved the message (it saves the row before its best-effort broadcast and
+  /// push, and can still return an error afterwards): [mergeInboxThread] then
+  /// drops the failed bubble in favour of the saved copy, so the message
+  /// neither vanishes nor gets sent twice.
+  void _markSendFailed(int tempId) {
+    setState(() {
+      final i = cList.indexWhere((c) => c.id == tempId);
+      if (i != -1) {
+        cList[i] = cList[i].copyWith(sendFailed: true)..uploadProgress = null;
+      }
+    });
+    getInboxMessageRx.getInboxMessage(id: widget.id);
+  }
+
+  /// What a send of the optimistic message [tempId] led to: on [success] the
+  /// bubble becomes the saved message, otherwise it is marked not sent.
+  void _onSendFinished(int tempId, bool success) {
+    if (!success) return _markSendFailed(tempId);
+    setState(() {
+      final index = cList.indexWhere((chat) => chat.id == tempId);
+      if (index != -1) {
+        // Read in the same microtask the send completed in, so a later
+        // send cannot have overwritten it yet.
+        cList[index] = confirmSentChat(
+          cList[index],
+          serverId: sendMessageRx.lastCreatedId,
+          nowUtc: DateTime.now().toUtc(),
+        );
+      }
+    });
+  }
+
+  /// Sends the not-sent message [failed] again, in the same bubble.
+  ///
+  /// Normal messages only (text, photo, video). A reaction never comes this
+  /// way: its upload has its own retry queue.
+  Future<void> _retrySend(Chat failed) async {
+    final tempId = failed.id!;
+    setState(() {
+      final i = cList.indexWhere((c) => c.id == tempId);
+      if (i != -1) cList[i] = cList[i].copyWith(sendFailed: false);
+    });
+    final path = failed.localPath;
+    final file = await prepareMediaForSend(
+      path == null ? null : XFile(path),
+      failed.mediaType ?? 'text',
+    );
+    final success = await sendMessageRx.sendMessage(
+      id: widget.id,
+      message: failed.text ?? '',
+      file: file,
+      type: 'normal',
+      replyToId: failed.replyTo?.id,
+      oneTime: failed.oneTime == true,
+    );
+    if (!mounted) return;
+    _onSendFinished(tempId, success);
+    if (success) getAllChatRx.getAllChat();
+  }
+
+  /// The line under a message that was not sent; a tap sends it again.
+  Widget _buildNotSent(Chat failed) {
+    final red = context.reacti.error;
+    return InkWell(
+      key: Key('not-sent-${failed.id}'),
+      onTap: () => _retrySend(failed),
+      child: Padding(
+        padding: EdgeInsets.only(right: 12.w, bottom: 8.h, top: 2.h),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          spacing: 4.w,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 14.sp, color: red),
+            Text(
+              'Not sent. Tap to retry.',
+              style: TextStyle(fontSize: 12.sp, color: red),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Drops the messages with these [ids] from the thread (nulls are ignored).
@@ -779,6 +866,7 @@ class _InboxScreenState extends State<InboxScreen>
                                     messageId: data.id!,
                                     receiverId: widget.id,
                                     isLocal: data.isLocal == true,
+                                    sendFailed: data.sendFailed == true,
                                     localPath: data.localPath,
                                     uploadProgress: data.uploadProgress,
                                     isHighlighted:
@@ -917,7 +1005,12 @@ class _InboxScreenState extends State<InboxScreen>
                           // this one sits one slot further up the reversed
                           // list.
                           return withDayPill(
-                            bubble,
+                            data.sendFailed == true
+                                ? Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [bubble, _buildNotSent(data)],
+                                )
+                                : bubble,
                             current: data.sentAtUtc,
                             older:
                                 index + 1 < cList.length
@@ -1008,39 +1101,7 @@ class _InboxScreenState extends State<InboxScreen>
                             _replyToData = null;
                           });
                         },
-                        onSuccess: (tempId, success) {
-                          if (success) {
-                            setState(() {
-                              final index = cList.indexWhere(
-                                (chat) => chat.id == tempId,
-                              );
-                              if (index != -1) {
-                                // Read in the same microtask the send
-                                // completed in, so a later send cannot
-                                // have overwritten it yet.
-                                cList[index] = confirmSentChat(
-                                  cList[index],
-                                  serverId: sendMessageRx.lastCreatedId,
-                                  nowUtc: DateTime.now().toUtc(),
-                                );
-                              }
-                            });
-                          } else {
-                            // The send call reported failure — but the backend
-                            // may have persisted the message anyway (it saves
-                            // the row before its best-effort broadcast/push and
-                            // can still return an error afterwards). Removing the
-                            // optimistic bubble alone made a saved message
-                            // "vanish" until the user left and re-opened the
-                            // chat. So drop the optimistic entry AND re-sync from
-                            // the server: a saved message reappears immediately,
-                            // a genuinely failed one stays gone.
-                            setState(() {
-                              cList.removeWhere((chat) => chat.id == tempId);
-                            });
-                            getInboxMessageRx.getInboxMessage(id: widget.id);
-                          }
-                        },
+                        onSuccess: _onSendFinished,
                         type: 'image',
                         onTapMedia: () {
                           showMediaPicker(context);
@@ -1086,7 +1147,7 @@ class _InboxScreenState extends State<InboxScreen>
   void _unblockUser() {
     blockUserRx.blockUser(id: widget.id).waitingForSuccess().then((success) {
       if (success) {
-        ToastUtil.showSuccessMessage("User unblocked successfully");
+        ToastUtil.showSuccessMessage('${widget.name} is unblocked');
         getInboxMessageRx.getInboxMessage(id: widget.id);
       }
     });
@@ -1375,18 +1436,28 @@ class BlockAndReportWidget extends StatelessWidget {
       icon: Icon(Icons.more_vert, color: context.reacti.iconPrimary),
       padding: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
-      onSelected: (value) {
+      onSelected: (value) async {
         if (value == 'block') {
-          blockUserRx.blockUser(id: widget.id).waitingForSuccess().then((
-            success,
-          ) {
-            if (success) {
-              ToastUtil.showSuccessMessage("User blocked successfully");
-              getInboxMessageRx.getInboxMessage(id: widget.id);
-            }
-          });
+          // Blocking cuts the other person off at once, so it asks first.
+          final confirmed = await confirmAction(
+            context,
+            title: 'Block ${widget.name}?',
+            message:
+                "They won't be able to message you. You can unblock them "
+                'from this chat.',
+            confirmLabel: 'Block',
+            destructive: true,
+          );
+          if (!confirmed) return;
+          final success =
+              await blockUserRx.blockUser(id: widget.id).waitingForSuccess();
+          if (success) {
+            ToastUtil.showSuccessMessage('${widget.name} is blocked');
+            getInboxMessageRx.getInboxMessage(id: widget.id);
+          }
         } else {
           NavigationService.navigateToWithArgs(Routes.reportUserRoute, {
+            'id': widget.id,
             'name': widget.name,
           });
         }
@@ -1400,9 +1471,9 @@ class BlockAndReportWidget extends StatelessWidget {
                 // const Icon(Icons.delete_outline),
                 // UIHelper.horizontalSpace(16.w),
                 Text(
-                  "Block This User",
+                  'Block',
                   style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: AppColors.c000000,
+                    color: context.reacti.textPrimary,
                   ),
                 ),
               ],
@@ -1415,9 +1486,9 @@ class BlockAndReportWidget extends StatelessWidget {
                 // const Icon(Icons.delete_outline),
                 // UIHelper.horizontalSpace(16.w),
                 Text(
-                  "Report This User",
+                  'Report',
                   style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: AppColors.c000000,
+                    color: context.reacti.textPrimary,
                   ),
                 ),
               ],

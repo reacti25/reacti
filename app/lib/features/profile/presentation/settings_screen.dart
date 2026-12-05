@@ -1,7 +1,7 @@
+import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
@@ -125,13 +125,19 @@ class SettingsScreen extends StatelessWidget {
               ),
 
               UIHelper.verticalSpace(32.h),
-              CustomButton(
-                onTap: () => _logout(),
-                btnName: 'Log Out',
-                borderRadius: 10.r,
+              _outlinedAction(
+                label: 'Log Out',
+                color: context.reacti.textPrimary,
+                outline: context.reacti.outline,
+                onTap: () => _confirmLogout(context),
               ),
               UIHelper.verticalSpace(16.h),
-              _deleteAccountButton(context),
+              _outlinedAction(
+                label: 'Delete Account',
+                color: context.reacti.error,
+                outline: context.reacti.error,
+                onTap: () => _confirmDelete(context),
+              ),
             ],
           ),
         ),
@@ -139,30 +145,29 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _logout() {
-    logoutRx.userLogout().waitingForSuccess().then((success) {
-      if (success) {
-        ToastUtil.showSuccessMessage('Logout Successful');
-        NavigationService.navigateToReplacementUntil(Routes.loginScreen);
-      }
-    });
-  }
-
-  /// The bordered "Delete Account" action that opens a confirm sheet.
-  Widget _deleteAccountButton(BuildContext context) {
+  /// A full-width outlined action at the foot of the page: [label] in
+  /// [color] inside an [outline] border. Quieter than the lime button, which
+  /// is kept for things the user is meant to do.
+  Widget _outlinedAction({
+    required String label,
+    required Color color,
+    required Color outline,
+    required VoidCallback onTap,
+  }) {
     return InkWell(
-      onTap: () => _confirmDelete(context),
+      borderRadius: BorderRadius.circular(12.r),
+      onTap: onTap,
       child: Container(
         padding: EdgeInsets.symmetric(vertical: 12.h),
         width: double.maxFinite,
         decoration: BoxDecoration(
-          border: Border.all(width: 1.w, color: context.reacti.brandFill),
+          border: Border.all(width: 1.w, color: outline),
           borderRadius: BorderRadius.circular(12.r),
         ),
         child: Text(
-          'Delete Account',
+          label,
           style: TextFontStyle.headline16w500CFFFFFFPoppins.copyWith(
-            color: context.reacti.textPrimary,
+            color: color,
           ),
           textAlign: TextAlign.center,
         ),
@@ -170,90 +175,35 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
-  void _confirmDelete(BuildContext context) {
-    showModalBottomSheet(
-      context: context,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
-      ),
-      builder:
-          (sheetContext) => Container(
-            padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 24.h),
-            decoration: BoxDecoration(
-              color: sheetContext.reacti.card,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(16.r)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Are you sure you want to delete your account?',
-                  style: TextFontStyle.headline18w400CFFFFFFPoppins.copyWith(
-                    color: sheetContext.reacti.textPrimary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                UIHelper.verticalSpace(12.h),
-                Text(
-                  'Once you delete your account, there is no going back. '
-                  'Please be certain.',
-                  style: TextFontStyle.headline14w400C666666Poppins.copyWith(
-                    color: sheetContext.reacti.textSecondary,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                UIHelper.verticalSpace(12.h),
-                Row(
-                  spacing: 12.w,
-                  children: [
-                    Expanded(
-                      child: CustomButton(
-                        onTap: () {
-                          NavigationService.goBack;
-                          _deleteAccount();
-                        },
-                        btnName: 'Delete',
-                        borderRadius: 10.r,
-                      ),
-                    ),
-                    Expanded(
-                      child: InkWell(
-                        onTap: () => NavigationService.goBack,
-                        child: Container(
-                          padding: EdgeInsets.symmetric(vertical: 12.h),
-                          width: double.maxFinite,
-                          decoration: BoxDecoration(
-                            border: Border.all(
-                              width: 1.w,
-                              color: sheetContext.reacti.brandFill,
-                            ),
-                            borderRadius: BorderRadius.circular(12.r),
-                          ),
-                          child: Text(
-                            'Cancel',
-                            style: TextFontStyle.headline16w500CFFFFFFPoppins
-                                .copyWith(
-                                  color: sheetContext.reacti.textPrimary,
-                                ),
-                            textAlign: TextAlign.center,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
+  /// Asks first, then logs out and returns to the login screen.
+  Future<void> _confirmLogout(BuildContext context) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Log out of Reacti?',
+      confirmLabel: 'Log out',
     );
+    if (!confirmed) return;
+    final success = await logoutRx.userLogout().waitingForSuccess();
+    if (success) {
+      NavigationService.navigateToReplacementUntil(Routes.loginScreen);
+    }
   }
 
-  void _deleteAccount() {
-    deleteAccountRx.deleteAccount().waitingForSuccess().then((success) {
-      if (success) {
-        ToastUtil.showSuccessMessage('Account Deleted Successfully');
-        NavigationService.navigateToReplacementUntil(Routes.loginScreen);
-      }
-    });
+  /// Asks first, in the error colour, then deletes the account and returns
+  /// to the login screen.
+  Future<void> _confirmDelete(BuildContext context) async {
+    final confirmed = await confirmAction(
+      context,
+      title: 'Delete your account?',
+      message: 'Once you delete your account, there is no going back.',
+      confirmLabel: 'Delete account',
+      destructive: true,
+    );
+    if (!confirmed) return;
+    final success = await deleteAccountRx.deleteAccount().waitingForSuccess();
+    if (success) {
+      ToastUtil.showSuccessMessage('Your account was deleted');
+      NavigationService.navigateToReplacementUntil(Routes.loginScreen);
+    }
   }
 }

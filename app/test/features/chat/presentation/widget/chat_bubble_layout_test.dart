@@ -21,6 +21,26 @@ BoxDecoration _bubbleOf(WidgetTester tester, String text) {
 }
 
 void main() {
+  // The app is English, so a Hebrew message used to be laid out as
+  // left-to-right text: its full stop on the wrong side, lines on the left.
+  testWidgets('a Hebrew message reads right-to-left, an English one does '
+      'not', (tester) async {
+    Future<TextDirection?> directionOf(String message) async {
+      await pumpInApp(
+        tester,
+        ChatBubbleText(
+          message: message,
+          textColor: Colors.black,
+          meta: const SizedBox(),
+        ),
+      );
+      return tester.widget<Text>(find.text(message)).textDirection;
+    }
+
+    expect(await directionOf('שלום, מה נשמע?'), TextDirection.rtl);
+    expect(await directionOf('Hello'), TextDirection.ltr);
+  });
+
   group('chatBubbleRadius', () {
     testWidgets('a sent bubble has its small tail corner at the bottom right', (
       tester,

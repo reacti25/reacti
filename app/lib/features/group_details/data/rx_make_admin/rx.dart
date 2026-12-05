@@ -54,6 +54,23 @@ class MakeGroupAdminRx extends RxResponseInt<Map> {
     }
   }
 
+  /// Takes the admin role away from member [userId] in group [groupId].
+  ///
+  /// Returns `true` once the response has been emitted, or `false` when
+  /// [handleErrorWithReturn] handles a failure.
+  Future<bool> removeGroupAdmin({
+    required int groupId,
+    required int userId,
+  }) async {
+    try {
+      final data = await api.removeGroupAdmin(groupId: groupId, userId: userId);
+      handleSuccessWithReturn(data);
+      return true;
+    } catch (error) {
+      return handleErrorWithReturn(error);
+    }
+  }
+
   /// Handles a failed request, returning `false` instead of rethrowing.
   ///
   /// On an HTTP 401 the local session is wiped and the user is sent back to

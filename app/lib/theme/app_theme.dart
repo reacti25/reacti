@@ -97,13 +97,22 @@ final class AppTheme {
         shadowColor: c.shadow,
         surfaceTintColor: Colors.transparent,
       ),
+      // One shape family for everything that floats: sheets and dialogs
+      // share a 20 radius, menus 16, so screens stop choosing their own.
       bottomSheetTheme: BottomSheetThemeData(
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        clipBehavior: Clip.antiAlias,
         backgroundColor: c.card,
         elevation: isDark ? 0 : 8,
         shadowColor: c.shadow,
         surfaceTintColor: Colors.transparent,
       ),
       dialogTheme: DialogThemeData(
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(20)),
+        ),
         backgroundColor: c.card,
         elevation: isDark ? 24 : 8,
         shadowColor: c.shadow,
@@ -111,8 +120,27 @@ final class AppTheme {
         contentTextStyle: baseText.bodyMedium,
       ),
       popupMenuTheme: PopupMenuThemeData(
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(16)),
+        ),
         color: c.card,
         textStyle: baseText.bodyMedium,
+      ),
+      // The few screens that still show a stock SnackBar get the look of the
+      // app's toast (ToastUtil): a dark floating capsule with white text.
+      // ponytail: styled here instead of rewriting nine call sites; they sit
+      // at the bottom and have no icon, move them to ToastUtil if that jars.
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: Color(0xFF2C2C2E),
+        contentTextStyle: TextStyle(
+          color: Colors.white,
+          fontSize: 14,
+          fontWeight: FontWeight.w500,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.all(Radius.circular(18)),
+        ),
       ),
       dividerTheme: DividerThemeData(color: c.hairline, space: 1),
       listTileTheme: ListTileThemeData(
@@ -160,6 +188,8 @@ final class AppTheme {
         style: ElevatedButton.styleFrom(
           backgroundColor: c.brandFill,
           foregroundColor: c.onBrandFill,
+          elevation: 0,
+          shape: const StadiumBorder(), // the pill CustomButton already is
         ),
       ),
       textButtonTheme: TextButtonThemeData(
@@ -287,7 +317,8 @@ class ReactiColors extends ThemeExtension<ReactiColors> {
     surfaceVariant: Color(0xFFF1EFEA), // "sunken" — recessed vs the white card
     textPrimary: Color(0xFF161513), // near-black, slight warmth
     textSecondary: Color(0xFF5F5D57), // a true mid-grey, not pale
-    textTertiary: Color(0xFF8B897F),
+    // Small grey text (times, hints) must still pass 4.5:1 on the canvas.
+    textTertiary: Color(0xFF67655E),
     hairline: Color(0xFFDEDCD6), // a touch stronger
     iconPrimary: Color(0xFF1A1A1A),
     brandFill: Color(0xFFDCFC53),
@@ -300,7 +331,7 @@ class ReactiColors extends ThemeExtension<ReactiColors> {
     chatBackground: Color(0xFFE6E3DC),
     avatarPlaceholderBg: Color(0xFFF1EFEA),
     avatarPlaceholderGlyph: Color(0xFF8B897F),
-    error: Color(0xFFD64B3F),
+    error: Color(0xFFB83226), // 4.6:1 on the canvas, 6:1 on a white card
     outline: Color(0xFFC6C8CC),
     // Warm, tinted (not black) shadow of the background colour.
     shadow: Color(0x1A322E24),
@@ -316,7 +347,8 @@ class ReactiColors extends ThemeExtension<ReactiColors> {
     surfaceVariant: Color(0xFF2C2C2E),
     textPrimary: Color(0xFFFFFFFF),
     textSecondary: Color(0xFF8E8E93),
-    textTertiary: Color(0xFF636366),
+    // Lighter than iOS's tertiary grey, which fails 4.5:1 on a dark card.
+    textTertiary: Color(0xFF86868B),
     hairline: Color(0xFF2C2C2E),
     iconPrimary: Color(0xFFFFFFFF),
     brandFill: Color(0xFFDCFC53),
@@ -331,7 +363,7 @@ class ReactiColors extends ThemeExtension<ReactiColors> {
     chatBackground: Color(0xFF000000),
     avatarPlaceholderBg: Color(0xFF2C2C2E),
     avatarPlaceholderGlyph: Color(0xFF8E8E93),
-    error: Color(0xFFD12E34),
+    error: Color(0xFFFF453A), // the bright red dark surfaces need
     // The raised grey: one step above surfaceVariant, for emphasised edges.
     outline: Color(0xFF3A3A3C),
     shadow: Color(0x00000000), // dark stays flat: depth comes from the greys

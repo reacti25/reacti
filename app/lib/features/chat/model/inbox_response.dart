@@ -264,6 +264,10 @@ class Chat {
   /// Client-only upload progress in the range 0.0–1.0.
   double? uploadProgress;
 
+  /// Client-only flag: the send of this optimistic entry failed. It stays in
+  /// the chat, marked "Not sent", until it is sent again.
+  bool? sendFailed;
+
   /// Typed view of the loose [isViewed] flag: whether the recipient has seen
   /// this message. Tolerates every shape the API has used — `true`, `1`,
   /// `"1"` — and treats anything else (including null/missing) as not seen.
@@ -301,6 +305,7 @@ class Chat {
     this.isLocal = false,
     this.localPath,
     this.uploadProgress,
+    this.sendFailed,
   });
 
   /// Returns a copy of this message with the given fields overridden.
@@ -335,6 +340,7 @@ class Chat {
     bool? isLocal,
     String? localPath,
     double? uploadProgress,
+    bool? sendFailed,
   }) => Chat(
     id: id ?? this.id,
     senderId: senderId ?? this.senderId,
@@ -366,6 +372,7 @@ class Chat {
     isLocal: isLocal ?? this.isLocal,
     localPath: localPath ?? this.localPath,
     uploadProgress: uploadProgress ?? this.uploadProgress,
+    sendFailed: sendFailed ?? this.sendFailed,
   );
 
   /// Parses a raw JSON [str] into a [Chat] message.

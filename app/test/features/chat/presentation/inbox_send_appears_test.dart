@@ -95,6 +95,12 @@ class _FakeSendMessageRx extends SendMessageRx {
   final _FakeGetInboxMessageRx _inbox;
   int callCount = 0;
 
+  /// Whether the server saves the message although the call reports failure.
+  bool savesAnyway = true;
+
+  /// Whether the call reports success.
+  bool succeeds = false;
+
   @override
   Future<bool> sendMessage({
     required int id,
@@ -106,9 +112,9 @@ class _FakeSendMessageRx extends SendMessageRx {
     bool oneTime = false,
   }) async {
     callCount++;
-    // The row IS saved server-side even though we report failure.
-    _inbox.serverHasMessage = true;
-    return false;
+    // By default the row IS saved server-side even though we report failure.
+    _inbox.serverHasMessage = savesAnyway || succeeds;
+    return succeeds;
   }
 }
 
@@ -213,6 +219,52 @@ void main() {
       );
     },
   );
+
+  /// Opens the chat with Alice and sends "hello world" from the composer.
+  Future<void> sendHello(WidgetTester tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        const InboxScreen(
+          id: _peerUserId,
+          roomId: _roomId,
+          name: 'Alice',
+          image: '',
+        ),
+      ),
+    );
+    await drainAsync(tester);
+    await tester.enterText(find.byType(TextField).last, 'hello world');
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('composer_send_button')));
+    await drainAsync(tester);
+  }
+
+  // A failed send removed the bubble, and the typed text was already
+  // cleared, so nothing was left to try again.
+  testWidgets('a message that was not sent stays, says so, and a tap sends '
+      'it again', (tester) async {
+    fakeSend.savesAnyway = false;
+    await sendHello(tester);
+
+    expect(find.text('hello world'), findsOneWidget);
+    expect(find.text('Not sent. Tap to retry.'), findsOneWidget);
+
+    fakeSend.succeeds = true;
+    await tester.tap(find.text('Not sent. Tap to retry.'));
+    await drainAsync(tester);
+
+    expect(fakeSend.callCount, 2);
+    expect(find.text('hello world'), findsOneWidget);
+    expect(find.text('Not sent. Tap to retry.'), findsNothing);
+  });
+
+  testWidgets('a message the server saved after all is not offered for a '
+      'retry', (tester) async {
+    await sendHello(tester);
+
+    expect(find.text('hello world'), findsOneWidget);
+    expect(find.text('Not sent. Tap to retry.'), findsNothing);
+  });
 
   testWidgets('typing in the composer does not rebuild the chat screen', (
     tester,

@@ -7,6 +7,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 
 void main() {
+  /// WCAG contrast ratio between two opaque colours.
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (la > lb ? la + 0.05 : lb + 0.05) /
+        (la > lb ? lb + 0.05 : la + 0.05);
+  }
+
+  // Times, hints and error lines were too pale to read in both themes.
+  test('small grey text and the error red pass 4.5:1 on canvas and card', () {
+    for (final c in [ReactiColors.light, ReactiColors.dark]) {
+      for (final ink in [c.textSecondary, c.textTertiary, c.error]) {
+        expect(contrast(ink, c.canvas), greaterThanOrEqualTo(4.5));
+        expect(contrast(ink, c.card), greaterThanOrEqualTo(4.5));
+      }
+    }
+  });
+
+  test('dialogs, sheets and menus share one rounded shape per theme', () {
+    for (final t in [AppTheme.light, AppTheme.dark]) {
+      expect(t.dialogTheme.shape, isA<RoundedRectangleBorder>());
+      expect(t.bottomSheetTheme.shape, isA<RoundedRectangleBorder>());
+      expect(t.popupMenuTheme.shape, isA<RoundedRectangleBorder>());
+    }
+  });
+
   group('AppTheme', () {
     test('dark is a true-black canvas with white content', () {
       final dark = AppTheme.dark;

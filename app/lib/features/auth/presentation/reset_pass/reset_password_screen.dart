@@ -125,7 +125,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
                               .then((success) {
                                 if (success) {
                                   ToastUtil.showSuccessMessage(
-                                    "Password Reset Successfully.",
+                                    "Your password was changed",
                                   );
                                   NavigationService.navigateToReplacementUntil(
                                     Routes.loginScreen,
@@ -159,7 +159,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       isObsecure: provider.isResetNewPassVisible,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Write your new pasword";
+          return "Enter your new password";
         }
         if (value.length < 8) {
           return "Minimum password length is 8";
@@ -194,7 +194,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
       isObsecure: provider.isResetConfNewPassVisible,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Write your new pasword";
+          return "Enter your new password";
         }
         if (value != _passController.text) {
           return "Password and confirm password should be same.";
@@ -224,7 +224,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
               .waitingForSuccess()
               .then((success) {
                 if (success) {
-                  ToastUtil.showSuccessMessage("Password Reset Successfully.");
+                  ToastUtil.showSuccessMessage("Your password was changed");
                   NavigationService.navigateToReplacementUntil(
                     Routes.loginScreen,
                   );

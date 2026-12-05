@@ -39,7 +39,8 @@ class ChatFilterPill extends StatelessWidget {
     final ink = selected ? reacti.onBrandFill : reacti.textPrimary;
     final style = TextStyle(
       fontSize: 15.sp,
-      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+      // A clear weight step, so the state does not rest on the lime alone.
+      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       color: ink,
       height: 1,
     );

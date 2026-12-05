@@ -156,7 +156,7 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
                 .waitingForSuccess()
                 .then((success) {
                   if (success) {
-                    ToastUtil.showSuccessMessage("OTP resend successfully");
+                    ToastUtil.showSuccessMessage("We sent you a new code");
                   }
                 });
             log("Resend Code");

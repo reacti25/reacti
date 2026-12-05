@@ -5,6 +5,7 @@
 library;
 
 import 'package:flutter/material.dart';
+import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../theme/reacti_scale.dart';
@@ -63,7 +64,13 @@ class ChatBubbleText extends StatelessWidget {
       spacing: 8.w,
       runSpacing: 2.h,
       children: [
-        Text(message, style: ReactiType.chatBody.copyWith(color: textColor)),
+        // A Hebrew message reads right-to-left even though the app is
+        // English: punctuation and line starts follow the message.
+        Text(
+          message,
+          textDirection: directionOfText(message),
+          style: ReactiType.chatBody.copyWith(color: textColor),
+        ),
         // Nudged down a hair so the time sits on the text's baseline rather
         // than floating at its centre.
         Padding(padding: EdgeInsets.only(bottom: 1.h), child: meta),

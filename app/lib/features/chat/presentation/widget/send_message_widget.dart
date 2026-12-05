@@ -11,6 +11,7 @@ import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/theme/reacti_scale.dart';
 import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
+import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 
@@ -301,25 +302,37 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
       borderRadius: BorderRadius.circular(ReactiRadius.pill),
       borderSide: BorderSide.none,
     );
-    return TextFormField(
-      controller: widget.messageController,
-      decoration: InputDecoration(
-        filled: true,
-        fillColor: context.reacti.card,
-        suffixIcon: _buildFieldEnd(offerOneTime: offerOneTime),
-        contentPadding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-        hintText: "Message",
-        hintStyle: ReactiType.chatBody.copyWith(
-          color: context.reacti.textSecondary,
-        ),
-        border: pill,
-        enabledBorder: pill,
-        focusedBorder: pill,
-      ),
-      maxLines: 3,
-      minLines: 1,
-      textInputAction: TextInputAction.newline,
-      style: ReactiType.chatBody.copyWith(color: context.reacti.textPrimary),
+    // Rebuilt as the text changes, so Hebrew typed into the box starts on
+    // the right from its first letter.
+    return ValueListenableBuilder<TextEditingValue>(
+      valueListenable: widget.messageController,
+      builder:
+          (context, value, _) => TextFormField(
+            controller: widget.messageController,
+            textDirection: directionOfText(value.text),
+            decoration: InputDecoration(
+              filled: true,
+              fillColor: context.reacti.card,
+              suffixIcon: _buildFieldEnd(offerOneTime: offerOneTime),
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: 16.w,
+                vertical: 12.h,
+              ),
+              hintText: "Message",
+              hintStyle: ReactiType.chatBody.copyWith(
+                color: context.reacti.textSecondary,
+              ),
+              border: pill,
+              enabledBorder: pill,
+              focusedBorder: pill,
+            ),
+            maxLines: 3,
+            minLines: 1,
+            textInputAction: TextInputAction.newline,
+            style: ReactiType.chatBody.copyWith(
+              color: context.reacti.textPrimary,
+            ),
+          ),
     );
   }
 
@@ -614,7 +627,9 @@ class _StagedAttachmentPreview extends StatelessWidget {
           Flexible(
             child: Text(
               isVideo ? '1 video ready to send' : '1 photo ready to send',
-              style: TextFontStyle.headline14w500CFFFFFFPoppins,
+              style: TextFontStyle.headline14w500CFFFFFFPoppins.copyWith(
+                color: context.reacti.textPrimary,
+              ),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),

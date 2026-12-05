@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../../helpers/reduce_motion.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/reacti_scale.dart';
 import 'chat_bubble_layout.dart';
@@ -117,9 +118,9 @@ class SealedMediaCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const _SealGlyph(),
+                      const SealGlyph(),
                       SizedBox(height: 12.h),
-                      _buildOpenLabel(),
+                      _buildOpenLabel(context),
                     ],
                   ),
                 ),
@@ -178,14 +179,15 @@ class SealedMediaCard extends StatelessWidget {
 
   /// The lime pill that says how to open it, as wide as its words (not the
   /// card), with the "1" marker in front for one-time media.
-  Widget _buildOpenLabel() {
+  Widget _buildOpenLabel(BuildContext context) {
     final radius = BorderRadius.circular(ReactiRadius.pill);
     // A band of light crosses the pill once when the card appears, to draw
     // the eye to the one thing to do here. Once, not on a loop: an endless
     // animation would also keep every "wait until the screen is still" test
     // waiting forever.
+    // With Reduce Motion on it starts at its end, where nothing is drawn.
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: reduceMotionOf(context) ? 1 : 0, end: 1),
       duration: sheenDuration,
       curve: Curves.easeInOut,
       builder:
@@ -235,8 +237,12 @@ class SealedMediaCard extends StatelessWidget {
 
 /// The lime seal glyph: a smiling speech bubble on a lime disc with a faint
 /// halo, drawn from the mockup's own SVG so no asset is added.
-class _SealGlyph extends StatelessWidget {
-  const _SealGlyph();
+class SealGlyph extends StatelessWidget {
+  /// Creates the glyph, [size] logical pixels across before scaling.
+  const SealGlyph({super.key, this.size = 44});
+
+  /// The circle's diameter; the mark inside is a little over half of it.
+  final double size;
 
   /// The mockup's seal path, stroked black.
   static const String _svg =
@@ -250,8 +256,8 @@ class _SealGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44.w,
-      height: 44.w,
+      width: size.w,
+      height: size.w,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -259,11 +265,15 @@ class _SealGlyph extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: SealedMediaCard._lime.withValues(alpha: 0.16),
-            spreadRadius: 6,
+            spreadRadius: size * 6 / 44,
           ),
         ],
       ),
-      child: SvgPicture.string(_svg, width: 24.w, height: 24.w),
+      child: SvgPicture.string(
+        _svg,
+        width: (size * 24 / 44).w,
+        height: (size * 24 / 44).w,
+      ),
     );
   }
 }

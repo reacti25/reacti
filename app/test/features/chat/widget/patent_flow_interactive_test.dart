@@ -381,6 +381,42 @@ void main() {
     expect(scale(), 1);
   });
 
+  // Reduce Motion (iPhone) / Remove animations (Android): the photo is simply
+  // there, and the silent recording runs exactly as it does with the zoom.
+  testWidgets('with Reduce Motion on, media opens without a zoom and the '
+      'recording still runs', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 7,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('sealed-media-card')));
+    await drainAsync(tester);
+
+    expect(fakeView.lastId, 7);
+    expect(fakeRecorder.callCount, 1);
+    expect(fakeSend.lastType, 'reaction');
+    expect(find.byType(InboxCustomNetworkImage), findsOneWidget);
+    expect(find.byKey(const Key('opening-zoom')), findsNothing);
+  });
+
   testWidgets('media that was already open does not zoom', (tester) async {
     await tester.pumpWidget(
       _wrap(

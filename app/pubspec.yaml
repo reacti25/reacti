@@ -35,7 +35,6 @@ dependencies:
   flutter_widget_from_html: ^0.17.1
   flutter_contacts: ^2.0.2
   permission_handler: ^12.0.1
-  dropdown_button2: ^3.0.0
   dart_pusher_channels: ^1.2.3
   camera: ^0.12.0+1
   # Mirrors a front-camera photo so it matches the preview (selfie_mirror.dart).
