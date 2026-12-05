@@ -167,7 +167,9 @@ final class EndPoints {
   /// Path for unfriending the user identified by [id].
   static String unfriendUser(int id) => "/friends/unfriend/$id";
 
-  // Report
+  /// Path for reporting the user identified by [id] (reason and optional
+  /// description in the body).
+  static String reportUser(int id) => "/report/user/$id";
 
   /// Path for listing users the current user has blocked.
   static String blockedUserList() => "/block/list";

@@ -162,7 +162,8 @@ final class RouteGenerator {
       Routes.termsRoute => () => const TermsScreen(),
       Routes.changePasswordRoute => () => const ChangePasswordScreen(),
       Routes.createGroupRoute => () => const CreateGroupScreen(),
-      Routes.reportUserRoute => () => ReportScreen(name: arg('name')),
+      Routes.reportUserRoute =>
+        () => ReportScreen(id: arg('id'), name: arg('name')),
       Routes.blockRoute => () => const BlockScreen(),
       Routes.verifyOtpRoute => () => VerifyOtpScreen(email: arg('email')),
       Routes.resetPassScreen =>

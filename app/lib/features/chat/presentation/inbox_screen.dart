@@ -1396,6 +1396,7 @@ class BlockAndReportWidget extends StatelessWidget {
           }
         } else {
           NavigationService.navigateToWithArgs(Routes.reportUserRoute, {
+            'id': widget.id,
             'name': widget.name,
           });
         }

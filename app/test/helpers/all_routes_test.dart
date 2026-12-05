@@ -61,7 +61,7 @@ void main() {
     Routes.termsRoute: (TermsScreen, null),
     Routes.changePasswordRoute: (ChangePasswordScreen, null),
     Routes.createGroupRoute: (CreateGroupScreen, null),
-    Routes.reportUserRoute: (ReportScreen, {'name': 'n'}),
+    Routes.reportUserRoute: (ReportScreen, {'id': 7, 'name': 'n'}),
     Routes.blockRoute: (BlockScreen, null),
     Routes.verifyOtpRoute: (VerifyOtpScreen, {'email': 'a@b.c'}),
     Routes.resetPassScreen: (
