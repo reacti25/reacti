@@ -84,6 +84,9 @@ final class EndPoints {
   /// Path for verifying the OTP sent during password recovery.
   static String verifyForgetPass() => "/verify-otp";
 
+  /// Path for emailing a new sign-up code to a pending registration.
+  static String resendRegisterOtp() => "/resend-register-otp";
+
   /// Path for resending the password-recovery OTP.
   static String resendForgetOtp() => "/resend-otp";
 
