@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+import '../../../../helpers/reduce_motion.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/reacti_scale.dart';
 import 'chat_bubble_layout.dart';
@@ -119,7 +120,7 @@ class SealedMediaCard extends StatelessWidget {
                     children: [
                       const SealGlyph(),
                       SizedBox(height: 12.h),
-                      _buildOpenLabel(),
+                      _buildOpenLabel(context),
                     ],
                   ),
                 ),
@@ -178,14 +179,15 @@ class SealedMediaCard extends StatelessWidget {
 
   /// The lime pill that says how to open it, as wide as its words (not the
   /// card), with the "1" marker in front for one-time media.
-  Widget _buildOpenLabel() {
+  Widget _buildOpenLabel(BuildContext context) {
     final radius = BorderRadius.circular(ReactiRadius.pill);
     // A band of light crosses the pill once when the card appears, to draw
     // the eye to the one thing to do here. Once, not on a loop: an endless
     // animation would also keep every "wait until the screen is still" test
     // waiting forever.
+    // With Reduce Motion on it starts at its end, where nothing is drawn.
     return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
+      tween: Tween(begin: reduceMotionOf(context) ? 1 : 0, end: 1),
       duration: sheenDuration,
       curve: Curves.easeInOut,
       builder:
