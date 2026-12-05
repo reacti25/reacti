@@ -147,12 +147,12 @@ class _DemoReactiScreenState extends State<DemoReactiScreen> {
     });
 
     // If the user denied, skip capture but still show the explanation reveal —
-    // never hard-block. Otherwise run the real 4s silent capture window.
+    // never hard-block. Otherwise run the real silent capture window.
     if (granted) {
       _recTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _recSeconds++);
       });
-      // Reuse the patent flow's recorder (default 4s). It captures locally and
+      // Reuse the patent flow's recorder (default length). It captures locally and
       // returns a file; it does NOT upload. We never send it anywhere.
       _reaction = await reactionRecorder.record();
       _recTimer?.cancel();

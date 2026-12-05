@@ -11,8 +11,15 @@ const List<String> _months = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-/// How a calendar [day] reads on a pill, seen from [now]: "Today",
-/// "Yesterday", "12 Nov" within this year, "12 Nov 2025" otherwise.
+/// Weekday names for [dayLabel], Monday first like [DateTime.weekday].
+const List<String> _weekdays = [
+  'Monday', 'Tuesday', 'Wednesday', 'Thursday', //
+  'Friday', 'Saturday', 'Sunday',
+];
+
+/// How a calendar [day] reads on a pill, seen from [now], the way WhatsApp
+/// names days: "Today", "Yesterday", the weekday name for the rest of the
+/// past week, then "12 Nov" within this year and "12 Nov 2025" otherwise.
 ///
 /// Both are compared as local dates, the way the reader's own calendar
 /// counts days.
@@ -22,8 +29,24 @@ String dayLabel(DateTime day, {required DateTime now}) {
   final daysAgo = today.difference(d).inDays;
   if (daysAgo == 0) return 'Today';
   if (daysAgo == 1) return 'Yesterday';
+  if (daysAgo > 1 && daysAgo < 7) return _weekdays[d.weekday - 1];
   final date = '${d.day} ${_months[d.month - 1]}';
   return d.year == today.year ? date : '$date ${d.year}';
+}
+
+/// The clock time a message sent at [sentAt] shows in its corner ("13:05" or
+/// "1:05 PM", following the phone's 12 or 24 hour setting), as WhatsApp does,
+/// instead of a "53 minutes ago" that goes stale while the chat is open.
+///
+/// [fallback] is shown for a message that carries no send time (one still
+/// being sent, or one from a server that does not send times).
+String clockTime(
+  BuildContext context,
+  DateTime? sentAt, {
+  String fallback = '',
+}) {
+  if (sentAt == null) return fallback;
+  return TimeOfDay.fromDateTime(sentAt.toLocal()).format(context);
 }
 
 /// The label of the pill to draw above a message sent at [current], or null

@@ -48,20 +48,49 @@ void main() {
     expect(find.text('18:41'), findsOneWidget);
   });
 
+  testWidgets('the circle is round, and shrinks to fit a narrow column', (
+    tester,
+  ) async {
+    const bubble = ReturnedReactionBubble(
+      name: 'Maya',
+      subtitle: '18:41',
+      video: clip,
+    );
+    await pumpInApp(tester, bubble);
+    final wide = tester.getSize(find.byKey(const Key('clip')));
+    expect(wide.width, wide.height);
+
+    // A group's reaction cluster gives the bubble less room than the circle
+    // would like: it gets smaller, never oval, never cut off.
+    await pumpInApp(tester, const SizedBox(width: 150, child: bubble));
+    final narrow = tester.getSize(find.byKey(const Key('clip')));
+    expect(narrow.width, narrow.height);
+    expect(narrow.width, lessThan(wide.width));
+    expect(
+      tester.getSize(find.byKey(const Key('reaction-ring'))).width,
+      lessThanOrEqualTo(150),
+    );
+  });
+
   testWidgets('"Replay" calls back, full screen calls back', (tester) async {
     var replays = 0;
     var fullScreens = 0;
+    // Scrollable: on the small test screen the buttons sit below the circle,
+    // as they would under the fold in a real thread.
     await pumpInApp(
       tester,
-      ReturnedReactionBubble(
-        name: 'Maya',
-        subtitle: '18:41',
-        video: clip,
-        onReplay: () => replays++,
-        onFullScreen: () => fullScreens++,
+      SingleChildScrollView(
+        child: ReturnedReactionBubble(
+          name: 'Maya',
+          subtitle: '18:41',
+          video: clip,
+          onReplay: () => replays++,
+          onFullScreen: () => fullScreens++,
+        ),
       ),
     );
 
+    await tester.ensureVisible(find.text('Replay'));
     await tester.tap(find.text('Replay'));
     await tester.tap(find.byKey(const Key('reaction-full-screen')));
 

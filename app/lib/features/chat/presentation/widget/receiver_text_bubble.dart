@@ -22,10 +22,16 @@ class ReceiverTextBubble extends StatelessWidget {
     required this.hasFile,
     this.time,
     this.isEdited = false,
+    this.senderName,
   });
 
   /// Whether the sender has edited this message (shows an "edited" label).
   final bool isEdited;
+
+  /// The sender's name, drawn above the text in the accent colour. Given on
+  /// the bubble that opens a run of messages in a group, as WhatsApp names
+  /// the sender there; null everywhere else.
+  final String? senderName;
 
   /// Text body of the received message.
   final String message;
@@ -47,14 +53,35 @@ class ReceiverTextBubble extends StatelessWidget {
         color: context.reacti.bubbleIn,
         borderRadius: chatBubbleRadius(outgoing: false),
       ),
-      child: ChatBubbleText(
-        message: message,
-        textColor: onBubble,
-        meta: ChatBubbleMeta(
-          time: time,
-          isEdited: isEdited,
-          color: onBubble.withValues(alpha: 0.6),
-        ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (senderName != null && senderName!.trim().isNotEmpty)
+            Padding(
+              padding: EdgeInsets.only(bottom: 2.h),
+              child: Text(
+                senderName!.trim(),
+                key: const Key('bubble-sender-name'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.5.sp,
+                  fontWeight: FontWeight.w600,
+                  color: context.reacti.brandAccent,
+                ),
+              ),
+            ),
+          ChatBubbleText(
+            message: message,
+            textColor: onBubble,
+            meta: ChatBubbleMeta(
+              time: time,
+              isEdited: isEdited,
+              color: onBubble.withValues(alpha: 0.6),
+            ),
+          ),
+        ],
       ),
     );
   }

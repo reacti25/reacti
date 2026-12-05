@@ -764,7 +764,11 @@ class _InboxScreenState extends State<InboxScreen>
                                     ),
                                     isBlur: data.isBlurred,
                                     message: data.text ?? "",
-                                    time: data.humanizeDate ?? "",
+                                    time: clockTime(
+                                      context,
+                                      data.sentAtUtc,
+                                      fallback: "${data.humanizeDate ?? ""}",
+                                    ),
                                     file: data.file ?? "",
                                     mediaType: data.mediaType ?? "",
                                     // Without this the bubble can't tell a reaction
@@ -816,7 +820,11 @@ class _InboxScreenState extends State<InboxScreen>
                                     avatar: data.sender?.avatar ?? "",
                                     firstName: data.sender?.firstName,
                                     lastName: data.sender?.lastName,
-                                    time: data.humanizeDate ?? "",
+                                    time: clockTime(
+                                      context,
+                                      data.sentAtUtc,
+                                      fallback: "${data.humanizeDate ?? ""}",
+                                    ),
                                     file: data.file,
                                     fileType: data.mediaType,
                                     // Needed so a received reaction is recognised as

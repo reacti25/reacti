@@ -101,6 +101,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     this.isEdited = false,
     this.isForwarded = false,
     this.closeToNext = false,
+    this.startsRun = true,
     this.oneTime = false,
     this.oneTimeErased = false,
     this.oneTimeTrace,
@@ -132,10 +133,18 @@ class ReceiverMessageWidget extends StatefulWidget {
   final bool isForwarded;
 
   /// Whether the next message in the thread is from the same person on the
-  /// same day. The bubble then sits close to it and leaves the
+  /// same day. The bubble then sits close to it and, in a group, leaves the
   /// avatar to the last bubble of the run, so a run of messages reads
   /// as one group.
   final bool closeToNext;
+
+  /// How long media takes to grow into place when it is opened.
+  static const Duration openingZoom = Duration(milliseconds: 250);
+
+  /// Whether the message before this one is from someone else (or another
+  /// day), so this bubble opens a run. In a group only the bubble that opens
+  /// a run names its sender, as WhatsApp does.
+  final bool startsRun;
 
   /// Whether the bubble is the current target of a reply jump (tinted).
   final bool isHighlighted;
@@ -518,9 +527,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
 
   /// How long the reaction to a photo is recorded, which is also how long a
   /// one-time photo stays open ([_closeOneTime]).
-  static const Duration _photoReactionLength = Duration(seconds: 4);
+  static const Duration _photoReactionLength = ReactionRecorder.photoLength;
 
-  /// Records the silent 4-second front-camera reaction. Delegates to
+  /// Records the silent front-camera reaction (5 seconds for a photo).
+  /// Delegates to
   /// the global [reactionRecorder] so the camera dependency can be
   /// swapped out in tests (see
   /// `app/test/features/chat/widget/patent_flow_interactive_test.dart`).
@@ -1009,7 +1019,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                   children: [
                     /// 🟢 Message + File bubble
                     Padding(
-                      padding: EdgeInsets.only(left: 38.w),
+                      // Room for the sender's picture, in a group only.
+                      padding: EdgeInsets.only(left: widget.isGroup ? 38.w : 0),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1040,14 +1051,22 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                               time: widget.time,
                               hasFile: hasFile,
                               isEdited: widget.isEdited,
+                              // A text that opens a run in a group names
+                              // its sender (a caption under media does not).
+                              senderName:
+                                  widget.isGroup && widget.startsRun && !hasFile
+                                      ? widget.firstName
+                                      : null,
                             ),
                         ],
                       ),
                     ),
 
-                    // One avatar per run of messages, beside its last
+                    // As in WhatsApp: no picture beside a message in a
+                    // one-to-one chat (the top bar says who it is), and in a
+                    // group one picture per run of messages, beside its last
                     // bubble; the others keep the indent so they line up.
-                    if (!widget.closeToNext)
+                    if (widget.isGroup && !widget.closeToNext)
                       Positioned(
                         bottom: 0,
                         left: 0,
@@ -1074,6 +1093,28 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// image/video/reaction media shows the tappable blur placeholder, and
   /// unblurred media shows the image or video player. [file] is the media
   /// URL; returns an empty box when nothing matches.
+  /// [media] growing into place when this bubble has just opened it, the way
+  /// a photo zooms out of its bubble in WhatsApp. Media that was already open
+  /// (the chat was scrolled, or reopened) is returned as it is.
+  ///
+  /// Scale only, never opacity: the media is fully visible from its first
+  /// frame, so what the viewer sees and when the silent recording starts
+  /// (the first painted frame, [_onMediaVisible]) are exactly as before. The
+  /// animation wraps the drawing and takes no part in the flow.
+  Widget _withOpeningZoom(Widget media) {
+    if (_unblurAt == null) return media;
+    return TweenAnimationBuilder<double>(
+      key: const Key('opening-zoom'),
+      tween: Tween(begin: 0.9, end: 1),
+      duration: ReceiverMessageWidget.openingZoom,
+      curve: Curves.easeOutCubic,
+      builder:
+          (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+      child: media,
+    );
+  }
+
   Widget _buildFilePreview(BuildContext context, String file) {
     if (_isSpent) {
       return OneTimeNotice(
@@ -1099,11 +1140,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     }
 
     if (widget.fileType == 'image') {
-      return _buildImageMedia();
+      return _withOpeningZoom(_buildImageMedia());
     } else if (widget.fileType == 'video' ||
         widget.fileType == 'reaction' ||
         widget.messageType == 'reaction') {
-      return _buildVideoMedia();
+      return _withOpeningZoom(_buildVideoMedia());
     }
     return const SizedBox.shrink();
   }
@@ -1500,10 +1541,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       child: SealedMediaCard(
         mediaKind: widget.fileType ?? widget.messageType,
         oneTime: widget.oneTime,
-        isGroup: widget.isGroup,
         firstName: widget.firstName,
-        lastName: widget.lastName,
-        avatar: widget.avatar,
+        showName: widget.isGroup && widget.startsRun,
         time: widget.time,
       ),
     );

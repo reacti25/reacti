@@ -40,8 +40,11 @@ class ReturnedReactionBubble extends StatelessWidget {
     this.trailing,
   });
 
-  /// Diameter of the circle, before `.w` scaling.
-  static const double circleSize = 200;
+  /// Largest diameter of the circle, before `.w` scaling. The reaction is
+  /// the point of the app, so it fills the bubble column of a one-to-one
+  /// chat; where the column is narrower (a group's reaction cluster) the
+  /// circle shrinks to fit and stays round.
+  static const double circleSize = 232;
 
   /// The reactor's first name.
   final String? name;
@@ -254,9 +257,11 @@ class _RingedCircle extends StatelessWidget {
         ],
       ),
       child: ClipOval(
-        child: SizedBox.square(
-          dimension: ReturnedReactionBubble.circleSize.w,
-          child: child,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxWidth: ReturnedReactionBubble.circleSize.w,
+          ),
+          child: AspectRatio(aspectRatio: 1, child: child),
         ),
       ),
     );

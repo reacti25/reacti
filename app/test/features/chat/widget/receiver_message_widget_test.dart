@@ -91,10 +91,12 @@ ReceiverMessageWidget _build({
   bool oneTime = false,
   ReplyTo? replyTo,
   bool closeToNext = false,
+  bool startsRun = true,
 }) {
   return ReceiverMessageWidget(
     replyTo: replyTo,
     closeToNext: closeToNext,
+    startsRun: startsRun,
     message: message,
     avatar: '',
     firstName: firstName,
@@ -130,24 +132,67 @@ void main() {
     expect(find.text('hello world'), findsOneWidget);
   });
 
-  testWidgets('shows the avatar on a bubble that ends a run of messages', (
+  testWidgets('in a group, shows the avatar on a bubble that ends a run', (
     tester,
   ) async {
-    await tester.pumpWidget(_wrap(_build(message: 'last one')));
+    await tester.pumpWidget(_wrap(_build(message: 'last one', isGroup: true)));
     await tester.pump();
 
     expect(find.byType(AvatarCircle), findsOneWidget);
   });
 
+  testWidgets('in a group, the text that opens a run names its sender', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(_build(message: 'hi all', isGroup: true, firstName: 'Maya')),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('bubble-sender-name')), findsOneWidget);
+    expect(find.text('Maya'), findsOneWidget);
+
+    // The next message of the same run does not repeat it.
+    await tester.pumpWidget(
+      _wrap(
+        _build(
+          message: 'hi all',
+          isGroup: true,
+          firstName: 'Maya',
+          startsRun: false,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('bubble-sender-name')), findsNothing);
+  });
+
+  testWidgets('a one-to-one text never names its sender', (tester) async {
+    await tester.pumpWidget(_wrap(_build(message: 'hi', firstName: 'Maya')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('bubble-sender-name')), findsNothing);
+  });
+
+  testWidgets('in a one-to-one chat there is no avatar beside a message', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(_build(message: 'hello')));
+    await tester.pump();
+
+    expect(find.byType(AvatarCircle), findsNothing);
+  });
+
   testWidgets('a bubble close to the next one has no avatar and a small gap', (
     tester,
   ) async {
-    await tester.pumpWidget(_wrap(_build(message: 'first of two')));
+    await tester.pumpWidget(
+      _wrap(_build(message: 'first of two', isGroup: true)),
+    );
     await tester.pump();
     final apart = tester.getSize(find.byType(ReceiverMessageWidget)).height;
 
     await tester.pumpWidget(
-      _wrap(_build(message: 'first of two', closeToNext: true)),
+      _wrap(_build(message: 'first of two', isGroup: true, closeToNext: true)),
     );
     await tester.pump();
 
@@ -236,7 +281,7 @@ void main() {
       expect(find.byType(BackdropFilter), findsNothing);
     });
 
-    testWidgets('says "Tap to open" and who the reaction goes to', (
+    testWidgets('says "Tap to open" and nothing about the reaction', (
       tester,
     ) async {
       await tester.pumpWidget(_wrap(sealedPhoto(), theme: AppTheme.dark));
@@ -244,24 +289,40 @@ void main() {
 
       expect(find.text('Tap to open'), findsOneWidget);
       expect(find.text('Sealed photo'), findsNothing);
-      expect(find.text('Maya'), findsOneWidget);
-      expect(find.byIcon(Icons.photo_camera_outlined), findsOneWidget);
-      expect(
-        find.text('Your reaction will be shared with Maya'),
-        findsOneWidget,
-      );
+      // One-to-one: the top bar names the sender, the card does not.
+      expect(find.text('Maya'), findsNothing);
+      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+      expect(find.textContaining('Your reaction'), findsNothing);
     });
 
-    testWidgets('in a group the reaction is shared with the group', (
-      tester,
-    ) async {
+    testWidgets('a group card names its sender and says nothing about the '
+        'reaction either', (tester) async {
       await tester.pumpWidget(_wrap(sealedPhoto(isGroup: true)));
       await tester.pump();
 
-      expect(
-        find.text('Your reaction will be shared with the group'),
-        findsOneWidget,
+      expect(find.byKey(const Key('sealed-card-name')), findsOneWidget);
+      expect(find.text('Maya'), findsOneWidget);
+      expect(find.textContaining('Your reaction'), findsNothing);
+    });
+
+    testWidgets('a group card that carries on a run does not repeat the name', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: 'https://example.invalid/photo.jpg',
+            fileType: 'image',
+            isBlurred: true,
+            firstName: 'Maya',
+            isGroup: true,
+            startsRun: false,
+          ),
+        ),
       );
+      await tester.pump();
+
+      expect(find.byKey(const Key('sealed-card-name')), findsNothing);
     });
 
     testWidgets('one-time media keeps its "1" and says "Tap to view once"', (
@@ -282,13 +343,12 @@ void main() {
 
       expect(
         find.bySemanticsLabel(
-          RegExp(
-            r'Sealed photo from Maya\. Tap to open\. '
-            r'Your reaction will be shared with Maya\.',
-          ),
+          RegExp(r'Sealed photo from Maya\. Tap to open\.'),
         ),
         findsOneWidget,
       );
+      // Spoken or shown, the card never mentions the reaction.
+      expect(find.bySemanticsLabel(RegExp('reaction')), findsNothing);
       handle.dispose();
     });
 

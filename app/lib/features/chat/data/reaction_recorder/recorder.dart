@@ -12,7 +12,7 @@
 //   1. ask the camera plugin for available cameras
 //   2. pick the front camera (see [pickReactionCamera])
 //   3. initialise + startVideoRecording
-//   4. wait `duration` (default 4s)
+//   4. wait `duration` (default [ReactionRecorder.photoLength])
 //   5. stopVideoRecording, return the file
 //
 // Re-entry is guarded by `_isRecording` — a second tap while the first
@@ -61,6 +61,11 @@ class ReactionRecorder {
   /// the `reaction_recorded` failure reason.
   String? lastFailureReason;
 
+  /// How long the reaction to a photo is recorded: 5 seconds, the same as
+  /// the shortest reaction to a video. A one-time photo stays open for
+  /// exactly this long, so this one value sets both.
+  static const Duration photoLength = Duration(seconds: 5);
+
   /// Records a short front-camera clip and returns the resulting file.
   ///
   /// Returns `null` if:
@@ -68,11 +73,11 @@ class ReactionRecorder {
   ///   - a recording is already in progress
   ///   - anything in the camera plugin throws (logged, swallowed)
   ///
-  /// [duration] is exposed for tests so they don't have to wait the
-  /// production 4 seconds.
+  /// [minDuration] and [maxDuration] default to [photoLength]; they are
+  /// exposed for a video's longer window and so tests need not wait.
   Future<XFile?> record({
-    Duration minDuration = const Duration(seconds: 4),
-    Duration maxDuration = const Duration(seconds: 4),
+    Duration minDuration = photoLength,
+    Duration maxDuration = photoLength,
     Future<void>? stopEarly,
   }) async {
     if (_isRecording) return null;

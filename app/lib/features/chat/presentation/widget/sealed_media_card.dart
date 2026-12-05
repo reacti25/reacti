@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-import '../../../../common_widget/avatar_circle.dart';
 import '../../../../theme/app_theme.dart';
 import '../../../../theme/reacti_scale.dart';
 import 'chat_bubble_layout.dart';
@@ -14,12 +13,15 @@ import 'one_time_notice.dart';
 ///
 /// **It never shows the media.** No thumbnail, no blur, no glimpse: the owner
 /// decided a sealed photo stays completely sealed until it is opened. The
-/// card only says who sent it and how to open it: the sender's avatar and
-/// name, the lime seal glyph, a lime "Tap to open" pill ("Tap to view once"
-/// for one-time media, with its "1" marker), and a camera line saying who the
-/// reaction will be shared with. It carries no "Sealed photo" title: a sealed
-/// card is the whole point of the app and needs no caption (the words stay
-/// in the screen-reader label only).
+/// card only says how to open it: the lime seal glyph and a lime "Tap to
+/// open" pill ("Tap to view once" for one-time media, with its "1" marker),
+/// with the send time in the bottom corner and, in a group, the sender's
+/// name in the top corner. It carries no "Sealed photo"
+/// title: a sealed card is the whole point of the app and needs no caption
+/// (the words stay in the screen-reader label only). It also says nothing
+/// about the reaction: the owner does not want the viewer reminded of the
+/// camera at the moment of opening, so the reaction stays natural (the
+/// welcome screens and the walkthrough explain it beforehand).
 ///
 /// Pure drawing. The tap that opens the media (and drives `mark-viewed` and
 /// the silent reaction recording) belongs to the `InkWell` around this card
@@ -28,17 +30,15 @@ class SealedMediaCard extends StatelessWidget {
   /// Creates the sealed card.
   ///
   /// [mediaKind] is the message's media kind (`image`, `video` or
-  /// `reaction`), [oneTime] whether it opens once, [isGroup] whether it was
-  /// sent to a group. [firstName], [lastName] and [avatar] describe the
-  /// sender; [time] is the send time shown in the corner.
+  /// `reaction`) and [oneTime] whether it opens once. [firstName] is the
+  /// sender, drawn on the card only when [showName] (a group); [time] is the
+  /// send time shown in the bottom corner.
   const SealedMediaCard({
     super.key,
     required this.mediaKind,
     required this.oneTime,
-    required this.isGroup,
     this.firstName,
-    this.lastName,
-    this.avatar,
+    this.showName = false,
     this.time,
   });
 
@@ -57,17 +57,15 @@ class SealedMediaCard extends StatelessWidget {
   /// Whether this is one-time media.
   final bool oneTime;
 
-  /// Whether it was sent to a group (the reaction goes to the group).
-  final bool isGroup;
-
-  /// Sender's first name; used in the header and the camera line.
+  /// Sender's first name: spoken to screen readers, and drawn in the top
+  /// corner when [showName].
   final String? firstName;
 
-  /// Sender's last name, for the avatar initials.
-  final String? lastName;
-
-  /// Sender's avatar URL.
-  final String? avatar;
+  /// Whether the card names its sender. True on the card that opens a run of
+  /// messages in a group, where the name says whose they are, as WhatsApp puts the name inside a group bubble. False in
+  /// a one-to-one chat, where the top bar already says who it is from. The
+  /// sender's picture is never on the card: it sits beside it.
+  final bool showName;
 
   /// Human-readable send time.
   final String? time;
@@ -110,17 +108,47 @@ class SealedMediaCard extends StatelessWidget {
           child: Stack(
             children: [
               const Positioned.fill(child: _SealedBackdrop()),
-              Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _buildHeader(),
-                  SizedBox(height: 14.h),
-                  const _SealGlyph(),
-                  SizedBox(height: 14.h),
-                  _buildOpenLabel(),
-                  SizedBox(height: 14.h),
-                  _buildReactionLine(),
-                ],
+              // The glyph and the pill, centred. The bottom gap leaves a
+              // line for the time, which sits in the corner under the pill
+              // like the time of any bubble.
+              Padding(
+                padding: EdgeInsets.fromLTRB(12.w, 14.h, 12.w, 27.h),
+                child: Center(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const _SealGlyph(),
+                      SizedBox(height: 12.h),
+                      _buildOpenLabel(),
+                    ],
+                  ),
+                ),
+              ),
+              if (showName && _name.isNotEmpty)
+                PositionedDirectional(
+                  top: 9.h,
+                  start: 12.w,
+                  // Narrow enough to stay clear of the centred glyph.
+                  width: 78.w,
+                  child: Text(
+                    _name,
+                    key: const Key('sealed-card-name'),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12.5.sp,
+                      fontWeight: FontWeight.w600,
+                      color: _lime,
+                    ),
+                  ),
+                ),
+              PositionedDirectional(
+                bottom: 7.h,
+                end: 11.w,
+                child: Text(
+                  time ?? '',
+                  style: TextStyle(fontSize: 11.sp, color: _muted),
+                ),
               ),
             ],
           ),
@@ -137,52 +165,15 @@ class SealedMediaCard extends StatelessWidget {
     _ => 'Sealed photo',
   };
 
-  /// Who the viewer's reaction goes to, as the camera line says it.
-  String get reactionLine {
-    if (isGroup) return 'Your reaction will be shared with the group';
-    final name = firstName?.trim() ?? '';
-    return name.isEmpty
-        ? 'Your reaction will be shared with the sender'
-        : 'Your reaction will be shared with $name';
-  }
+  /// The sender's first name, trimmed; empty when there is none.
+  String get _name => firstName?.trim() ?? '';
 
   /// One spoken sentence for screen readers, since the visual parts are
   /// excluded from semantics as a single button.
   String get _semanticLabel {
-    final from = (firstName?.trim() ?? '').isEmpty ? '' : ' from $firstName';
+    final from = _name.isEmpty ? '' : ' from $_name';
     final open = oneTime ? openOnceLabel : openLabel;
-    return '$_title$from. $open. $reactionLine.';
-  }
-
-  /// Sender avatar and name on the left, send time on the right.
-  Widget _buildHeader() {
-    return Padding(
-      padding: EdgeInsets.fromLTRB(10.w, 9.h, 10.w, 0),
-      child: Row(
-        children: [
-          AvatarCircle(
-            url: avatar,
-            firstName: firstName,
-            lastName: lastName,
-            size: 22.w,
-          ),
-          SizedBox(width: 6.w),
-          Expanded(
-            child: Text(
-              firstName ?? '',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 13.sp,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-          ),
-          Text(time ?? '', style: TextStyle(fontSize: 11.sp, color: _muted)),
-        ],
-      ),
-    );
+    return '$_title$from. $open.';
   }
 
   /// The lime pill that says how to open it, as wide as its words (not the
@@ -240,31 +231,6 @@ class SealedMediaCard extends StatelessWidget {
       ),
     );
   }
-
-  /// The strip along the bottom: a camera icon and who the reaction goes to.
-  Widget _buildReactionLine() {
-    return Container(
-      width: double.infinity,
-      color: Colors.black.withValues(alpha: 0.55),
-      padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 9.h),
-      child: Row(
-        spacing: 7.w,
-        children: [
-          Icon(Icons.photo_camera_outlined, size: 16.sp, color: Colors.white),
-          Expanded(
-            child: Text(
-              reactionLine,
-              style: TextStyle(
-                fontSize: 12.5.sp,
-                fontWeight: FontWeight.w500,
-                color: Colors.white,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 /// The lime seal glyph: a smiling speech bubble on a lime disc with a faint
@@ -284,8 +250,8 @@ class _SealGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 48.w,
-      height: 48.w,
+      width: 44.w,
+      height: 44.w,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -297,7 +263,7 @@ class _SealGlyph extends StatelessWidget {
           ),
         ],
       ),
-      child: SvgPicture.string(_svg, width: 26.w, height: 26.w),
+      child: SvgPicture.string(_svg, width: 24.w, height: 24.w),
     );
   }
 }

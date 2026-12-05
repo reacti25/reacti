@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -27,10 +28,13 @@ import '../../../common_widget/load_error_retry.dart';
 import '../../../helpers/di.dart';
 import '../../../networks/auth_token_store.dart';
 import '../../../networks/api_access.dart';
+import '../../group_details/model/group_details_response.dart'
+    show GroupDetailsResponse;
 import 'forward_picker_screen.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
 import 'widget/chat_app_bar_title.dart';
+import 'widget/chat_bubble_layout.dart';
 import 'widget/day_pill.dart';
 import 'widget/chat_reply_banner.dart';
 import 'widget/delete_choice_sheet.dart';
@@ -601,6 +605,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     // count clears on return. Fire-and-forget — never blocks opening the group.
     GroupMarkReadApi.instance.markRead(widget.roomId);
 
+    // The member names for the title line. Fire-and-forget: a failure only
+    // leaves the title without its second line.
+    unawaited(groupDetailsRx.getGroupDetails(id: widget.roomId));
+
     _scrollController.addListener(_scrollListener);
   }
 
@@ -839,7 +847,15 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   /// with the full reaction / reply / menu wiring. Inside a cluster the
   /// reply quote is dropped ([inCluster]): the frame already shows which
   /// media the reaction answers.
-  Widget _buildBubble(Message data, {bool inCluster = false}) {
+  /// [closeToNext] draws it close to the next message, as part of a run
+  /// from one member; [startsRun] says it opens such a run (and so names
+  /// its sender).
+  Widget _buildBubble(
+    Message data, {
+    bool inCluster = false,
+    bool closeToNext = false,
+    bool startsRun = true,
+  }) {
     final isMine = data.sender?.id == appData.read(kKeyUserId);
     if (!isMine) {
       // Seal-integrity signal for received media (group);
@@ -857,13 +873,18 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         ? SenderMessageWidget(
           key: _messageKeys.putIfAbsent(data.id ?? 0, () => GlobalKey()),
           message: data.text ?? "",
-          time: data.createdAt ?? "",
+          time: clockTime(
+            context,
+            data.sentAtUtc,
+            fallback: data.createdAt ?? "",
+          ),
           file: data.file ?? "",
           mediaType: data.mediaType,
           messageType: data.messageType,
           messageId: data.id ?? 0,
           isEdited: data.isEdited == true,
           isForwarded: data.isForwarded == true,
+          closeToNext: closeToNext,
           onLongPress: (position) {
             _showMessageMenu(context, position, data, isMine: true);
           },
@@ -892,7 +913,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           avatar: data.sender?.avatar ?? "",
           firstName: data.sender?.firstName,
           lastName: data.sender?.lastName,
-          time: data.createdAt ?? "",
+          time: clockTime(
+            context,
+            data.sentAtUtc,
+            fallback: data.createdAt ?? "",
+          ),
           file: data.file,
           fileType: data.mediaType,
           messageType: data.messageType,
@@ -988,6 +1013,8 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           onReply: () => _replyToMessage(data),
           isEdited: data.isEdited == true,
           isForwarded: data.isForwarded == true,
+          closeToNext: closeToNext,
+          startsRun: startsRun,
           onLongPress: (position) {
             _showMessageMenu(context, position, data, isMine: false);
           },
@@ -1055,10 +1082,35 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                   }
                 });
           },
-          child: ChatAppBarTitle(
-            name: widget.name,
-            imageUrl: widget.groupImage,
-            isGroup: true,
+          // The member names under the title come from the group details,
+          // fetched once on open. Until they arrive, or if that fails, the
+          // title shows the name alone.
+          child: StreamBuilder(
+            stream: groupDetailsRx.getGroupDetailsStream,
+            builder: (context, snapshot) {
+              final data = snapshot.data;
+              final group =
+                  data is GroupDetailsResponse ? data.data?.group : null;
+              return ChatAppBarTitle(
+                name: widget.name,
+                imageUrl: widget.groupImage,
+                isGroup: true,
+                // The shared stream replays the last group looked at, so
+                // only this group's own details count.
+                subtitle:
+                    group?.id == widget.roomId
+                        ? groupMemberLine(
+                          (group?.members ?? const []).map(
+                            (m) => (
+                              id: m.user?.id,
+                              firstName: m.user?.firstName,
+                            ),
+                          ),
+                          myId: appData.read(kKeyUserId),
+                        )
+                        : null,
+              );
+            },
           ),
         ),
         centerTitle: true,
@@ -1163,7 +1215,38 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                                     : null,
                           );
                           if (row.reactions.isEmpty && !reactionsLocked) {
-                            return dated(_buildBubble(data));
+                            // A plain message followed by another from the
+                            // same member on the same day sits close to it
+                            // (the next row is one slot down the reversed
+                            // list). A framed cluster never joins a run.
+                            final newer =
+                                index > 0 ? rows[index - 1].message : null;
+                            // The row before it, when that is a plain
+                            // message too: the same member there means this
+                            // one carries on a run and needs no name.
+                            final older =
+                                index + 1 < rows.length &&
+                                        rows[index + 1].reactions.isEmpty
+                                    ? rows[index + 1].message
+                                    : null;
+                            return dated(
+                              _buildBubble(
+                                data,
+                                startsRun:
+                                    !closesRun(
+                                      senderId: older?.sender?.id,
+                                      sentAt: older?.sentAtUtc,
+                                      newerSenderId: data.sender?.id,
+                                      newerSentAt: data.sentAtUtc,
+                                    ),
+                                closeToNext: closesRun(
+                                  senderId: data.sender?.id,
+                                  sentAt: data.sentAtUtc,
+                                  newerSenderId: newer?.sender?.id,
+                                  newerSentAt: newer?.sentAtUtc,
+                                ),
+                              ),
+                            );
                           }
                           // A media with reactions (or reactions waiting)
                           // renders as one framed cluster: the original on
