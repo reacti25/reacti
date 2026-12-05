@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../common_widget/inbox_custom_network_image.dart';
@@ -70,6 +71,7 @@ class ReceiverReplyQuote extends StatelessWidget {
               if (replyTo?.text != null && replyTo!.text!.isNotEmpty)
                 Text(
                   replyTo!.text!,
+                  textDirection: directionOfText(replyTo!.text!),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(

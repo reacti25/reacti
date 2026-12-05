@@ -112,6 +112,21 @@ void main() {
   }
 
   // The label was white on the white composer card in light mode.
+  testWidgets('Hebrew typed into the box starts on the right', (tester) async {
+    await tester.pumpWidget(_wrap(composer()));
+    TextDirection? direction() =>
+        tester.widget<TextField>(find.byType(TextField)).textDirection;
+    expect(direction(), TextDirection.ltr);
+
+    await tester.enterText(find.byType(TextField), 'שלום');
+    await tester.pump();
+    expect(direction(), TextDirection.rtl);
+
+    await tester.enterText(find.byType(TextField), 'Hi');
+    await tester.pump();
+    expect(direction(), TextDirection.ltr);
+  });
+
   testWidgets('the staged attachment label is readable in light mode', (
     tester,
   ) async {
