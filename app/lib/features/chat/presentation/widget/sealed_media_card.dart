@@ -117,7 +117,7 @@ class SealedMediaCard extends StatelessWidget {
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      const _SealGlyph(),
+                      const SealGlyph(),
                       SizedBox(height: 12.h),
                       _buildOpenLabel(),
                     ],
@@ -235,8 +235,12 @@ class SealedMediaCard extends StatelessWidget {
 
 /// The lime seal glyph: a smiling speech bubble on a lime disc with a faint
 /// halo, drawn from the mockup's own SVG so no asset is added.
-class _SealGlyph extends StatelessWidget {
-  const _SealGlyph();
+class SealGlyph extends StatelessWidget {
+  /// Creates the glyph, [size] logical pixels across before scaling.
+  const SealGlyph({super.key, this.size = 44});
+
+  /// The circle's diameter; the mark inside is a little over half of it.
+  final double size;
 
   /// The mockup's seal path, stroked black.
   static const String _svg =
@@ -250,8 +254,8 @@ class _SealGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 44.w,
-      height: 44.w,
+      width: size.w,
+      height: size.w,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
@@ -259,11 +263,15 @@ class _SealGlyph extends StatelessWidget {
         boxShadow: [
           BoxShadow(
             color: SealedMediaCard._lime.withValues(alpha: 0.16),
-            spreadRadius: 6,
+            spreadRadius: size * 6 / 44,
           ),
         ],
       ),
-      child: SvgPicture.string(_svg, width: 24.w, height: 24.w),
+      child: SvgPicture.string(
+        _svg,
+        width: (size * 24 / 44).w,
+        height: (size * 24 / 44).w,
+      ),
     );
   }
 }

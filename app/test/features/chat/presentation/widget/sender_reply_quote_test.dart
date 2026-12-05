@@ -107,5 +107,35 @@ void main() {
       // only fail on it.
       expect(find.byType(InboxCustomNetworkImage), findsNothing);
     });
+
+    // A sealed photo or video shows nothing in the chat, so its quote must
+    // show nothing either: no picture, not even a blurred one.
+    for (final (sealed, kind) in <(dynamic, String)>[
+      (1, 'image'),
+      (true, 'image'),
+      ('1', 'image'),
+      ('true', 'video'),
+    ]) {
+      testWidgets('a quote of sealed media ($sealed, $kind) shows the seal '
+          'tile and nothing of the media', (tester) async {
+        await pumpInApp(
+          tester,
+          SenderReplyQuote(
+            replyTo: FakeReply(
+              id: 7,
+              file: 'https://example.invalid/media/clip.mp4',
+              isBlurred: sealed,
+              mediaType: kind,
+              sender: FakeSender('Gabi'),
+            ),
+          ),
+        );
+
+        expect(find.byType(QuotedSealedTile), findsOneWidget);
+        expect(find.byType(InboxCustomNetworkImage), findsNothing);
+        expect(find.byType(ImageFiltered), findsNothing);
+        expect(find.byType(QuotedVideoTile), findsNothing);
+      });
+    }
   });
 }

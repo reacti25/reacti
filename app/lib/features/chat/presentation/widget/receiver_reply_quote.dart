@@ -1,5 +1,3 @@
-import 'dart:ui';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -86,24 +84,13 @@ class ReceiverReplyQuote extends StatelessWidget {
                     borderRadius: BorderRadius.circular(4.r),
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: 40.h),
-                      // A video's link is not a picture: it gets a tile.
+                      // Still sealed: a tile that shows nothing of it. A
+                      // video's link is not a picture: it gets a tile too.
                       child:
-                          replyTo!.mediaType == 'video'
+                          quoteIsSealed(replyTo!.isBlurred)
+                              ? const QuotedSealedTile()
+                              : replyTo!.mediaType == 'video'
                               ? const QuotedVideoTile()
-                              : (replyTo!.isBlurred == 1 ||
-                                  replyTo!.isBlurred == true ||
-                                  replyTo!.isBlurred == '1' ||
-                                  replyTo!.isBlurred == 'true')
-                              ? ImageFiltered(
-                                imageFilter: ImageFilter.blur(
-                                  sigmaX: 10,
-                                  sigmaY: 10,
-                                ),
-                                child: InboxCustomNetworkImage(
-                                  urls: replyTo!.file!,
-                                  fit: BoxFit.cover,
-                                ),
-                              )
                               : InboxCustomNetworkImage(
                                 urls: replyTo!.file!,
                                 fit: BoxFit.cover,
