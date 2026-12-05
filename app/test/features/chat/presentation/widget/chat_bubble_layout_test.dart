@@ -126,7 +126,7 @@ void main() {
       expect(tick.color, ReactiColors.dark.brandAccent);
     });
 
-    testWidgets('a sent bubble uses the dark olive accent for ticks in light', (
+    testWidgets('a sent bubble is black with lime ticks in light', (
       tester,
     ) async {
       await pumpInApp(
@@ -135,8 +135,9 @@ void main() {
         theme: AppTheme.light,
       );
 
+      expect(_bubbleOf(tester, 'hey').color, const Color(0xFF1C1C1E));
       final tick = tester.widget<Icon>(find.byIcon(Icons.check_rounded));
-      expect(tick.color, ReactiColors.light.brandAccent);
+      expect(tick.color, const Color(0xFFDCFC53));
     });
 
     testWidgets('a received bubble is bubbleIn with 16 pt text', (

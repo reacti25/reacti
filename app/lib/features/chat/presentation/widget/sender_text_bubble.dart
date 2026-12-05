@@ -78,9 +78,9 @@ class SenderTextBubble extends StatelessWidget {
                         isSeen: isSeen,
                         readReceiptsEnabled: readReceiptsEnabled,
                       ),
-              // brandAccent: lime on the dark olive bubble, dark olive on the
-              // light lime one, so the ticks read in both modes.
-              checkColor: context.reacti.brandAccent,
+              // The "mine" bubble is dark in both modes (black in light,
+              // deep olive in dark), so the ticks are lime in both.
+              checkColor: context.reacti.brandFill,
               spinnerColor: onBubble,
               size: 14,
             ),

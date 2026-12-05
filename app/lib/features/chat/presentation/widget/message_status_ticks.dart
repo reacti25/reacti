@@ -69,10 +69,12 @@ class MessageStatusTicks extends StatelessWidget {
         );
       case MessageTickStatus.failed:
         // The send failed: a red mark instead of a spinner that never ends.
+        // ponytail: always the bright red, because the only bubble that shows
+        // it is dark in both modes; take a colour if a light one ever does.
         return Icon(
           Icons.error_outline_rounded,
           size: s,
-          color: Theme.of(context).colorScheme.error,
+          color: ReactiColors.dark.error,
         );
       case MessageTickStatus.sent:
         return Icon(Icons.check_rounded, size: s, color: tint);
