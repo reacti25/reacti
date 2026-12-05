@@ -68,7 +68,6 @@ Future<void> unfriendAndBack(
     tester,
     find.text('Search for someone by their username'),
   );
-  await tester.tap(find.byIcon(Icons.search).last);
   await pumpUntilFound(tester, find.byType(TextFormField));
   await tester.enterText(find.byType(TextFormField).last, 'smoke_f');
   await tapWhenShown(tester, 'Send Request');

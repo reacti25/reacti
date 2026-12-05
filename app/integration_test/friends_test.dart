@@ -44,8 +44,7 @@ Future<void> requestByUsername(WidgetTester tester, E2eUser delta) async {
     tester,
     find.text('Search for someone by their username'),
   );
-  // The Friends tab underneath has a search icon too: tap this screen's.
-  await tester.tap(find.byIcon(Icons.search).last);
+  // The search field is open as soon as the screen is.
   await pumpUntilFound(tester, find.byType(TextFormField));
   await tester.enterText(find.byType(TextFormField).last, 'smoke_d');
   await pumpUntilFound(tester, find.text('Send Request'));

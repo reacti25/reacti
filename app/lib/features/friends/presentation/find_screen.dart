@@ -4,6 +4,7 @@ import 'dart:developer';
 
 import 'package:flutter/services.dart';
 
+import 'package:reacti_app/features/friends/model/get_request_response.dart';
 import 'package:reacti_app/analytics/analytics_locator.dart';
 import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/analytics/permission_analytics.dart';
@@ -495,9 +496,28 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
           ..clear()
           ..addAll(map);
       });
+      await _loadRequested();
     } catch (e) {
       log('Contact match failed: $e');
     }
+  }
+
+  /// Marks the people a friend request already went to as "Requested".
+  ///
+  /// The match answer only says who is a friend, so a request sent earlier
+  /// showed "Add friend" again after leaving the tab.
+  // ponytail: reads the first page of sent requests; page through it if
+  // someone keeps more open requests than one page holds.
+  Future<void> _loadRequested() async {
+    if (!await getSentRequestRx.getSentRequestList()) return;
+    final GetRequestResponse? sent = getSentRequestRx.dataFetcher.valueOrNull;
+    if (!mounted) return;
+    setState(() {
+      for (final request in sent?.data?.requests ?? <Request>[]) {
+        final id = request.person?.id;
+        if (id != null) _requested.add(id);
+      }
+    });
   }
 
   /// The Friend / Add friend / Requested / Invited / Invite state of [contact].
