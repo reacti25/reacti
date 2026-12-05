@@ -138,6 +138,9 @@ class ReceiverMessageWidget extends StatefulWidget {
   /// as one group.
   final bool closeToNext;
 
+  /// How long media takes to grow into place when it is opened.
+  static const Duration openingZoom = Duration(milliseconds: 250);
+
   /// Whether the message before this one is from someone else (or another
   /// day), so this bubble opens a run. In a group only the bubble that opens
   /// a run names its sender, as WhatsApp does.
@@ -1090,6 +1093,28 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// image/video/reaction media shows the tappable blur placeholder, and
   /// unblurred media shows the image or video player. [file] is the media
   /// URL; returns an empty box when nothing matches.
+  /// [media] growing into place when this bubble has just opened it, the way
+  /// a photo zooms out of its bubble in WhatsApp. Media that was already open
+  /// (the chat was scrolled, or reopened) is returned as it is.
+  ///
+  /// Scale only, never opacity: the media is fully visible from its first
+  /// frame, so what the viewer sees and when the silent recording starts
+  /// (the first painted frame, [_onMediaVisible]) are exactly as before. The
+  /// animation wraps the drawing and takes no part in the flow.
+  Widget _withOpeningZoom(Widget media) {
+    if (_unblurAt == null) return media;
+    return TweenAnimationBuilder<double>(
+      key: const Key('opening-zoom'),
+      tween: Tween(begin: 0.9, end: 1),
+      duration: ReceiverMessageWidget.openingZoom,
+      curve: Curves.easeOutCubic,
+      builder:
+          (context, scale, child) =>
+              Transform.scale(scale: scale, child: child),
+      child: media,
+    );
+  }
+
   Widget _buildFilePreview(BuildContext context, String file) {
     if (_isSpent) {
       return OneTimeNotice(
@@ -1115,11 +1140,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     }
 
     if (widget.fileType == 'image') {
-      return _buildImageMedia();
+      return _withOpeningZoom(_buildImageMedia());
     } else if (widget.fileType == 'video' ||
         widget.fileType == 'reaction' ||
         widget.messageType == 'reaction') {
-      return _buildVideoMedia();
+      return _withOpeningZoom(_buildVideoMedia());
     }
     return const SizedBox.shrink();
   }

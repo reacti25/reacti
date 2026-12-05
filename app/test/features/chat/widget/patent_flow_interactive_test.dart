@@ -31,6 +31,7 @@
 
 import 'dart:io';
 
+import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/chat/data/pending_reactions.dart';
 import 'package:reacti_app/features/chat/data/reaction_recorder/recorder.dart';
@@ -328,6 +329,80 @@ void main() {
     expect(fakeSend.lastReplyToId, 7);
     // Opened: the card is gone.
     expect(card, findsNothing);
+  });
+
+  // The opening zoom is drawing only: the recording must already be running
+  // while the photo is still growing into place, and media that was open
+  // before must not animate at all.
+  testWidgets('the opening zoom does not hold back the recording', (
+    tester,
+  ) async {
+    ReceiverMessageWidget photo({required bool sealed}) =>
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: sealed,
+          messageId: 7,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        );
+    final zoom = find.byKey(const Key('opening-zoom'));
+
+    await tester.pumpWidget(_wrap(photo(sealed: true)));
+    await tester.pump();
+    expect(zoom, findsNothing);
+
+    await tester.tap(find.byKey(const Key('sealed-media-card')));
+    await drainAsync(tester);
+
+    // Recording and upload ran as always...
+    expect(fakeView.lastId, 7);
+    expect(fakeRecorder.callCount, 1);
+    expect(fakeSend.lastType, 'reaction');
+    // ...and the photo is on screen inside the zoom, which then ends.
+    expect(
+      find.descendant(of: zoom, matching: find.byType(InboxCustomNetworkImage)),
+      findsOneWidget,
+    );
+    double scale() =>
+        tester
+            .widget<Transform>(
+              find.descendant(of: zoom, matching: find.byType(Transform)).first,
+            )
+            .transform
+            .getMaxScaleOnAxis();
+    await tester.pump(ReceiverMessageWidget.openingZoom);
+    await tester.pump();
+    expect(scale(), 1);
+  });
+
+  testWidgets('media that was already open does not zoom', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: false,
+          messageId: 8,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(InboxCustomNetworkImage), findsOneWidget);
+    expect(find.byKey(const Key('opening-zoom')), findsNothing);
   });
 
   testWidgets('a reaction upload cut off on the way is kept and sent again, '
