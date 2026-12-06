@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -11,6 +12,8 @@ use Illuminate\Http\Resources\Json\JsonResource;
  * Name, username, photo and bio only, the way WhatsApp shows a contact's
  * name, photo and About. Email, phone and settings are deliberately left
  * out: this is served to any signed-in user, not just friends.
+ *
+ * @mixin User
  */
 class PublicProfileResource extends JsonResource
 {
