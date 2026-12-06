@@ -58,6 +58,39 @@ void main() {
     final title = tester.widget<Text>(find.text('App Lock'));
     expect(title.style?.color, ReactiColors.light.textPrimary);
     final icon = tester.widget<Icon>(find.byIcon(Icons.lock));
-    expect(icon.color, ReactiColors.light.brandAccent);
+    expect(icon.color, ReactiColors.light.onBrandFill);
+  });
+
+  /// The colour of the rounded tile behind the lock icon.
+  Color tileOf(WidgetTester tester) =>
+      (tester
+                  .widget<Container>(
+                    find
+                        .ancestor(
+                          of: find.byIcon(Icons.lock),
+                          matching: find.byType(Container),
+                        )
+                        .first,
+                  )
+                  .decoration!
+              as BoxDecoration)
+          .color!;
+
+  testWidgets('icon tile is lime on light, so the brand shows on white', (
+    tester,
+  ) async {
+    await pumpInApp(tester, _group(['App Lock'], []), theme: AppTheme.light);
+
+    expect(tileOf(tester), ReactiColors.light.brandFill);
+  });
+
+  testWidgets('icon tile stays grey with a lime glyph on dark', (tester) async {
+    await pumpInApp(tester, _group(['App Lock'], []), theme: AppTheme.dark);
+
+    expect(tileOf(tester), ReactiColors.dark.surfaceVariant);
+    expect(
+      tester.widget<Icon>(find.byIcon(Icons.lock)).color,
+      ReactiColors.dark.brandAccent,
+    );
   });
 }

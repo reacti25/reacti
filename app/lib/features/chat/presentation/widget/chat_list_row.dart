@@ -138,8 +138,16 @@ class _RowText extends StatelessWidget {
               Text(
                 chat.lastMessageTime ?? "",
                 style: ReactiType.meta.copyWith(
-                  color: unread ? reacti.brandAccent : reacti.textSecondary,
-                  fontWeight: unread ? FontWeight.w600 : FontWeight.w400,
+                  // Unread time: lime on dark; bold black on light, where
+                  // lime text would vanish and the lime count badge already
+                  // carries the brand.
+                  color:
+                      !unread
+                          ? reacti.textSecondary
+                          : reacti.brightness == Brightness.dark
+                          ? reacti.brandAccent
+                          : reacti.textPrimary,
+                  fontWeight: unread ? FontWeight.w700 : FontWeight.w400,
                 ),
               ),
             ],

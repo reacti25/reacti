@@ -27,10 +27,11 @@ void main() {
     Chat c, {
     VoidCallback? onTap,
     VoidCallback? onLongPress,
+    ThemeData? theme,
   }) => pumpInApp(
     tester,
     ChatListRow(chat: c, onTap: onTap ?? () {}, onLongPress: onLongPress),
-    theme: AppTheme.dark,
+    theme: theme ?? AppTheme.dark,
   );
 
   Finder badge() => find.byKey(const ValueKey('chat-row-unread-badge'));
@@ -55,6 +56,16 @@ void main() {
       tester.widget<Text>(find.text('2m')).style?.color,
       ReactiColors.dark.brandAccent,
     );
+  });
+
+  testWidgets('unread on light: the time is bold black, not lime text', (
+    tester,
+  ) async {
+    await pumpRow(tester, chat(unread: 1), theme: AppTheme.light);
+
+    final time = tester.widget<Text>(find.text('2m')).style;
+    expect(time?.color, ReactiColors.light.textPrimary);
+    expect(time?.fontWeight, FontWeight.w700);
   });
 
   testWidgets('read: no badge number, semibold name, grey time', (
