@@ -310,7 +310,15 @@ class NavBarItem extends StatelessWidget {
           spacing: 3.h,
           children: [
             _iconWithBadge(context, fg),
-            Text(label, style: ReactiType.tabLabel.copyWith(color: fg)),
+            // Bolder when selected: lime on a white bar is too faint to
+            // mark the state by colour alone.
+            Text(
+              label,
+              style: ReactiType.tabLabel.copyWith(
+                color: fg,
+                fontWeight: selected ? FontWeight.w700 : null,
+              ),
+            ),
           ],
         ),
       ),

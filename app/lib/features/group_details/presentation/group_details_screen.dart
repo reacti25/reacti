@@ -1,5 +1,7 @@
 import 'dart:developer';
 
+import 'package:reacti_app/common_widget/avatar_circle.dart';
+import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/custom_network_image.dart';
 import 'package:reacti_app/common_widget/group_avatar.dart';
 import 'package:reacti_app/constants/app_constants.dart';
@@ -55,28 +57,16 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
   /// asks first — and it asks before the request, not after, because there is
   /// nothing to undo once the membership row is gone.
   Future<void> _confirmAndLeave() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: const Text('Leave group?'),
-            content: const Text(
-              "You'll stop receiving messages from this group. Someone in it "
-              'would have to add you back.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text('Leave', style: TextStyle(color: Colors.red)),
-              ),
-            ],
-          ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'Leave group?',
+      message:
+          "You'll stop receiving messages from this group. Someone in it "
+          'would have to add you back.',
+      confirmLabel: 'Leave',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     final ok = await leaveGroupRx.leaveGroup(groupId: widget.id);
     if (!mounted) return;
@@ -103,10 +93,18 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
         stream: groupDetailsRx.getGroupDetailsStream,
         builder: (context, asyncSnapshot) {
           if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-            return CircularProgressIndicator();
+            return Scaffold(
+              appBar: AppBar(),
+              body: const Center(child: CircularProgressIndicator()),
+            );
           } else if (asyncSnapshot.hasData) {
             GroupDetailsResponse response = asyncSnapshot.data;
             final group = response.data?.group;
+            final myRole = groupRoleOf(
+              appData.read(kKeyUserId),
+              group?.members,
+            );
+            final canEdit = myRole == 'owner' || myRole == 'admin';
             return Scaffold(
               appBar: AppBar(
                 centerTitle: false,
@@ -129,20 +127,6 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                 actions: [
                   Builder(
                     builder: (context) {
-                      final myUserId = appData.read(kKeyUserId);
-
-                      // Resolve the viewer's role from the member list so the
-                      // overflow menu can be tailored to their permissions;
-                      // fall back to 'member' when they are not found.
-                      final myRole =
-                          group?.members
-                              ?.firstWhere(
-                                (m) => m.user?.id == myUserId,
-                                orElse: () => Member(role: 'member'),
-                              )
-                              .role ??
-                          'member';
-
                       return PopupMenuButton<String>(
                         onSelected: (String value) {
                           switch (value) {
@@ -154,11 +138,23 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                               );
                               break;
                             case 'add_member':
-                              log('Add Member');
+                              // The picker closes with `true` once people
+                              // were added: show them in the list.
                               NavigationService.navigateToWithArgs(
                                 Routes.addMemberRoute,
-                                {'groupId': widget.id},
-                              );
+                                {
+                                  'groupId': widget.id,
+                                  'memberIds': {
+                                    for (final m
+                                        in group?.members ?? <Member>[])
+                                      if (m.user?.id != null) m.user!.id!,
+                                  },
+                                },
+                              ).then((added) {
+                                if (added == true) {
+                                  groupDetailsRx.getGroupDetails(id: widget.id);
+                                }
+                              });
                               break;
                             case 'leave':
                               _confirmAndLeave();
@@ -169,7 +165,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                           final List<PopupMenuEntry<String>> menuItems = [];
 
                           // Owner/Admin: Edit & Add Member
-                          if (myRole == 'owner' || myRole == 'admin') {
+                          if (canEdit) {
                             menuItems.addAll([
                               const PopupMenuItem<String>(
                                 value: 'edit',
@@ -221,29 +217,43 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                             decoration: BoxDecoration(
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: AppColors.allPrimaryColor,
+                                color: context.reacti.brandAccent,
                                 width: 2.sp,
                               ),
                             ),
                             child: GroupAvatar(url: group?.avatar, size: 90.w),
                           ),
 
-                          Positioned(
-                            bottom: 0,
-                            right: 0,
-                            child: Container(
-                              padding: EdgeInsets.all(6.sp),
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: AppColors.allPrimaryColor,
-                              ),
-                              child: SvgPicture.asset(
-                                Assets.icons.cameraIcon,
-                                height: 16.h,
-                                width: 16.w,
+                          // The camera badge opens Edit group, where the
+                          // photo is changed. It looked tappable and did
+                          // nothing; members, who cannot edit, do not see it.
+                          if (canEdit)
+                            Positioned(
+                              bottom: 0,
+                              right: 0,
+                              child: InkWell(
+                                key: const Key('group-photo-edit'),
+                                customBorder: const CircleBorder(),
+                                onTap:
+                                    () => NavigationService.navigateToWithArgs(
+                                      Routes.editGroupRoute,
+                                      {'groupId': widget.id},
+                                    ),
+                                child: Container(
+                                  padding: EdgeInsets.all(6.sp),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: AppColors.allPrimaryColor,
+                                  ),
+                                  child: SvgPicture.asset(
+                                    Assets.icons.cameraIcon,
+                                    height: 16.h,
+                                    width: 16.w,
+                                    semanticsLabel: 'Change group photo',
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -254,7 +264,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                       indicator: UnderlineTabIndicator(
                         borderSide: BorderSide(
                           width: 2.4.w,
-                          color: AppColors.allPrimaryColor,
+                          color: context.reacti.brandAccent,
                         ),
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(5.r),
@@ -270,7 +280,7 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
                     ),
 
                     Container(
-                      color: AppColors.allPrimaryColor.withValues(alpha: 0.3),
+                      color: context.reacti.hairline,
                       height: 1.h,
                       width: double.infinity,
                     ),
@@ -317,7 +327,30 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
               ),
             );
           } else {
-            return SizedBox.shrink();
+            // The group could not be loaded: it was a blank screen with no
+            // way back.
+            return Scaffold(
+              appBar: AppBar(),
+              body: Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      "Couldn't open this group.",
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        color: context.reacti.textSecondary,
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          () => groupDetailsRx.getGroupDetails(id: widget.id),
+                      child: const Text('Try again'),
+                    ),
+                  ],
+                ),
+              ),
+            );
           }
         },
       ),
@@ -391,14 +424,7 @@ class GroupMemberListTile extends StatelessWidget {
 
     // Resolve the viewer's role from the member list to decide which
     // moderation actions are permitted; default to 'member' if absent.
-    final myRole =
-        members
-            ?.firstWhere(
-              (m) => m.user?.id == myUserId,
-              orElse: () => Member(role: 'member'),
-            )
-            .role ??
-        'member';
+    final myRole = groupRoleOf(myUserId, members);
 
     final memberRole = data?.role ?? 'member';
     final isMyself = myUserId == data?.user?.id;
@@ -413,12 +439,11 @@ class GroupMemberListTile extends StatelessWidget {
       child: Row(
         spacing: 12.w,
         children: [
-          ClipOval(
-            child: CustomNetworkImage(
-              width: 40.w,
-              height: 40.h,
-              urls: data?.user?.avatar ?? "",
-            ),
+          AvatarCircle(
+            url: data?.user?.avatar,
+            firstName: data?.user?.firstName,
+            lastName: data?.user?.lastName,
+            size: 40.w,
           ),
           Expanded(
             child: Column(
@@ -428,10 +453,17 @@ class GroupMemberListTile extends StatelessWidget {
                 Row(
                   spacing: 12.w,
                   children: [
-                    Text(
-                      "${data?.user?.firstName} ${data?.user?.lastName}",
-                      style: TextFontStyle.headline16w500CFFFFFFPoppins
-                          .copyWith(color: context.reacti.textPrimary),
+                    Flexible(
+                      child: Text(
+                        memberDisplayName(
+                          data?.user?.firstName,
+                          data?.user?.lastName,
+                        ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextFontStyle.headline16w500CFFFFFFPoppins
+                            .copyWith(color: context.reacti.textPrimary),
+                      ),
                     ),
                     memberRole == 'member'
                         ? SizedBox.shrink()
@@ -445,18 +477,12 @@ class GroupMemberListTile extends StatelessWidget {
                             borderRadius: BorderRadius.circular(20.r),
                           ),
                           child: Text(
-                            memberRole,
+                            memberRoleLabel(memberRole),
                             style: TextFontStyle.headline12w400CFFFFFFPoppins
                                 .copyWith(color: AppColors.c000000),
                           ),
                         ),
                   ],
-                ),
-                Text(
-                  data?.user?.lastActivityAt ?? "",
-                  style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: context.reacti.textSecondary,
-                  ),
                 ),
               ],
             ),
@@ -477,43 +503,7 @@ class GroupMemberListTile extends StatelessWidget {
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(16.r),
                 ),
-                onSelected: (value) {
-                  switch (value) {
-                    case 'make_admin':
-                      log(
-                        "Make Admin pressed for ${data?.user?.firstName} ${data?.user?.lastName} user id ${data!.user!.id!} Group ID $id",
-                      );
-
-                      // Promote the member, then refresh group details so the
-                      // updated role badge is reflected in the list.
-                      makeGroupAdminRx
-                          .makeGroupAdmin(groupId: id, userId: data!.user!.id!)
-                          .waitingForSuccess()
-                          .then((success) {
-                            if (success) {
-                              groupDetailsRx.getGroupDetails(id: id);
-                            }
-                          });
-                      // Api Call for make group admin
-                      break;
-                    case 'remove_admin':
-                      log("Remove Admin pressed for ${data?.user?.firstName}");
-                      break;
-                    case 'remove':
-                      // Remove the member, then refresh group details so the
-                      // member disappears from the list on success.
-                      removeMemberRx
-                          .removeMember(groupId: id, userId: data!.user!.id!)
-                          .waitingForSuccess()
-                          .then((success) {
-                            if (success) {
-                              groupDetailsRx.getGroupDetails(id: id);
-                            }
-                          });
-                      log("Remove Member pressed for ${data?.user?.firstName}");
-                      break;
-                  }
-                },
+                onSelected: (value) => _onMemberAction(context, value),
                 itemBuilder: (context) {
                   final List<PopupMenuEntry<String>> menuItems = [];
 
@@ -523,22 +513,31 @@ class GroupMemberListTile extends StatelessWidget {
                       menuItems.addAll([
                         PopupMenuItem(
                           value: 'remove_admin',
-                          child: Text("Remove Admin", style: _menuStyle),
+                          child: Text(
+                            "Remove Admin",
+                            style: _menuStyle(context),
+                          ),
                         ),
                         PopupMenuItem(
                           value: 'remove',
-                          child: Text("Remove from Group", style: _menuStyle),
+                          child: Text(
+                            "Remove from Group",
+                            style: _menuStyle(context),
+                          ),
                         ),
                       ]);
                     } else if (memberRole == 'member') {
                       menuItems.addAll([
                         PopupMenuItem(
                           value: 'make_admin',
-                          child: Text("Make Admin", style: _menuStyle),
+                          child: Text("Make Admin", style: _menuStyle(context)),
                         ),
                         PopupMenuItem(
                           value: 'remove',
-                          child: Text("Remove from Group", style: _menuStyle),
+                          child: Text(
+                            "Remove from Group",
+                            style: _menuStyle(context),
+                          ),
                         ),
                       ]);
                     }
@@ -549,7 +548,10 @@ class GroupMemberListTile extends StatelessWidget {
                       menuItems.add(
                         PopupMenuItem(
                           value: 'remove',
-                          child: Text("Remove from Group", style: _menuStyle),
+                          child: Text(
+                            "Remove from Group",
+                            style: _menuStyle(context),
+                          ),
                         ),
                       );
                     }
@@ -564,7 +566,82 @@ class GroupMemberListTile extends StatelessWidget {
     );
   }
 
-  /// Shared text style for the moderation popup menu entries.
-  TextStyle get _menuStyle => TextFontStyle.headline12w400CFFFFFFPoppins
-      .copyWith(color: AppColors.c000000);
+  /// Runs the member-menu [action] ('make_admin', 'remove_admin' or
+  /// 'remove') after the user confirms it, then reloads the group so the
+  /// list shows the new role or the member gone.
+  ///
+  /// Each of these changes what another person can do in the group, and all
+  /// three used to run on the first tap of a small menu.
+  Future<void> _onMemberAction(BuildContext context, String action) async {
+    final userId = data?.user?.id;
+    if (userId == null) return;
+    final name = data?.user?.firstName?.trim();
+    final who = (name == null || name.isEmpty) ? 'this member' : name;
+
+    final confirmed = await switch (action) {
+      'make_admin' => confirmAction(
+        context,
+        title: 'Make $who an admin?',
+        message: 'Admins can add and remove members.',
+        confirmLabel: 'Make admin',
+      ),
+      'remove_admin' => confirmAction(
+        context,
+        title: 'Remove $who as admin?',
+        message: 'They stay in the group as a member.',
+        confirmLabel: 'Remove admin',
+        destructive: true,
+      ),
+      _ => confirmAction(
+        context,
+        title: 'Remove $who from the group?',
+        message: "They won't get this group's messages any more.",
+        confirmLabel: 'Remove',
+        destructive: true,
+      ),
+    };
+    if (!confirmed) return;
+
+    final request = switch (action) {
+      'make_admin' => makeGroupAdminRx.makeGroupAdmin(
+        groupId: id,
+        userId: userId,
+      ),
+      'remove_admin' => makeGroupAdminRx.removeGroupAdmin(
+        groupId: id,
+        userId: userId,
+      ),
+      _ => removeMemberRx.removeMember(groupId: id, userId: userId),
+    };
+    if (await request.waitingForSuccess()) {
+      groupDetailsRx.getGroupDetails(id: id);
+    }
+  }
+
+  /// Text style for the member menu entries, in the theme's text colour (it
+  /// was black, unreadable on the dark menu).
+  TextStyle _menuStyle(BuildContext context) => TextFontStyle
+      .headline12w400CFFFFFFPoppins
+      .copyWith(color: context.reacti.textPrimary);
+}
+
+/// A member's name as shown in the list: the parts that exist, joined by a
+/// space. A missing part used to print as the word "null".
+String memberDisplayName(String? firstName, String? lastName) => [
+  firstName?.trim(),
+  lastName?.trim(),
+].where((part) => part != null && part.isNotEmpty).join(' ');
+
+/// The badge text for a server [role] ("owner", "admin"): first letter in
+/// upper case, the way a person would write it.
+String memberRoleLabel(String role) =>
+    role.isEmpty ? role : role[0].toUpperCase() + role.substring(1);
+
+/// The role ("owner", "admin" or "member") of user [userId] in [members];
+/// "member" when they are not in the list.
+String groupRoleOf(Object? userId, List<Member>? members) {
+  for (final m in members ?? const <Member>[]) {
+    if (m.user?.id == userId) return m.role ?? 'member';
+  }
+  return 'member';
 }

@@ -84,6 +84,13 @@ final class EndPoints {
   /// Path for verifying the OTP sent during password recovery.
   static String verifyForgetPass() => "/verify-otp";
 
+  /// Path for adding members to the group identified by [groupId].
+  static String addGroupMembers(int groupId) =>
+      "/auth/group/$groupId/add-members";
+
+  /// Path for emailing a new sign-up code to a pending registration.
+  static String resendRegisterOtp() => "/resend-register-otp";
+
   /// Path for resending the password-recovery OTP.
   static String resendForgetOtp() => "/resend-otp";
 
@@ -167,7 +174,9 @@ final class EndPoints {
   /// Path for unfriending the user identified by [id].
   static String unfriendUser(int id) => "/friends/unfriend/$id";
 
-  // Report
+  /// Path for reporting the user identified by [id] (reason and optional
+  /// description in the body).
+  static String reportUser(int id) => "/report/user/$id";
 
   /// Path for listing users the current user has blocked.
   static String blockedUserList() => "/block/list";
@@ -272,6 +281,11 @@ final class EndPoints {
   /// Path for promoting member [userId] to admin in group [groupId].
   static String addGroupAdmin(int groupId, int userId) =>
       "/auth/group/$groupId/make-admin/$userId";
+
+  /// Path for taking the admin role away from member [userId] in group
+  /// [groupId]; they stay in the group as a member.
+  static String removeGroupAdmin(int groupId, int userId) =>
+      "/auth/group/$groupId/remove-admin/$userId";
 
   /// Path for removing member [userId] from group [groupId].
   static String removeMember(int groupId, int userId) =>

@@ -54,7 +54,7 @@ class _PrivacyScreenState extends State<PrivacyScreen> {
           stream: getPrivacyRx.getPrivacyStream,
           builder: (context, asyncSnapshot) {
             if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-              return CircularProgressIndicator();
+              return const Center(child: CircularProgressIndicator());
             } else if (asyncSnapshot.hasData) {
               PrivacyResponse response = asyncSnapshot.data;
               return HtmlWidget(

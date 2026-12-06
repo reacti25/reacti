@@ -59,6 +59,7 @@ class SenderMessageWidget extends StatefulWidget {
     required this.onLongPress,
     required this.onReply,
     this.isLocal = false,
+    this.sendFailed = false,
     this.localPath,
     this.uploadProgress,
     this.replyTo,
@@ -122,6 +123,9 @@ class SenderMessageWidget extends StatefulWidget {
 
   /// Whether the message is an optimistic local entry still being uploaded.
   final bool isLocal;
+
+  /// Whether sending this message failed; the host shows "Not sent" under it.
+  final bool sendFailed;
 
   /// Filesystem path of the local media while [isLocal] is true.
   final String? localPath;
@@ -536,6 +540,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         message: widget.message,
                         time: widget.time,
                         isLocal: widget.isLocal,
+                        sendFailed: widget.sendFailed,
                         isSeen: widget.isSeen,
                         readReceiptsEnabled: widget.readReceiptsEnabled,
                         isEdited: widget.isEdited,

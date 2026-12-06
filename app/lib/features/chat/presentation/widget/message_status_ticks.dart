@@ -1,9 +1,10 @@
 import 'package:reacti_app/gen/colors.gen.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// The three delivery states shown beside an outgoing text message.
-enum MessageTickStatus { sending, sent, seen }
+/// The delivery states shown beside an outgoing text message.
+enum MessageTickStatus { sending, sent, seen, failed }
 
 /// Maps raw message flags to a [MessageTickStatus].
 ///
@@ -66,6 +67,15 @@ class MessageStatusTicks extends StatelessWidget {
             strokeWidth: 1.5.w,
           ),
         );
+      case MessageTickStatus.failed:
+        // The send failed: a red mark instead of a spinner that never ends.
+        // ponytail: always the bright red, because the only bubble that shows
+        // it is dark in both modes; take a colour if a light one ever does.
+        return Icon(
+          Icons.error_outline_rounded,
+          size: s,
+          color: ReactiColors.dark.error,
+        );
       case MessageTickStatus.sent:
         return Icon(Icons.check_rounded, size: s, color: tint);
       case MessageTickStatus.seen:
@@ -97,9 +107,15 @@ class ReactionSeenDot extends StatelessWidget {
     return Container(
       height: d,
       width: d,
+      // Watched is a filled dot, not yet watched a hollow ring: the two
+      // differ by shape as well as colour, and both read on a light page.
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: seen ? AppColors.allPrimaryColor : Colors.white38,
+        color: seen ? context.reacti.brandAccent : null,
+        border:
+            seen
+                ? null
+                : Border.all(color: context.reacti.textTertiary, width: 1.5),
       ),
     );
   }

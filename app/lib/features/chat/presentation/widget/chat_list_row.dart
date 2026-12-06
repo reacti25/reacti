@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:reacti_app/common_widget/avatar_circle.dart';
 import 'package:reacti_app/common_widget/count_badge.dart';
@@ -149,6 +150,10 @@ class _RowText extends StatelessWidget {
               Expanded(
                 child: Text(
                   chat.lastMessage ?? ChatListRow.emptyPreview,
+                  // Hebrew reads right-to-left but the line stays on the
+                  // left under the name, as WhatsApp keeps it.
+                  textDirection: directionOfText(chat.lastMessage ?? ''),
+                  textAlign: TextAlign.left,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: ReactiType.preview.copyWith(

@@ -7,6 +7,31 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 
 void main() {
+  /// WCAG contrast ratio between two opaque colours.
+  double contrast(Color a, Color b) {
+    final la = a.computeLuminance(), lb = b.computeLuminance();
+    return (la > lb ? la + 0.05 : lb + 0.05) /
+        (la > lb ? lb + 0.05 : la + 0.05);
+  }
+
+  // Times, hints and error lines were too pale to read in both themes.
+  test('small grey text and the error red pass 4.5:1 on canvas and card', () {
+    for (final c in [ReactiColors.light, ReactiColors.dark]) {
+      for (final ink in [c.textSecondary, c.textTertiary, c.error]) {
+        expect(contrast(ink, c.canvas), greaterThanOrEqualTo(4.5));
+        expect(contrast(ink, c.card), greaterThanOrEqualTo(4.5));
+      }
+    }
+  });
+
+  test('dialogs, sheets and menus share one rounded shape per theme', () {
+    for (final t in [AppTheme.light, AppTheme.dark]) {
+      expect(t.dialogTheme.shape, isA<RoundedRectangleBorder>());
+      expect(t.bottomSheetTheme.shape, isA<RoundedRectangleBorder>());
+      expect(t.popupMenuTheme.shape, isA<RoundedRectangleBorder>());
+    }
+  });
+
   group('AppTheme', () {
     test('dark is a true-black canvas with white content', () {
       final dark = AppTheme.dark;
@@ -41,22 +66,22 @@ void main() {
       expect(ReactiColors.dark.onBrandFill, const Color(0xFF000000));
     });
 
-    test('light sent bubble text stays dark on the pale lime', () {
-      expect(ReactiColors.light.bubbleOut, const Color(0xFFE7F59C));
-      expect(ReactiColors.light.onBubbleOut, const Color(0xFF1A1A1A));
+    test('light sent bubble is black with white text', () {
+      expect(ReactiColors.light.bubbleOut, const Color(0xFF1C1C1E));
+      expect(ReactiColors.light.onBubbleOut, const Color(0xFFFFFFFF));
     });
 
-    test('light uses a warm deeper canvas with white cards', () {
+    test('light uses a cool grey canvas with white cards', () {
       final light = AppTheme.light;
       expect(light.brightness, Brightness.light);
-      // Canvas is a warm, slightly-deeper neutral (not near-white); the tonal
-      // step to the white cards is what creates depth.
-      expect(light.scaffoldBackgroundColor, const Color(0xFFE6E3DC));
+      // The page is a light grey, not white: the tonal step to the white
+      // cards is what creates depth.
+      expect(light.scaffoldBackgroundColor, const Color(0xFFF2F2F4));
       expect(light.extension<ReactiColors>()?.card, const Color(0xFFFFFFFF));
-      expect(light.colorScheme.onSurface, const Color(0xFF161513));
+      expect(light.colorScheme.onSurface, const Color(0xFF111113));
     });
 
-    test('light cards carry a tinted (non-black) shadow; dark stays flat', () {
+    test('light cards carry a faint shadow; dark stays flat', () {
       expect(AppTheme.light.extension<ReactiColors>()?.cardShadow, isNotEmpty);
       expect(AppTheme.dark.extension<ReactiColors>()?.cardShadow, isEmpty);
     });

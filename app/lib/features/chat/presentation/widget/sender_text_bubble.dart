@@ -26,7 +26,11 @@ class SenderTextBubble extends StatelessWidget {
     this.isSeen = false,
     this.readReceiptsEnabled = true,
     this.isEdited = false,
+    this.sendFailed = false,
   });
+
+  /// Whether sending this message failed (shows a red mark, not a spinner).
+  final bool sendFailed;
 
   /// Whether the sender has edited this message (shows an "edited" label).
   final bool isEdited;
@@ -66,14 +70,17 @@ class SenderTextBubble extends StatelessWidget {
             isEdited: isEdited,
             color: onBubble.withValues(alpha: 0.6),
             status: MessageStatusTicks(
-              status: tickStatusFor(
-                isLocal: isLocal,
-                isSeen: isSeen,
-                readReceiptsEnabled: readReceiptsEnabled,
-              ),
-              // brandAccent: lime on the dark olive bubble, dark olive on the
-              // light lime one, so the ticks read in both modes.
-              checkColor: context.reacti.brandAccent,
+              status:
+                  sendFailed
+                      ? MessageTickStatus.failed
+                      : tickStatusFor(
+                        isLocal: isLocal,
+                        isSeen: isSeen,
+                        readReceiptsEnabled: readReceiptsEnabled,
+                      ),
+              // The "mine" bubble is dark in both modes (black in light,
+              // deep olive in dark), so the ticks are lime in both.
+              checkColor: context.reacti.brandFill,
               spinnerColor: onBubble,
               size: 14,
             ),

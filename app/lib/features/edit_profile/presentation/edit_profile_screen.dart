@@ -103,7 +103,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         stream: getProfileRx.getProfileStream,
         builder: (context, asyncSnapshot) {
           if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-            return CircularProgressIndicator();
+            return const Center(child: CircularProgressIndicator());
           } else if (asyncSnapshot.hasData) {
             ProfileResponse response = asyncSnapshot.data;
             final data = response.data;
@@ -156,7 +156,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   UIHelper.verticalSpace(8.h),
 
                   CustomFormField(
-                    hintText: "Enter your full name",
+                    hintText: "Enter your first name",
                     fillColor: fieldFill,
                     controller: _fNameController,
                   ),
@@ -172,7 +172,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   UIHelper.verticalSpace(8.h),
 
                   CustomFormField(
-                    hintText: "Enter your full name",
+                    hintText: "Enter your last name",
                     fillColor: fieldFill,
                     controller: _lNameController,
                   ),
@@ -205,7 +205,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     hintText: "Enter your email",
                     fillColor: fieldFill,
                     controller: _emailController,
-                    inputType: TextInputType.phone,
+                    inputType: TextInputType.emailAddress,
                     isRead: true,
                   ),
                   UIHelper.verticalSpace(20.h),
@@ -241,9 +241,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           .waitingForSuccess()
                           .then((success) {
                             if (success) {
-                              ToastUtil.showSuccessMessage(
-                                "Profile updated successfully",
-                              );
+                              ToastUtil.showSuccessMessage("Profile saved");
                               getProfileRx.getProfile();
                               NavigationService.goBack;
                             }
@@ -279,7 +277,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.allPrimaryColor,
+                    color: context.reacti.brandAccent,
                     width: 2.sp,
                   ),
                 ),

@@ -7,6 +7,7 @@ import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/helpers/call_status.dart';
 import 'package:reacti_app/helpers/cam_mic_primer.dart';
+import 'package:reacti_app/helpers/reduce_motion.dart';
 import 'package:reacti_app/helpers/secure_screen.dart';
 import 'package:reacti_app/helpers/toast.dart';
 import 'package:reacti_app/theme/app_theme.dart';
@@ -1101,8 +1102,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// frame, so what the viewer sees and when the silent recording starts
   /// (the first painted frame, [_onMediaVisible]) are exactly as before. The
   /// animation wraps the drawing and takes no part in the flow.
+  ///
+  /// With Reduce Motion on there is no zoom: the media is simply there.
   Widget _withOpeningZoom(Widget media) {
-    if (_unblurAt == null) return media;
+    if (_unblurAt == null || reduceMotionOf(context)) return media;
     return TweenAnimationBuilder<double>(
       key: const Key('opening-zoom'),
       tween: Tween(begin: 0.9, end: 1),

@@ -53,9 +53,9 @@ Future<void> chatScreens(WidgetTester tester) async {
       matching: find.byIcon(Icons.more_vert),
     ),
   );
-  await pumpUntilFound(tester, find.text('Report This User'));
+  await pumpUntilFound(tester, find.text('Report'));
   await tester.pump(const Duration(seconds: 1));
-  await visit(tester, find.text('Report This User'), 'report-user');
+  await visit(tester, find.text('Report'), 'report-user');
   await back(tester); // the chat
   // The iPhone's slide-back is slow: a tap while it runs misses the row.
   await waitFor(

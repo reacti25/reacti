@@ -72,10 +72,10 @@ void main() {
     await pumpUntilFound(tester, find.text('First Name'));
 
     await fillSignupForm(tester, email);
-    await pumpUntilFound(tester, find.text('Verify OTP'));
+    await pumpUntilFound(tester, find.text('Enter the code'));
     final code = await emailedCode(tester, email);
+    // The screen continues by itself on the fourth digit.
     await tester.enterText(find.byType(EditableText).last, code);
-    await tester.tap(find.widgetWithText(CustomButton, 'Continue'));
 
     // The account exists and its password works.
     await waitFor(

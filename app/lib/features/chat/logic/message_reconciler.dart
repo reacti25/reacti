@@ -263,18 +263,39 @@ bool _isOptimisticMessage(Message msg) =>
 /// snapshot, and dropping it made a received message vanish until the chat
 /// was reopened (found by the testing lab, #542).
 ///
+/// One exception: an entry marked `sendFailed` is dropped when the server
+/// list holds its saved copy. The server saves a message before its
+/// best-effort broadcast, so a send can report failure for a message that
+/// was in fact saved; keeping the "Not sent" bubble beside the saved copy
+/// would invite a second, duplicate send. The saved copy is a message this
+/// screen had not seen yet (an id above every confirmed one in [current])
+/// with the same sender, kind and text.
+///
 /// @param  current            The screen's current list (newest-first).
 /// @param  serverNewestFirst  The freshly fetched server messages, newest-first.
 /// @return  Surviving optimistic entries, then the server messages.
 List<Chat> mergeInboxThread(List<Chat> current, List<Chat> serverNewestFirst) {
   final serverIds = serverNewestFirst.map((c) => c.id).whereType<int>().toSet();
   final newest = _newestId(serverIds);
+  final newestSeen = _newestId({
+    for (final c in current)
+      if (!_isOptimisticChat(c) && c.id != null) c.id!,
+  });
+  bool savedAfterAll(Chat failed) => serverNewestFirst.any(
+    (s) =>
+        (s.id ?? 0) > newestSeen &&
+        _isSameSend(
+          (failed.senderId, failed.mediaType, failed.text),
+          (s.senderId, s.mediaType, s.text),
+        ),
+  );
   final pending =
       current
           .where(
             (c) =>
                 !serverIds.contains(c.id) &&
-                (_isOptimisticChat(c) || (c.id ?? 0) > newest),
+                (_isOptimisticChat(c) || (c.id ?? 0) > newest) &&
+                !(c.sendFailed == true && savedAfterAll(c)),
           )
           .toList();
 

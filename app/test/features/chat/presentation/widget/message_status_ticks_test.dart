@@ -5,7 +5,7 @@
 // MessageStatusTicks, plus the reaction grey→green dot.
 
 import 'package:reacti_app/features/chat/presentation/widget/message_status_ticks.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -73,30 +73,37 @@ void main() {
   });
 
   group('ReactionSeenDot', () {
-    testWidgets('is grey when not seen, green when seen', (tester) async {
-      await pumpInApp(tester, const ReactionSeenDot(seen: false));
-      var dot = tester.widget<Container>(
-        find.descendant(
-          of: find.byType(ReactionSeenDot),
-          matching: find.byType(Container),
-        ),
+    BoxDecoration dotOf(WidgetTester tester) =>
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.byType(ReactionSeenDot),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+
+    testWidgets('is a hollow ring when not seen, a filled dot when seen, in '
+        'colours that read on a light page', (tester) async {
+      await pumpInApp(
+        tester,
+        const ReactionSeenDot(seen: false),
+        theme: AppTheme.light,
       );
+      expect(dotOf(tester).color, isNull);
       expect(
-        (dot.decoration as BoxDecoration).color,
-        isNot(AppColors.allPrimaryColor),
+        (dotOf(tester).border! as Border).top.color,
+        ReactiColors.light.textTertiary,
       );
 
-      await pumpInApp(tester, const ReactionSeenDot(seen: true));
-      dot = tester.widget<Container>(
-        find.descendant(
-          of: find.byType(ReactionSeenDot),
-          matching: find.byType(Container),
-        ),
+      await pumpInApp(
+        tester,
+        const ReactionSeenDot(seen: true),
+        theme: AppTheme.light,
       );
-      expect(
-        (dot.decoration as BoxDecoration).color,
-        AppColors.allPrimaryColor,
-      );
+      expect(dotOf(tester).color, ReactiColors.light.brandAccent);
+      expect(dotOf(tester).border, isNull);
     });
   });
 }

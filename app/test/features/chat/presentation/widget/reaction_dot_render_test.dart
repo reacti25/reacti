@@ -1,8 +1,8 @@
 // Pins the sender-side reaction "watched" dot rendering across its states:
 //   - in-flight (isLocal)      -> spinner, no dot
-//   - sent, not yet watched    -> grey ReactionSeenDot
-//   - watched (isSeen + on)    -> green ReactionSeenDot
-//   - receipts off             -> stays grey even if isSeen
+//   - sent, not yet watched    -> hollow grey ring
+//   - watched (isSeen + on)    -> filled lime dot
+//   - receipts off             -> stays a hollow ring even if isSeen
 //
 // The reaction renders a video; the fake platform resolves its controller with
 // no timers, and the trailing pump drains the controls' 5s auto-hide timer.
@@ -46,14 +46,15 @@ SenderMessageWidget _reaction({
   onReply: () {},
 );
 
-Color _dotColor(WidgetTester tester) {
+/// The dot's decoration: a fill colour when watched, only a border when not.
+BoxDecoration _dot(WidgetTester tester) {
   final c = tester.widget<Container>(
     find.descendant(
       of: find.byType(ReactionSeenDot),
       matching: find.byType(Container),
     ),
   );
-  return (c.decoration as BoxDecoration).color!;
+  return c.decoration as BoxDecoration;
 }
 
 void main() {
@@ -62,23 +63,24 @@ void main() {
   setUp(() => original = installFakeVideoPlayerPlatform());
   tearDown(() => VideoPlayerPlatform.instance = original);
 
-  testWidgets('sent reaction, not yet watched -> grey dot', (tester) async {
+  testWidgets('sent reaction, not yet watched -> hollow ring', (tester) async {
     await tester.pumpWidget(_wrap(_reaction(isLocal: false, isSeen: false)));
     await tester.pump(const Duration(seconds: 6));
 
     expect(find.byType(ReactionSeenDot), findsOneWidget);
-    expect(_dotColor(tester), isNot(AppColors.allPrimaryColor));
+    expect(_dot(tester).color, isNull);
+    expect(_dot(tester).border, isNotNull);
   });
 
-  testWidgets('watched reaction -> green dot', (tester) async {
+  testWidgets('watched reaction -> filled lime dot', (tester) async {
     await tester.pumpWidget(_wrap(_reaction(isLocal: false, isSeen: true)));
     await tester.pump(const Duration(seconds: 6));
 
     expect(find.byType(ReactionSeenDot), findsOneWidget);
-    expect(_dotColor(tester), AppColors.allPrimaryColor);
+    expect(_dot(tester).color, AppColors.allPrimaryColor);
   });
 
-  testWidgets('receipts off -> grey even when watched', (tester) async {
+  testWidgets('receipts off -> hollow ring even when watched', (tester) async {
     await tester.pumpWidget(
       _wrap(
         _reaction(isLocal: false, isSeen: true, readReceiptsEnabled: false),
@@ -86,7 +88,8 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 6));
 
-    expect(_dotColor(tester), isNot(AppColors.allPrimaryColor));
+    expect(_dot(tester).color, isNull);
+    expect(_dot(tester).border, isNotNull);
   });
 
   testWidgets('in-flight reaction -> spinner, no dot', (tester) async {

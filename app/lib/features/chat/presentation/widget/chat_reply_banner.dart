@@ -1,5 +1,6 @@
 import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:flutter/material.dart';
+import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../constants/text_font_style.dart';
@@ -84,6 +85,7 @@ class ChatReplyBanner extends StatelessWidget {
                     if (replyMessage != null)
                       Text(
                         replyMessage!,
+                        textDirection: directionOfText(replyMessage!),
                         style: TextFontStyle.headline14w400C666666Poppins
                             .copyWith(color: previewColor, fontSize: 13.sp),
                       ),

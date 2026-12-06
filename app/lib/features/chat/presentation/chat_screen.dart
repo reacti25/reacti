@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer';
 
+import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
@@ -345,31 +346,16 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     if (id == null) return;
     final name = chat.name ?? 'this chat';
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder:
-          (dialogContext) => AlertDialog(
-            title: Text('Delete chat with $name?'),
-            content: const Text(
-              'Every message and reaction in this chat will be deleted for '
-              'you. This cannot be undone.',
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(false),
-                child: const Text('Cancel'),
-              ),
-              TextButton(
-                onPressed: () => Navigator.of(dialogContext).pop(true),
-                child: const Text(
-                  'Delete',
-                  style: TextStyle(color: Colors.red),
-                ),
-              ),
-            ],
-          ),
+    final confirmed = await confirmAction(
+      context,
+      title: 'Delete chat with $name?',
+      message:
+          'Every message and reaction in this chat will be deleted for '
+          'you. This cannot be undone.',
+      confirmLabel: 'Delete',
+      destructive: true,
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     final ok = await deleteChatRx.deleteChat(receiverId: id);
     if (!mounted) return;

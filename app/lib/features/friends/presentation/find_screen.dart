@@ -4,6 +4,7 @@ import 'dart:developer';
 
 import 'package:flutter/services.dart';
 
+import 'package:reacti_app/features/friends/model/get_request_response.dart';
 import 'package:reacti_app/analytics/analytics_locator.dart';
 import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/analytics/permission_analytics.dart';
@@ -495,9 +496,28 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
           ..clear()
           ..addAll(map);
       });
+      await _loadRequested();
     } catch (e) {
       log('Contact match failed: $e');
     }
+  }
+
+  /// Marks the people a friend request already went to as "Requested".
+  ///
+  /// The match answer only says who is a friend, so a request sent earlier
+  /// showed "Add friend" again after leaving the tab.
+  // ponytail: reads the first page of sent requests; page through it if
+  // someone keeps more open requests than one page holds.
+  Future<void> _loadRequested() async {
+    if (!await getSentRequestRx.getSentRequestList()) return;
+    final GetRequestResponse? sent = getSentRequestRx.dataFetcher.valueOrNull;
+    if (!mounted) return;
+    setState(() {
+      for (final request in sent?.data?.requests ?? <Request>[]) {
+        final id = request.person?.id;
+        if (id != null) _requested.add(id);
+      }
+    });
   }
 
   /// The Friend / Add friend / Requested / Invited / Invite state of [contact].
@@ -798,7 +818,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
           height: 24.h,
           child: CircularProgressIndicator(
             strokeWidth: 2.0,
-            color: AppColors.allPrimaryColor,
+            color: context.reacti.brandAccent,
           ),
         ),
       ),
@@ -902,7 +922,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (_loading) {
       return Center(
-        child: CircularProgressIndicator(color: AppColors.allPrimaryColor),
+        child: CircularProgressIndicator(color: context.reacti.brandAccent),
       );
     }
 
@@ -910,7 +930,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
       return _buildContactsMessage(
         title: 'Contacts are turned off',
         body:
-            'iOS only asks once, so Reacti can no longer show you the '
+            'Your phone only asks once, so Reacti can no longer show you the '
             'permission dialog. You can switch Contacts on for Reacti in '
             'Settings, and turn it back off there whenever you like.',
         actionLabel: 'Open Settings',
@@ -926,7 +946,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
         return _buildContactsMessage(
           title: 'Contacts are turned off',
           body:
-              'iOS only asks once, so Reacti cannot show you the permission '
+              'Your phone only asks once, so Reacti cannot show you the permission '
               'dialog again. Switch Contacts on for Reacti in Settings, and '
               'off again there whenever you want.',
           actionLabel: 'Open Settings',

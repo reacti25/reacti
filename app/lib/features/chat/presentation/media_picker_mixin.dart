@@ -83,8 +83,9 @@ mixin MediaPickerMixin<T extends StatefulWidget> on State<T> {
   int insertOptimisticMedia(XFile file, String mediaType, String caption);
 
   /// Reconcile the optimistic message [tempId] once its upload finished:
-  /// `success` promotes it to sent; failure drops it and re-syncs from the
-  /// server (mirrors the composer's `onSuccess`).
+  /// `success` promotes it to sent; failure is the host's to settle (the
+  /// one-to-one chat keeps it as "Not sent", the group drops it and re-syncs
+  /// from the server).
   void reconcileOptimisticMedia(int tempId, bool success);
 
   /// Opens the two-option media sheet: **Gallery** and **Camera**.
