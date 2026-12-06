@@ -3,8 +3,8 @@
 namespace App\Http\Controllers\Api\User;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\PublicProfileResource;
 use App\Http\Resources\UserListResource;
-use App\Http\Resources\UserResource;
 use App\Services\UserService;
 use App\Traits\ApiResponse;
 use Exception;
@@ -33,25 +33,25 @@ class UserController extends Controller
     }
 
     /**
-     * Get a single user's public profile by id.
+     * Get another user's public profile (the friend profile screen).
      *
-     * Delegates to {@see UserService::userDetais()}.
+     * Delegates to {@see UserService::profileFor()}.
      *
-     * @param  int  $id  URL param: the user to fetch
-     * @return JsonResponse UserResource payload, a
-     *                      "not found" message, or 500 on error
+     * @param  int  $id  URL param: the user to fetch (numeric, see the route)
+     * @return JsonResponse PublicProfileResource payload, 404 when the user
+     *                      does not exist or a block stands between the two,
+     *                      or 500 on error
      */
-    // get user profile
-    public function userDetais($id)
+    public function publicProfile(int $id)
     {
         try {
-            $user = $this->userService->userDetais($id);
+            $user = $this->userService->profileFor(auth('api')->user(), $id);
 
             if (! $user) {
-                return $this->error([], 'User not found.', 200);
+                return $this->error([], 'User not found.', 404);
             }
 
-            return $this->success(new UserResource($user), 'User Profile Retrieved Successfully', 200);
+            return $this->success(new PublicProfileResource($user), 'User Profile Retrieved Successfully', 200);
         } catch (Exception $e) {
             return $this->error([], $e->getMessage(), 500);
         }

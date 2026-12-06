@@ -91,6 +91,10 @@ class E2eUser {
   Future<String> fetch(String path) async =>
       jsonEncode((await _dio.get(path)).data);
 
+  /// Writes this user's bio, the "About" their friends see.
+  Future<void> setBio(String bio) =>
+      _dio.post('/update-profile', data: {'bio': bio});
+
   /// This user's profile as the server holds it.
   Future<Map<String, dynamic>> profile() async =>
       (await _dio.get('/profile')).data['data'] as Map<String, dynamic>;

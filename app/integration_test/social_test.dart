@@ -1,4 +1,5 @@
-// Undoing things on a device, against the throwaway test server: unfriend
+// Friends on a device, against the throwaway test server: see a friend's
+// profile and what they wrote about themselves, then undo things: unfriend
 // and friend again, block and unblock, delete a chat, and leave a group, each
 // checked on the server. smoke-f plays the friend; smoke-b owns the group.
 // Driven by the testing lab (.github/workflows/testing-lab.yml).
@@ -8,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:reacti_app/features/chat/presentation/group_inbox_screen.dart';
 import 'package:reacti_app/features/chat/presentation/inbox_screen.dart';
+import 'package:reacti_app/features/profile/presentation/friend_profile_screen.dart';
 import 'package:reacti_app/main.dart' as app;
 import 'package:reacti_app/networks/endpoints.dart' as endpoints;
 
@@ -17,6 +19,7 @@ import 'support/wait.dart';
 
 const foxtrotName = 'Smoke Foxtrot';
 const groupName = 'Leave Me Group';
+const foxtrotBio = 'Foxtrot writes from the lab';
 
 /// The [icon] on the same row as [text]: the nearest one vertically, since
 /// list rows carry no keys.
@@ -38,6 +41,24 @@ Future<void> tapWhenShown(WidgetTester tester, String label) async {
   await pumpUntilFound(tester, find.text(label));
   await tester.pump(const Duration(seconds: 1));
   await tester.tap(find.text(label).last);
+}
+
+/// Friends tab: smoke-f's menu, View profile, and what smoke-f wrote about
+/// themselves is there (it used to be visible only to smoke-f).
+Future<void> viewFriendProfile(WidgetTester tester) async {
+  await tester.tap(find.text('Friends').last);
+  await pumpUntilFound(tester, find.byIcon(Icons.more_vert));
+  await pumpUntilFound(tester, find.text(foxtrotName));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(iconOnRowOf(tester, foxtrotName, Icons.more_vert));
+  await tapWhenShown(tester, 'View profile');
+  await pumpUntilFound(tester, find.text(foxtrotBio));
+  await tester.binding.handlePopRoute();
+  await waitFor(
+    () async => find.byType(FriendProfileScreen).evaluate().isEmpty,
+    what: 'the profile to close',
+    tester: tester,
+  );
 }
 
 /// Friends tab: unfriends smoke-f, then sends a new request by username.
@@ -187,27 +208,30 @@ Future<void> leaveGroup(WidgetTester tester, E2eUser alpha) async {
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('unfriend, block, delete a chat and leave a group', (
-    tester,
-  ) async {
-    final alpha = await E2eUser.login(endpoints.url, userAEmail);
-    final bravo = await E2eUser.login(endpoints.url, userBEmail);
-    final foxtrot = await E2eUser.login(endpoints.url, userFEmail);
-    await foxtrot.sendFriendRequest(alpha.id);
-    await alpha.acceptFriendRequest(foxtrot.id);
-    await foxtrot.sendText(alpha.id, 'hi from foxtrot');
-    await bravo.createGroup(groupName, [alpha.id]);
-    await bravo.sendTextToGroup(await bravo.groupId(groupName), 'welcome');
+  testWidgets(
+    "see a friend's profile, unfriend, block, delete a chat and leave a group",
+    (tester) async {
+      final alpha = await E2eUser.login(endpoints.url, userAEmail);
+      final bravo = await E2eUser.login(endpoints.url, userBEmail);
+      final foxtrot = await E2eUser.login(endpoints.url, userFEmail);
+      await foxtrot.sendFriendRequest(alpha.id);
+      await alpha.acceptFriendRequest(foxtrot.id);
+      await foxtrot.sendText(alpha.id, 'hi from foxtrot');
+      await foxtrot.setBio(foxtrotBio);
+      await bravo.createGroup(groupName, [alpha.id]);
+      await bravo.sendTextToGroup(await bravo.groupId(groupName), 'welcome');
 
-    await startLoggedIn(tester, app.main, userAEmail);
-    await pumpUntilFound(tester, find.text('Chat'));
-    await letPopupsFinish(tester);
+      await startLoggedIn(tester, app.main, userAEmail);
+      await pumpUntilFound(tester, find.text('Chat'));
+      await letPopupsFinish(tester);
 
-    await unfriendAndBack(tester, foxtrot, alpha);
-    await blockAndUnblock(tester, alpha);
-    await leaveGroup(tester, alpha);
-    await deleteChat(tester, alpha);
-    await chatsStillOpen(tester);
-    await letPopupsFinish(tester);
-  });
+      await viewFriendProfile(tester);
+      await unfriendAndBack(tester, foxtrot, alpha);
+      await blockAndUnblock(tester, alpha);
+      await leaveGroup(tester, alpha);
+      await deleteChat(tester, alpha);
+      await chatsStillOpen(tester);
+      await letPopupsFinish(tester);
+    },
+  );
 }

@@ -15,9 +15,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Extracted from {@see UserController} so the
  * controller only validates input and shapes responses. These methods have
- * no expected business-rule failures of their own — the "User not found"
- * case in {@see self::userDetais()} is returned to the controller as a null
- * lookup so the controller can reproduce its pre-existing HTTP-200 envelope.
+ * no expected business-rule failures of their own; a missing or blocked
+ * profile in {@see self::profileFor()} comes back as null and the
+ * controller answers 404.
  */
 class UserService
 {
@@ -38,17 +38,29 @@ class UserService
     public const MAX_USERNAME_RESULTS = 20;
 
     /**
-     * Look up a single user's public profile by id.
-     *
-     * Returns `null` when the user does not exist; the controller maps
-     * that to its (quirky) HTTP-200 "User not found." response.
-     *
-     * @param  int  $id  The user id to fetch.
-     * @return User|null The user, or null when no row matches.
+     * @param  BlockService  $blocks  Answers "has either side blocked the other".
      */
-    public function userDetais($id): ?User
+    public function __construct(private readonly BlockService $blocks) {}
+
+    /**
+     * Look up the user whose profile $viewer wants to see.
+     *
+     * A block in either direction hides the profile as if the user did not
+     * exist, the way WhatsApp stops showing your photo and About to someone
+     * you blocked.
+     *
+     * @param  User  $viewer  The signed-in user asking.
+     * @param  int  $id  The user id to fetch.
+     * @return User|null The user, or null when missing or blocked.
+     */
+    public function profileFor(User $viewer, int $id): ?User
     {
-        return User::find($id);
+        $user = User::find($id);
+        if (! $user || $this->blocks->blockExistsBetween($viewer->id, $user->id)) {
+            return null;
+        }
+
+        return $user;
     }
 
     /**
