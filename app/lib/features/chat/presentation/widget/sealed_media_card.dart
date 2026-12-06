@@ -235,8 +235,10 @@ class SealedMediaCard extends StatelessWidget {
   }
 }
 
-/// The lime seal glyph: a smiling speech bubble on a lime disc with a faint
-/// halo, drawn from the mockup's own SVG so no asset is added.
+/// The lime seal glyph: a fine-line smiling speech bubble (eyes, smile and
+/// three sparks, like the Reacti logo) on a softly shaded lime disc that
+/// glows instead of carrying a hard ring. Option A of the 2026-12-06 canvas,
+/// picked by Achia: same 44 size as before, a third thinner lines.
 class SealGlyph extends StatelessWidget {
   /// Creates the glyph, [size] logical pixels across before scaling.
   const SealGlyph({super.key, this.size = 44});
@@ -244,14 +246,22 @@ class SealGlyph extends StatelessWidget {
   /// The circle's diameter; the mark inside is a little over half of it.
   final double size;
 
-  /// The mockup's seal path, stroked black.
+  /// The fine-line seal, stroked black. 1.25 wide in a 24 box: thin enough
+  /// to read as drawn rather than blocky, thick enough to stay sharp at the
+  /// 22 size the quoted-video tile uses.
   static const String _svg =
       '<svg viewBox="0 0 24 24" fill="none" stroke="#000000" '
-      'stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">'
-      '<path d="M4.5 7.5a3 3 0 0 1 3-3h8a3 3 0 0 1 3 3v5.5a3 3 0 0 1-3 3H10'
-      'l-4 3.5v-3.7a3 3 0 0 1-1.5-2.6z"/>'
-      '<path d="M9 10.5c1.6 1.8 4.4 1.8 6 0"/>'
-      '<path d="M19.5 2.8l-.9 1.6M21.6 5.2l-1.7.5"/></svg>';
+      'stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">'
+      '<path d="M4.5 8a3.5 3.5 0 0 1 3.5-3.5h7.5A3.5 3.5 0 0 1 19 8v4.6'
+      'a3.5 3.5 0 0 1-3.5 3.5h-5.2l-3.8 3.2v-3.4A3.5 3.5 0 0 1 4.5 12.6z"/>'
+      '<circle cx="9.6" cy="9.2" r="0.85" fill="#000000" stroke="none"/>'
+      '<circle cx="13.9" cy="9.2" r="0.85" fill="#000000" stroke="none"/>'
+      '<path d="M9.4 12.1c1.3 1.15 3.4 1.15 4.7 0"/>'
+      '<path d="M19.8 3.2l-.7 1.3M21.7 5.4l-1.4.4M18 2.4l-.1 1.2"/></svg>';
+
+  /// The disc's lit and shaded edges around the brand lime.
+  static const Color _limeLight = Color(0xFFEEFF9A);
+  static const Color _limeShade = Color(0xFFC6E63C);
 
   @override
   Widget build(BuildContext context) {
@@ -261,18 +271,23 @@ class SealGlyph extends StatelessWidget {
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: SealedMediaCard._lime,
+        // Lit from the top left, so the disc reads as a raised seal.
+        gradient: RadialGradient(
+          center: const Alignment(-0.3, -0.4),
+          colors: [_limeLight, SealedMediaCard._lime, _limeShade],
+          stops: const [0, 0.55, 1],
+        ),
         boxShadow: [
           BoxShadow(
-            color: SealedMediaCard._lime.withValues(alpha: 0.16),
-            spreadRadius: size * 6 / 44,
+            color: SealedMediaCard._lime.withValues(alpha: 0.38),
+            blurRadius: size * 16 / 44,
           ),
         ],
       ),
       child: SvgPicture.string(
         _svg,
-        width: (size * 24 / 44).w,
-        height: (size * 24 / 44).w,
+        width: (size * 26 / 44).w,
+        height: (size * 26 / 44).w,
       ),
     );
   }

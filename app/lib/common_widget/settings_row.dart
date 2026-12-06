@@ -6,9 +6,11 @@ import '../theme/app_theme.dart';
 
 /// One tappable row of a [SettingsGroup]: icon tile, title, chevron.
 ///
-/// The icon sits on a small rounded grey tile, tinted the brand accent
-/// (lime on dark, darkened lime on light) so it reads in both themes. Pass
-/// either an SVG asset path as [icon] or a Material [materialIcon].
+/// The icon sits on a small rounded tile. Dark: a grey tile with a lime
+/// glyph. Light: a lime tile with a black glyph, because lime as a line on
+/// white is about 1.2:1 and vanishes, while lime as a fill with black on top
+/// keeps the brand visible (Achia, 2026-12-06). Pass either an SVG asset
+/// path as [icon] or a Material [materialIcon].
 class SettingsRow extends StatelessWidget {
   /// Creates a settings row; give exactly one of [icon] or [materialIcon].
   const SettingsRow({
@@ -40,6 +42,7 @@ class SettingsRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final reacti = context.reacti;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -52,10 +55,10 @@ class SettingsRow extends StatelessWidget {
               height: tileSize.r,
               alignment: Alignment.center,
               decoration: BoxDecoration(
-                color: reacti.surfaceVariant,
+                color: isDark ? reacti.surfaceVariant : reacti.brandFill,
                 borderRadius: BorderRadius.circular(8.r),
               ),
-              child: _icon(reacti.brandAccent),
+              child: _icon(isDark ? reacti.brandAccent : reacti.onBrandFill),
             ),
             SizedBox(width: 12.w),
             Expanded(
