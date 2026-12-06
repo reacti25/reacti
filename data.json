@@ -1,6 +1,58 @@
 {
-  "generatedAt": "2026-12-06T03:25:12Z",
+  "generatedAt": "2026-12-06T03:26:28Z",
   "runs": [
+    {
+      "id": 47603246804,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-06T03:26:20Z",
+      "updatedAt": "2026-12-06T03:26:23Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47603246804",
+      "durationSec": 3
+    },
+    {
+      "id": 47603216060,
+      "name": "Post-deploy Smoke Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-06T03:26:00Z",
+      "updatedAt": "2026-12-06T03:26:21Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47603216060",
+      "durationSec": 21
+    },
+    {
+      "id": 47603212777,
+      "name": "iOS Staging to TestFlight",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
+      "displayTitle": "iOS Staging to TestFlight",
+      "createdAt": "2026-12-06T03:25:58Z",
+      "updatedAt": "2026-12-06T03:26:02Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47603212777",
+      "durationSec": 4
+    },
+    {
+      "id": 47603152435,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "43439209970e78f04fdfa9207aab60992ad71c34",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-06T03:25:15Z",
+      "updatedAt": "2026-12-06T03:25:37Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47603152435",
+      "durationSec": 22
+    },
     {
       "id": 47603136954,
       "name": "Flutter CI",
@@ -17,28 +69,28 @@
     {
       "id": 47603136944,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
       "displayTitle": "fix: light-mode readability, dead ends that now work, Hebrew directio…",
       "createdAt": "2026-12-06T03:25:05Z",
-      "updatedAt": "2026-12-06T03:25:08Z",
+      "updatedAt": "2026-12-06T03:25:17Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47603136944",
-      "durationSec": 3
+      "durationSec": 12
     },
     {
       "id": 47603136907,
       "name": "Backwards Compatibility",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
       "displayTitle": "fix: light-mode readability, dead ends that now work, Hebrew directio…",
       "createdAt": "2026-12-06T03:25:05Z",
-      "updatedAt": "2026-12-06T03:25:08Z",
+      "updatedAt": "2026-12-06T03:25:21Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47603136907",
-      "durationSec": 3
+      "durationSec": 16
     },
     {
       "id": 47603136868,
@@ -49,35 +101,35 @@
       "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
       "displayTitle": "fix: light-mode readability, dead ends that now work, Hebrew directio…",
       "createdAt": "2026-12-06T03:25:05Z",
-      "updatedAt": "2026-12-06T03:25:09Z",
+      "updatedAt": "2026-12-06T03:25:23Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47603136868",
-      "durationSec": 4
+      "durationSec": 18
     },
     {
       "id": 47603136850,
       "name": "Staging Deploy",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
       "displayTitle": "fix: light-mode readability, dead ends that now work, Hebrew directio…",
       "createdAt": "2026-12-06T03:25:05Z",
-      "updatedAt": "2026-12-06T03:25:08Z",
+      "updatedAt": "2026-12-06T03:25:56Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47603136850",
-      "durationSec": 3
+      "durationSec": 51
     },
     {
       "id": 47603136844,
       "name": "Backend CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "246d39ec1b572e4313672e834351a03c463e7990",
       "displayTitle": "fix: light-mode readability, dead ends that now work, Hebrew directio…",
       "createdAt": "2026-12-06T03:25:05Z",
-      "updatedAt": "2026-12-06T03:25:05Z",
+      "updatedAt": "2026-12-06T03:26:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47603136844",
-      "durationSec": 0
+      "durationSec": 71
     },
     {
       "id": 47590869492,
@@ -728,58 +780,6 @@
       "updatedAt": "2026-12-05T17:58:11Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47550889748",
       "durationSec": 1
-    },
-    {
-      "id": 47545631221,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "05180a49ccb80a9508a3927cf33a539b48242a22",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-05T17:04:01Z",
-      "updatedAt": "2026-12-05T17:05:32Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47545631221",
-      "durationSec": 91
-    },
-    {
-      "id": 47544720515,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "fa7805f37b569047b98392873be4530a8035de94",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-05T16:54:31Z",
-      "updatedAt": "2026-12-05T16:54:51Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47544720515",
-      "durationSec": 20
-    },
-    {
-      "id": 47544693512,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "05180a49ccb80a9508a3927cf33a539b48242a22",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-05T16:54:14Z",
-      "updatedAt": "2026-12-05T16:54:34Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47544693512",
-      "durationSec": 20
-    },
-    {
-      "id": 47542330776,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "f0c4b167dcf53d9dee59a06f5de44121375806f1",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-05T16:29:40Z",
-      "updatedAt": "2026-12-05T16:30:04Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47542330776",
-      "durationSec": 24
     }
   ]
 }
