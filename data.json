@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-06T15:42:21Z",
+  "generatedAt": "2026-12-06T16:08:07Z",
   "runs": [
     {
-      "id": 47668536783,
+      "id": 47671138636,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-06T16:07:58Z",
+      "updatedAt": "2026-12-06T16:08:01Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47671138636",
+      "durationSec": 3
+    },
+    {
+      "id": 47670199880,
+      "name": "iOS Staging to TestFlight",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
+      "displayTitle": "iOS Staging to TestFlight",
+      "createdAt": "2026-12-06T15:59:02Z",
+      "updatedAt": "2026-12-06T15:59:06Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47670199880",
+      "durationSec": 4
+    },
+    {
+      "id": 47668554641,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "9468c178ab2894788fdd89cdc478ad06a27967aa",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-06T15:42:24Z",
+      "updatedAt": "2026-12-06T15:42:46Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47668554641",
+      "durationSec": 22
+    },
+    {
+      "id": 47668536783,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-06T15:42:14Z",
-      "updatedAt": "2026-12-06T15:42:16Z",
+      "updatedAt": "2026-12-06T15:42:26Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47668536783",
-      "durationSec": 2
+      "durationSec": 12
     },
     {
       "id": 47668497440,
@@ -43,15 +82,15 @@
     {
       "id": 47668402139,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
       "displayTitle": "feat(design): lime fills in light mode and a finer sealed icon (#622)",
       "createdAt": "2026-12-06T15:40:54Z",
-      "updatedAt": "2026-12-06T15:40:58Z",
+      "updatedAt": "2026-12-06T16:07:55Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47668402139",
-      "durationSec": 4
+      "durationSec": 1621
     },
     {
       "id": 47668402071,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-05T22:17:08Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47575981526",
       "durationSec": 9
-    },
-    {
-      "id": 47575981523,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/group-media-tab-sealed",
-      "headSha": "eb617021d0a0a380d4c60317c6f39656101927ff",
-      "displayTitle": "fix(group): the Media tab leaves out media the member has not opened",
-      "createdAt": "2026-12-05T22:16:59Z",
-      "updatedAt": "2026-12-05T22:17:21Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47575981523",
-      "durationSec": 22
-    },
-    {
-      "id": 47575981516,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/group-media-tab-sealed",
-      "headSha": "eb617021d0a0a380d4c60317c6f39656101927ff",
-      "displayTitle": "fix(group): the Media tab leaves out media the member has not opened",
-      "createdAt": "2026-12-05T22:16:59Z",
-      "updatedAt": "2026-12-05T23:52:01Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47575981516",
-      "durationSec": 5702
-    },
-    {
-      "id": 47575981512,
-      "name": "Android real phones",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "fix/group-media-tab-sealed",
-      "headSha": "eb617021d0a0a380d4c60317c6f39656101927ff",
-      "displayTitle": "fix(group): the Media tab leaves out media the member has not opened",
-      "createdAt": "2026-12-05T22:16:59Z",
-      "updatedAt": "2026-12-05T22:27:21Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47575981512",
-      "durationSec": 622
     }
   ]
 }
