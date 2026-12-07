@@ -42,7 +42,7 @@ class UserController extends Controller
      *                      does not exist or a block stands between the two,
      *                      or 500 on error
      */
-    public function publicProfile(int $id)
+    public function publicProfile(Request $request, int $id)
     {
         try {
             $user = $this->userService->profileFor(auth('api')->user(), $id);
@@ -51,7 +51,11 @@ class UserController extends Controller
                 return $this->error([], 'User not found.', 404);
             }
 
-            return $this->success(new PublicProfileResource($user), 'User Profile Retrieved Successfully', 200);
+            // Additive: the friend profile's "about the two of you" part.
+            $profile = (new PublicProfileResource($user))->resolve($request);
+            $profile['between'] = $this->userService->between(auth('api')->user(), $user);
+
+            return $this->success($profile, 'User Profile Retrieved Successfully', 200);
         } catch (Exception $e) {
             return $this->error([], $e->getMessage(), 500);
         }

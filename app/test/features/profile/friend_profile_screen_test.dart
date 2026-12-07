@@ -108,4 +108,51 @@ void main() {
     expect(find.text('D'), findsOneWidget);
     expect(find.byKey(const Key('friend-profile-photo')), findsNothing);
   });
+
+  testWidgets('shows friends since, shared groups, Message, Mute and Block', (
+    tester,
+  ) async {
+    await pumpProfile(tester);
+    await answer(
+      tester,
+      PublicProfile(
+        id: 7,
+        firstName: 'Dana',
+        friendsSince: DateTime(2026, 3, 4),
+        commonGroups: const [(id: 1, name: 'Weekend')],
+        muted: true,
+      ),
+    );
+
+    expect(find.text('Friends since March 2026'), findsOneWidget);
+    expect(find.text('1 group in common'), findsOneWidget);
+    expect(find.text('Weekend'), findsOneWidget);
+    expect(find.byKey(const Key('friend-profile-message')), findsOneWidget);
+    expect(
+      tester.widget<Switch>(find.byKey(const Key('friend-profile-mute'))).value,
+      isTrue,
+    );
+
+    await tester.ensureVisible(
+      find.byKey(const Key('friend-profile-block-report')),
+    );
+    await tester.tap(find.byKey(const Key('friend-profile-block-report')));
+    await tester.pumpAndSettle();
+    expect(find.text('Report Dana'), findsOneWidget);
+    expect(find.text('Block Dana'), findsOneWidget);
+    expect(
+      tester
+          .widget<CheckboxListTile>(find.byKey(const Key('trust-also-block')))
+          .value,
+      isTrue,
+    );
+  });
+
+  testWidgets('no date and no groups: neither line is shown', (tester) async {
+    await pumpProfile(tester);
+    await answer(tester, dana);
+
+    expect(find.textContaining('Friends since'), findsNothing);
+    expect(find.byKey(const Key('friend-profile-groups')), findsNothing);
+  });
 }

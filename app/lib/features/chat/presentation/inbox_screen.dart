@@ -895,6 +895,7 @@ class _InboxScreenState extends State<InboxScreen>
                 userId: widget.id,
                 name: widget.name,
                 avatar: widget.image,
+                fromChat: true,
               ),
           child: ListenableBuilder(
             listenable: _peer,
