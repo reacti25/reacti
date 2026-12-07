@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-07T18:25:09Z",
+  "generatedAt": "2026-12-07T18:52:46Z",
   "runs": [
     {
-      "id": 47890344914,
+      "id": 47895759108,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "11c5661ad4e33fe800b98e8bb79bea53457913cb",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-07T18:52:32Z",
+      "updatedAt": "2026-12-07T18:52:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47895759108",
+      "durationSec": 2
+    },
+    {
+      "id": 47890387637,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "2c588eaeac9ec7680d94c8b3c5b2b9533b7193af",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-07T18:25:12Z",
+      "updatedAt": "2026-12-07T18:25:37Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47890387637",
+      "durationSec": 25
+    },
+    {
+      "id": 47890344914,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "11c5661ad4e33fe800b98e8bb79bea53457913cb",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-07T18:25:00Z",
-      "updatedAt": "2026-12-07T18:25:03Z",
+      "updatedAt": "2026-12-07T18:25:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47890344914",
-      "durationSec": 3
+      "durationSec": 14
     },
     {
       "id": 47890008359,
@@ -186,28 +212,28 @@
     {
       "id": 47889754355,
       "name": "Testing lab",
-      "status": "queued",
-      "conclusion": "",
-      "headBranch": "develop",
-      "headSha": "11c5661ad4e33fe800b98e8bb79bea53457913cb",
-      "displayTitle": "fix(lab): boot the iPhone simulator before each journey (#625)",
-      "createdAt": "2026-12-07T18:21:58Z",
-      "updatedAt": "2026-12-07T18:22:06Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47889754355",
-      "durationSec": 8
-    },
-    {
-      "id": 47889754177,
-      "name": "Flutter CI",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "11c5661ad4e33fe800b98e8bb79bea53457913cb",
       "displayTitle": "fix(lab): boot the iPhone simulator before each journey (#625)",
       "createdAt": "2026-12-07T18:21:58Z",
-      "updatedAt": "2026-12-07T18:22:09Z",
+      "updatedAt": "2026-12-07T18:33:33Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47889754355",
+      "durationSec": 695
+    },
+    {
+      "id": 47889754177,
+      "name": "Flutter CI",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "11c5661ad4e33fe800b98e8bb79bea53457913cb",
+      "displayTitle": "fix(lab): boot the iPhone simulator before each journey (#625)",
+      "createdAt": "2026-12-07T18:21:58Z",
+      "updatedAt": "2026-12-07T18:52:27Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47889754177",
-      "durationSec": 11
+      "durationSec": 1829
     },
     {
       "id": 47889754174,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-07T12:04:50Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47811467670",
       "durationSec": 1814
-    },
-    {
-      "id": 47811449186,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "develop",
-      "headSha": "dd50e442444928280949e3fa00d37fe4107490f3",
-      "displayTitle": "feat(profile): see a friend's profile, and the recorder ignores the c…",
-      "createdAt": "2026-12-07T11:34:30Z",
-      "updatedAt": "2026-12-07T11:36:24Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47811449186",
-      "durationSec": 114
-    },
-    {
-      "id": 47811449096,
-      "name": "Staging Deploy",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "dd50e442444928280949e3fa00d37fe4107490f3",
-      "displayTitle": "feat(profile): see a friend's profile, and the recorder ignores the c…",
-      "createdAt": "2026-12-07T11:34:29Z",
-      "updatedAt": "2026-12-07T11:35:39Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47811449096",
-      "durationSec": 70
     }
   ]
 }
