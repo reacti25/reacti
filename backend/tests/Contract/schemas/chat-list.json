@@ -14,7 +14,9 @@
                 "last_message_time": "string|null",
                 "is_active": "boolean",
                 "member_count": "integer|null",
-                "unread_count": "integer"
+                "unread_count": "integer",
+                "muted": "boolean",
+                "marked_unread": "boolean"
             }
         },
         "pagination": {

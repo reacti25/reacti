@@ -59,11 +59,20 @@ class FriendService
     }
 
     /**
+     * Whether $a and $b share at least one friend (either direction counts).
+     * A friend request from someone with no friend in common arrives quietly.
+     */
+    public function hasMutualFriend(int $a, int $b): bool
+    {
+        $friendsOf = fn (int $id) => DB::table('friends')->where('user_id', $id)->pluck('friend_id')
+            ->merge(DB::table('friends')->where('friend_id', $id)->pluck('user_id'))
+            ->map(fn ($x) => (int) $x);
+
+        return $friendsOf($a)->intersect($friendsOf($b))->isNotEmpty();
+    }
+
+    /**
      * Whether $userId may message $otherId (friends, no block either way).
-     *
-     * @param  int  $userId  The acting user.
-     * @param  int  $otherId  The other user.
-     * @return bool True when a message between them is allowed.
      */
     public function canMessage(int $userId, int $otherId): bool
     {

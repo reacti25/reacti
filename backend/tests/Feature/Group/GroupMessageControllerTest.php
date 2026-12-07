@@ -328,12 +328,13 @@ class GroupMessageControllerTest extends TestCase
             ->postJson("/api/auth/group/mark-viewed/{$reaction->id}")->assertOk();
         Event::assertDispatched(GroupMessageViewedEvent::class);
 
-        // Media sender viewing, receipts off → withheld.
+        // Media sender viewing, receipts off → still told: read receipts are
+        // always on in groups (WhatsApp's rule).
         Event::fake([GroupMessageViewedEvent::class]);
         $member->update(['read_receipts' => false]);
         $this->actingAs($member, 'api')
             ->postJson("/api/auth/group/mark-viewed/{$reaction->id}")->assertOk();
-        Event::assertNotDispatched(GroupMessageViewedEvent::class);
+        Event::assertDispatched(GroupMessageViewedEvent::class);
     }
 
     /**

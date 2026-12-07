@@ -6,6 +6,7 @@ use App\Helpers\Helper;
 use App\Http\Controllers\Api\Chat\Group\GroupManageMemberController;
 use App\Models\Group;
 use App\Models\GroupMember;
+use App\Models\User;
 
 /**
  * Business logic for group membership and roles.
@@ -21,7 +22,10 @@ class GroupMemberService
     /**
      * @param  FriendService  $friends  The friends-only rule for new members.
      */
-    public function __construct(private readonly FriendService $friends) {}
+    public function __construct(
+        private readonly FriendService $friends,
+        private readonly Notifier $notifier,
+    ) {}
 
     /**
      * Add one or more members to a group.
@@ -49,6 +53,11 @@ class GroupMemberService
                 ]);
                 $addedMembers[] = $memberId;
             }
+        }
+
+        $admin = User::find($adminId);
+        if ($admin && $addedMembers !== []) {
+            $this->notifier->addedToGroup($admin, $group, $addedMembers);
         }
 
         return $addedMembers;

@@ -72,6 +72,8 @@ class User extends Authenticatable implements JWTSubject
         'online_until',
         'last_seen_privacy',
         'online_privacy',
+        'notification_prefs',
+        'delivered_up_to',
     ];
 
     /**
@@ -90,6 +92,8 @@ class User extends Authenticatable implements JWTSubject
         'analytics_opt_out' => 'boolean',
         'read_receipts' => 'boolean',
         'online_until' => 'datetime',
+        'notification_prefs' => 'array',
+        'delivered_up_to' => 'datetime',
     ];
 
     /** Sensitive attributes hidden from array/JSON serialization. */
