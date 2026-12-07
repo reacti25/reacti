@@ -66,4 +66,42 @@ void main() {
       expect(pickReactionCamera(const []), isNull);
     });
   });
+
+  group('DisposeSafeCameraController', () {
+    const front = CameraDescription(
+      name: 'front',
+      lensDirection: CameraLensDirection.front,
+      sensorOrientation: 0,
+    );
+
+    test('a late camera event after dispose is ignored, not a crash', () async {
+      final controller = DisposeSafeCameraController(
+        front,
+        ResolutionPreset.medium,
+      );
+      await controller.dispose();
+
+      // What camera 0.12.0's error listener does when Android closes the
+      // camera after dispose. A plain CameraController throws here.
+      expect(
+        () =>
+            controller.value = controller.value.copyWith(
+              errorDescription: 'camera closed',
+            ),
+        returnsNormally,
+      );
+    });
+
+    test('before dispose, updates still land', () {
+      final controller = DisposeSafeCameraController(
+        front,
+        ResolutionPreset.medium,
+      );
+      addTearDown(controller.dispose);
+
+      controller.value = controller.value.copyWith(errorDescription: 'x');
+
+      expect(controller.value.errorDescription, 'x');
+    });
+  });
 }
