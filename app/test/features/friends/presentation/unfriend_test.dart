@@ -19,10 +19,12 @@ import 'package:reacti_app/features/friends/data/rx_get_friend_list/rx.dart';
 import 'package:reacti_app/features/friends/data/rx_unfriend_user/rx.dart';
 import 'package:reacti_app/features/friends/model/friend_list_response.dart';
 import 'package:reacti_app/features/friends/presentation/friends_screen.dart';
+import 'package:reacti_app/features/profile/presentation/friend_profile_screen.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/networks/api_access.dart' as api_access;
 import 'package:rxdart/subjects.dart';
 
+import '../../../support/fake_public_profile_service.dart';
 import '../../../support/test_storage.dart';
 
 /// Pumps a fixed number of frames.
@@ -172,5 +174,21 @@ void main() {
     await drain(tester);
 
     expect(find.textContaining("Couldn't unfriend"), findsOneWidget);
+  });
+
+  testWidgets('View profile in the menu opens the friend\'s profile', (
+    tester,
+  ) async {
+    final profiles = FakePublicProfileService.install();
+    await pumpFriends(tester);
+
+    await tester.tap(find.byType(PopupMenuButton<String>));
+    await drain(tester);
+    await tester.tap(find.text('View profile'));
+    await drain(tester);
+
+    expect(find.byType(FriendProfileScreen), findsOneWidget);
+    expect(profiles.asked, [42], reason: 'the friend\'s USER id');
+    expect(unfriend.calls, 0);
   });
 }

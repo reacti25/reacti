@@ -131,8 +131,8 @@ Route::group(['middleware' => 'auth:api'], function () {
         Route::delete('/unfriend/{id}', [FriendsController::class, 'unfriend']);
     });
 
-    // Get user details
-    Route::get('/user-profile/{userId}', [UserController::class, 'userDetais']);
+    // Another user's public profile (name, username, photo, bio)
+    Route::get('/user-profile/{userId}', [UserController::class, 'publicProfile'])->whereNumber('userId');
 
     // User Report system
     Route::prefix('/report')->group(function () {

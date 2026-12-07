@@ -21,6 +21,7 @@ import 'package:flutter_svg/svg.dart';
 
 import '../../../constants/text_font_style.dart';
 import '../../../helpers/loading_helper.dart';
+import '../../profile/presentation/friend_profile_screen.dart';
 
 /// Screen showing a group's profile with two tabs: members and shared media.
 ///
@@ -429,7 +430,7 @@ class GroupMemberListTile extends StatelessWidget {
     final memberRole = data?.role ?? 'member';
     final isMyself = myUserId == data?.user?.id;
 
-    return Container(
+    final tile = Container(
       margin: EdgeInsets.only(bottom: 16.h),
       padding: EdgeInsets.all(10.sp),
       decoration: BoxDecoration(
@@ -563,6 +564,24 @@ class GroupMemberListTile extends StatelessWidget {
             ),
         ],
       ),
+    );
+
+    // Tap someone to see their profile, as in a WhatsApp group's member
+    // list. Not yourself: your own profile is the Profile tab.
+    final user = data?.user;
+    final userId = user?.id;
+    if (isMyself || user == null || userId == null) return tile;
+    return GestureDetector(
+      key: Key('group-member-$userId'),
+      behavior: HitTestBehavior.opaque,
+      onTap:
+          () => FriendProfileScreen.open(
+            context,
+            userId: userId,
+            name: memberDisplayName(user.firstName, user.lastName),
+            avatar: user.avatar,
+          ),
+      child: tile,
     );
   }
 

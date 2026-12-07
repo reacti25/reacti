@@ -31,8 +31,8 @@ import '../logic/edit_window.dart';
 import '../logic/message_reconciler.dart';
 import '../logic/video_send_compressor.dart';
 import '../model/inbox_response.dart';
+import '../../profile/presentation/friend_profile_screen.dart';
 import 'forward_picker_screen.dart';
-import 'full_screen_image_viewer.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
 import 'widget/chat_app_bar_title.dart';
@@ -701,19 +701,19 @@ class _InboxScreenState extends State<InboxScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: ChatAppBarTitle(
-          name: widget.name,
-          imageUrl: widget.image,
-          // Tap the friend's photo to enlarge it (WhatsApp-style); no-op when
-          // there's no avatar to show.
-          onAvatarTap:
-              widget.image.isEmpty
-                  ? null
-                  : () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => FullScreenImageViewer(url: widget.image),
-                    ),
-                  ),
+        // Tap the name or photo to see their profile, as WhatsApp opens the
+        // contact info; the photo is enlarged from there.
+        title: GestureDetector(
+          key: const Key('inbox-title-open-profile'),
+          behavior: HitTestBehavior.opaque,
+          onTap:
+              () => FriendProfileScreen.open(
+                context,
+                userId: widget.id,
+                name: widget.name,
+                avatar: widget.image,
+              ),
+          child: ChatAppBarTitle(name: widget.name, imageUrl: widget.image),
         ),
         centerTitle: true,
         actions: [

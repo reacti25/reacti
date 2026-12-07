@@ -37,6 +37,39 @@ CameraDescription? pickReactionCamera(List<CameraDescription> cameras) {
   return null;
 }
 
+/// A [CameraController] that ignores state updates once it is disposed.
+///
+/// camera 0.12.0 listens for the camera's error event during `initialize`
+/// and never cancels that listener. On Android, closing the camera (which
+/// `dispose` does after the notifier is already disposed) can fire that
+/// event, and the listener then writes to a disposed notifier. Release builds
+/// skip the check, but debug and test runs crash on "A CameraController was
+/// used after being disposed" (seen in the Android lab, 11-28 and 12-06).
+// ponytail: plugin workaround; drop when camera cancels its error listener
+// on dispose.
+class DisposeSafeCameraController extends CameraController {
+  /// Same arguments as [CameraController].
+  DisposeSafeCameraController(
+    super.description,
+    super.resolutionPreset, {
+    super.enableAudio,
+  });
+
+  /// Set at the start of [dispose]; later updates are dropped.
+  bool _closed = false;
+
+  @override
+  set value(CameraValue newValue) {
+    if (!_closed) super.value = newValue;
+  }
+
+  @override
+  Future<void> dispose() {
+    _closed = true;
+    return super.dispose();
+  }
+}
+
 /// Captures the silent front-camera reaction clip for the patent flow.
 ///
 /// Wraps the `camera` plugin behind a single [record] call so the
@@ -102,7 +135,7 @@ class ReactionRecorder {
         return null;
       }
 
-      controller = CameraController(
+      controller = DisposeSafeCameraController(
         camera,
         ResolutionPreset.medium,
         enableAudio: true,

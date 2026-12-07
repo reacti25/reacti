@@ -100,6 +100,9 @@ final class EndPoints {
   /// Path for fetching the authenticated user's profile.
   static String userProfile() => "/profile";
 
+  /// Path for another user's public profile: name, username, photo, bio.
+  static String publicProfile(int userId) => "/user-profile/$userId";
+
   /// Path for updating the reciprocal read-receipts preference.
   static String readReceipts() => "/read-receipts";
 

@@ -13,6 +13,7 @@ import '../../../helpers/loading_helper.dart';
 import '../../../helpers/navigation_service.dart';
 import '../../../networks/api_access.dart';
 import '../model/friend_list_response.dart';
+import '../../profile/presentation/friend_profile_screen.dart';
 
 /// A screen that displays the current user's confirmed friends.
 ///
@@ -133,8 +134,8 @@ class _FriendsScreenState extends State<FriendsScreen> {
     );
   }
 
-  /// The row's overflow menu, holding the one action: Unfriend.
-  Widget _unfriendMenu(BuildContext context, Datum friend) {
+  /// The row's overflow menu: View profile, then Unfriend.
+  Widget _friendMenu(BuildContext context, Datum friend) {
     final reacti = context.reacti;
     return PopupMenuButton<String>(
       icon: Icon(Icons.more_vert, color: reacti.textSecondary, size: 24.r),
@@ -144,10 +145,35 @@ class _FriendsScreenState extends State<FriendsScreen> {
       elevation: 4,
       padding: EdgeInsets.zero,
       onSelected: (value) {
+        if (value == 'profile') {
+          FriendProfileScreen.open(
+            context,
+            userId: friend.id!,
+            name: friend.name ?? '',
+            avatar: friend.avatar,
+          );
+        }
         if (value == 'unfriend') _confirmAndUnfriend(friend);
       },
       itemBuilder:
           (BuildContext context) => [
+            PopupMenuItem<String>(
+              value: 'profile',
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.person_outline,
+                    color: reacti.textPrimary,
+                    size: 20.r,
+                  ),
+                  SizedBox(width: 8.w),
+                  Text(
+                    'View profile',
+                    style: TextStyle(color: reacti.textPrimary),
+                  ),
+                ],
+              ),
+            ),
             PopupMenuItem<String>(
               value: 'unfriend',
               child: Row(
@@ -237,7 +263,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                           // was clipped and taps near the edges of the visible
                           // dots fell through to the row, which opens the chat
                           // instead.
-                          trailing: _unfriendMenu(context, friend),
+                          trailing: _friendMenu(context, friend),
                         );
 
                         // Only the top row, and only while the user has not

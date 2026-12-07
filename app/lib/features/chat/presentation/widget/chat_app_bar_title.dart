@@ -8,10 +8,9 @@ import '../../../../theme/app_theme.dart';
 
 /// The conversation app-bar title: a circular avatar beside the chat name.
 ///
-/// Used as the `AppBar.title` of both `InboxScreen` and `GroupInboxScreen`,
-/// which carried a byte-identical inline copy. `GroupInboxScreen` still
-/// wraps this in its own `GestureDetector` to open the group details, so
-/// this widget stays purely presentational and carries no tap behaviour.
+/// Used as the `AppBar.title` of both `InboxScreen` and `GroupInboxScreen`.
+/// Each wraps it in its own `GestureDetector` (the friend's profile, the
+/// group details), so this widget stays purely presentational.
 class ChatAppBarTitle extends StatelessWidget {
   /// Creates the app-bar title.
   ///
@@ -21,7 +20,6 @@ class ChatAppBarTitle extends StatelessWidget {
     required this.name,
     required this.imageUrl,
     this.isGroup = false,
-    this.onAvatarTap,
     this.subtitle,
   });
 
@@ -39,11 +37,6 @@ class ChatAppBarTitle extends StatelessWidget {
   /// people-icon fallback (matching the chat list), rather than a blank circle.
   final bool isGroup;
 
-  /// Optional tap handler for the avatar (e.g. enlarge the photo). When null
-  /// the avatar is non-interactive, so the group screen's own wrapping tap
-  /// (which opens group details) is preserved.
-  final VoidCallback? onAvatarTap;
-
   @override
   Widget build(BuildContext context) {
     final avatar =
@@ -59,13 +52,7 @@ class ChatAppBarTitle extends StatelessWidget {
     return Row(
       spacing: 14.w,
       children: [
-        onAvatarTap == null
-            ? avatar
-            : GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: onAvatarTap,
-              child: avatar,
-            ),
+        avatar,
         // Flexible: a long name or member line is cut with "…" instead of
         // running under the app bar's buttons.
         Flexible(
