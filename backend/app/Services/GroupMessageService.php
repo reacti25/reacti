@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\GroupMessageReadEvent;
 use App\Events\GroupMessageSendEvent;
 use App\Events\GroupMessageViewedEvent;
+use App\Events\GroupOneTimeChangedEvent;
 use App\Helpers\Helper;
 use App\Http\Controllers\Api\Chat\Group\GroupMessageController;
 use App\Models\Group;
@@ -19,6 +20,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
 
 /**
  * Business logic for group chat messaging.
@@ -145,7 +147,7 @@ class GroupMessageService
         // though it was saved and others may have received it. Log and move on.
         try {
             broadcast(new GroupMessageSendEvent($message))->toOthers();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('GroupMessageSendEvent broadcast failed', [
                 'message_id' => $message->id,
                 'group_id' => $group_id,
@@ -327,7 +329,7 @@ class GroupMessageService
 
         try {
             broadcast(new GroupMessageSendEvent($message))->toOthers();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('GroupMessageSendEvent (forward) broadcast failed', [
                 'message_id' => $message->id,
                 'group_id' => $group->id,
@@ -817,7 +819,7 @@ class GroupMessageService
             if ($reads >= $otherMembers) {
                 try {
                     broadcast(new GroupMessageReadEvent($msg->id, $msg->sender_id));
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     Log::error('GroupMessageReadEvent broadcast failed', [
                         'message_id' => $msg->id,
                         'sender_id' => $msg->sender_id,
@@ -891,7 +893,7 @@ class GroupMessageService
                         $message->group_id,
                         $message->sender_id,
                     ));
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     Log::error('GroupMessageViewedEvent broadcast failed', [
                         'message_id' => $message_id,
                         'viewer_id' => $userId,
@@ -930,6 +932,16 @@ class GroupMessageService
         $deleted = $query->delete();
 
         Helper::deleteFiles($media);
+
+        // Gone for everyone now, as in 1:1 chats: every member's open chat
+        // reloads. Reuses the one-time event, which old apps already obey.
+        if ($deleted > 0) {
+            try {
+                broadcast(new GroupOneTimeChangedEvent((int) $group_id));
+            } catch (Throwable $e) {
+                Log::error('Group delete broadcast failed', ['group_id' => $group_id, 'error' => $e->getMessage()]);
+            }
+        }
 
         return $deleted;
     }
