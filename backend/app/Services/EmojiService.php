@@ -9,6 +9,7 @@ use App\Models\GroupMessage;
 use App\Models\MessageEmoji;
 use App\Models\User;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Str;
 
 /**
  * WhatsApp's emoji reactions: one emoji per person per message, on text,
@@ -79,6 +80,43 @@ class EmojiService
                 ->orderBy('id')
                 ->get()
         );
+    }
+
+    /**
+     * The chats-list line when an emoji is the newest thing in a chat, as
+     * WhatsApp shows it: 'Maya reacted 😂 to "see you"', or null.
+     *
+     * @param  string  $type  single | group
+     * @param  int  $chatId  The room id (single) or group id (group).
+     * @param  \DateTimeInterface|null  $after  When the chat's last message was sent.
+     */
+    public function preview(string $type, int $chatId, ?\DateTimeInterface $after, int $viewerId): ?string
+    {
+        [$table, $column] = $type === 'single' ? ['chats', 'room_id'] : ['group_messages', 'group_id'];
+        $row = MessageEmoji::query()
+            ->join($table, $table.'.id', '=', 'message_emojis.message_id')
+            ->where('message_emojis.message_type', $type)
+            ->where($table.'.'.$column, $chatId)
+            ->whereNull($table.'.deleted_at')
+            ->when($after, fn ($q) => $q->where('message_emojis.updated_at', '>', $after))
+            ->orderByDesc('message_emojis.updated_at')
+            ->select('message_emojis.*', $table.'.text as message_text', $table.'.file as message_file', $table.'.message_type as kind')
+            ->with('user:id,first_name')
+            ->first();
+        if ($row === null) {
+            return null;
+        }
+        $who = $row->user_id === $viewerId ? 'You' : ($row->user->first_name ?? 'Someone');
+        $text = trim((string) $row->getAttribute('message_text'));
+        $what = match (true) {
+            $row->getAttribute('kind') === 'reaction' => 'a reaction',
+            $text !== '' => '"'.Str::limit($text, 30).'"',
+            (bool) preg_match('/\.(mp4|mov|m4v|webm|3gp)$/i', (string) $row->getAttribute('message_file')) => 'a video',
+            (bool) $row->getAttribute('message_file') => 'a photo',
+            default => 'a message',
+        };
+
+        return $who.' reacted '.$row->emoji.' to '.$what;
     }
 
     /** Why $user may not put an emoji on $message, or null when they may. */

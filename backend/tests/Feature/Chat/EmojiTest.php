@@ -137,4 +137,20 @@ class EmojiTest extends TestCase
             ->firstWhere('id', $msg->id);
         $this->assertSame('😮', $row['emojis'][0]['emoji']);
     }
+
+    #[Test]
+    public function the_chats_list_shows_the_newest_emoji_until_a_new_message(): void
+    {
+        [$author, $friend, $id] = $this->textBetweenFriends();
+        $this->travel(5)->seconds();
+        $this->emoji($friend, 'single', $id, '😂')->assertOk();
+
+        $row = fn () => collect($this->actingAs($author, 'api')->getJson('/api/auth/chat/list')->json('data.chats'))
+            ->firstWhere('id', $friend->id);
+        $this->assertSame('Maya reacted 😂 to "hi"', $row()['last_message']);
+
+        $this->travel(5)->seconds();
+        $this->actingAs($friend, 'api')->postJson("/api/auth/chat/send/{$author->id}", ['text' => 'later'])->assertOk();
+        $this->assertSame('later', $row()['last_message']);
+    }
 }

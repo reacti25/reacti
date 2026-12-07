@@ -13,6 +13,7 @@ use App\Services\OneTimeMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * API Resource for a single group message (`GroupMessage`).
@@ -30,7 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $edited_at Proxied from the wrapped GroupMessage model.
  * @property int|null $forwarded_from Proxied from the wrapped GroupMessage model.
  * @property string|null $file Proxied from the wrapped GroupMessage model.
- * @property \Illuminate\Support\Collection<int, \App\Models\MessageEmoji>|null $emojis Proxied from the wrapped GroupMessage model.
+ * @property Collection<int, MessageEmoji>|null $emojis Proxied from the wrapped GroupMessage model.
  * @property bool|null $one_time Proxied from the wrapped GroupMessage model.
  * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped GroupMessage model.
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped GroupMessage model.

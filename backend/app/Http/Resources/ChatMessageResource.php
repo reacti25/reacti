@@ -7,6 +7,7 @@ use App\Services\OneTimeMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * API Resource for a single 1:1 `Chat` message (V1).
@@ -19,7 +20,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $edited_at Proxied from the wrapped Chat model.
  * @property int|null $forwarded_from Proxied from the wrapped Chat model.
  * @property Carbon|null $read_at Proxied from the wrapped Chat model.
- * @property \Illuminate\Support\Collection<int, \App\Models\MessageEmoji>|null $emojis Proxied from the wrapped Chat model.
+ * @property Collection<int, MessageEmoji>|null $emojis Proxied from the wrapped Chat model.
  * @property bool $one_time Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped Chat model.

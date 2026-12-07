@@ -72,6 +72,10 @@ class CombinedChatResource extends JsonResource
      */
     private function previewLabel($data): ?string
     {
+        // An emoji newer than the last message, as WhatsApp shows it.
+        if (($data->last_emoji ?? null) !== null) {
+            return $data->last_emoji;
+        }
         $text = ($data->last_message ?? '') !== '' ? $data->last_message : null;
         $file = $data->last_message_file ?? null;
         if (! $file) {
