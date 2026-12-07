@@ -76,6 +76,7 @@
             "per_page": "integer"
         },
         "is_blocked": "boolean",
-        "block_by_me": "boolean"
+        "block_by_me": "boolean",
+        "can_message": "boolean"
     }
 }

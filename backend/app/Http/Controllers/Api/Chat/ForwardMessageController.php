@@ -9,6 +9,7 @@ use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Models\User;
 use App\Services\ChatService;
+use App\Services\FriendService;
 use App\Services\GroupMessageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Auth;
@@ -27,10 +28,12 @@ class ForwardMessageController extends Controller
     /**
      * @param  ChatService  $chatService  1:1 forwarding.
      * @param  GroupMessageService  $groupMessageService  Group forwarding.
+     * @param  FriendService  $friends  The friends-only rule for 1:1 recipients.
      */
     public function __construct(
         private readonly ChatService $chatService,
         private readonly GroupMessageService $groupMessageService,
+        private readonly FriendService $friends,
     ) {
         parent::__construct();
     }
@@ -63,7 +66,8 @@ class ForwardMessageController extends Controller
             $recipientId = (int) $recipient['id'];
 
             if ($recipient['type'] === 'single') {
-                if ($recipientId === $authUser->id || ! User::whereKey($recipientId)->exists()) {
+                // Friends only (this also rules out self and missing users).
+                if (! $this->friends->canMessage($authUser->id, $recipientId)) {
                     continue;
                 }
                 $this->chatService->forwardToUser($recipientId, $authUser, $text, $file, $forwardedFrom);

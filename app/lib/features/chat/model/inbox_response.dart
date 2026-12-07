@@ -84,6 +84,15 @@ class Data {
   /// Whether the current user is the one who issued the block.
   bool? blockByMe;
 
+  /// False once the two are no longer friends (or a block exists): the
+  /// server refuses sends, so the chat is read only. Null from an older
+  /// server, which is treated as allowed.
+  bool? canMessage;
+
+  /// Whether a message (or a reaction) can be sent in this chat: not
+  /// blocked, and still friends.
+  bool get canSend => isBlocked == false && canMessage != false;
+
   /// Creates a [Data] payload; all fields are optional.
   Data({
     this.receiver,
@@ -93,6 +102,7 @@ class Data {
     this.pagination,
     this.isBlocked,
     this.blockByMe,
+    this.canMessage,
   });
 
   /// Returns a copy of this payload with the given fields overridden.
@@ -104,6 +114,7 @@ class Data {
     Pagination? pagination,
     bool? isBlocked,
     bool? blockByMe,
+    bool? canMessage,
   }) => Data(
     receiver: receiver ?? this.receiver,
     sender: sender ?? this.sender,
@@ -112,6 +123,7 @@ class Data {
     pagination: pagination ?? this.pagination,
     isBlocked: isBlocked ?? this.isBlocked,
     blockByMe: blockByMe ?? this.blockByMe,
+    canMessage: canMessage ?? this.canMessage,
   );
 
   /// Parses a raw JSON [str] into a [Data] payload.
@@ -137,6 +149,7 @@ class Data {
             : Pagination.fromJson(json["pagination"]),
     isBlocked: json["is_blocked"],
     blockByMe: json["block_by_me"],
+    canMessage: json["can_message"],
   );
 
   /// Serializes this payload back to a JSON map.
@@ -149,6 +162,7 @@ class Data {
     "pagination": pagination?.toJson(),
     "is_blocked": isBlocked,
     "blockByMe": blockByMe,
+    "can_message": canMessage,
   };
 }
 

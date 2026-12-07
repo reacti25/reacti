@@ -631,22 +631,47 @@ class GroupMessageService
     }
 
     /**
-     * List all media (file) messages in a group, newest first.
+     * List the media (file) messages in a group that this viewer may see,
+     * newest first.
      *
-     * Used by the group's shared-media gallery. The caller is responsible
-     * for confirming the group exists and that the auth user is a member
-     * before invoking this method.
+     * Used by the group's shared-media gallery, which must never show
+     * anything the thread itself keeps hidden: a photo or video the viewer
+     * has not opened yet stays sealed (opening it is what records their
+     * reaction), and another member's reaction stays locked until the viewer
+     * has reacted to its original (the same rule as {@see gateGroupReactions()}).
+     * Messages the viewer deleted for themselves are left out too. The caller
+     * is responsible for confirming the group exists and that the viewer is
+     * a member before invoking this method.
      *
      * @param  int  $group_id  The group.
+     * @param  int  $viewerId  The member looking at the gallery.
      * @return LengthAwarePaginator The paginated media messages.
      */
-    public function messageMedia($group_id): LengthAwarePaginator
+    public function messageMedia($group_id, int $viewerId): LengthAwarePaginator
     {
         $perPage = 50;
+        // Originals this viewer has reacted to: their reactions are unlocked.
+        $unlocked = GroupMessage::where('group_id', $group_id)
+            ->where('message_type', 'reaction')
+            ->where('sender_id', $viewerId)
+            ->whereNotNull('reply_to_message_id')
+            ->pluck('reply_to_message_id');
+
         $messages = GroupMessage::where('group_id', $group_id)
             ->whereNotNull('file')
             // A one-timer in the shared gallery would be a second viewing.
             ->where('one_time', false)
+            ->whereDoesntHave('deletions', fn ($q) => $q->where('user_id', $viewerId))
+            ->where(function ($q) use ($viewerId, $unlocked) {
+                $q->where('sender_id', $viewerId)
+                    // Someone else's photo or video: only once opened.
+                    ->orWhere(fn ($q) => $q->where('message_type', '!=', 'reaction')
+                        ->whereHas('messageStatus', fn ($s) => $s->where('user_id', $viewerId)->where('is_viewed', true)))
+                    // Someone else's reaction: to my own photo, or unlocked by reacting.
+                    ->orWhere(fn ($q) => $q->where('message_type', 'reaction')
+                        ->where(fn ($r) => $r->whereIn('reply_to_message_id', $unlocked)
+                            ->orWhereHas('replyTo', fn ($o) => $o->where('sender_id', $viewerId))));
+            })
             ->with([
                 'sender:id,first_name,last_name,avatar,last_activity_at',
             ])

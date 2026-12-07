@@ -53,6 +53,7 @@ class OneTimeMediaTest extends TestCase
         ]);
         $this->sender = User::factory()->create();
         $this->recipient = User::factory()->create();
+        $this->makeFriends($this->sender, $this->recipient);
         // Every request below comes from an app that shows one-time media.
         $this->withHeader(OneTimeMediaService::CLIENT_HEADER, '1');
     }
@@ -505,6 +506,7 @@ class OneTimeMediaTest extends TestCase
     {
         $media = $this->sendOneTimePhoto();
         $target = User::factory()->create();
+        $this->makeFriends($this->recipient, $target);
 
         $this->actingAs($this->recipient, 'api')->postJson('/api/auth/chat/forward', [
             'message_id' => $media->id,

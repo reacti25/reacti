@@ -59,7 +59,7 @@ class GroupManageMemberController extends Controller
             return response()->json(['success' => false, 'message' => 'Only admins can add members', 'code' => 403], 403);
         }
 
-        $addedMembers = $this->groupMemberService->addMembers($group, $request->members);
+        $addedMembers = $this->groupMemberService->addMembers($group, $authUser->id, $request->members);
 
         return response()->json([
             'success' => true,
@@ -274,30 +274,6 @@ class GroupManageMemberController extends Controller
         return response()->json([
             'success' => true,
             'message' => 'Group deleted successfully',
-            'code' => 200,
-        ]);
-    }
-
-    /**
-     * List users not yet in a group (candidates to add).
-     *
-     * Delegates to {@see GroupMemberService::availableUsers()}, which
-     * returns every user not already a member, ordered by first name —
-     * used to populate the "add members" picker.
-     *
-     * @param  int  $groupId  URL param: the group being added to
-     * @return JsonResponse Users as id/name/avatar entries
-     */
-    public function availableUsers($groupId)
-    {
-        $users = $this->groupMemberService->availableUsers($groupId);
-
-        return response()->json([
-            'success' => true,
-            'message' => 'Available users fetched successfully.',
-            'data' => [
-                'users' => $users,
-            ],
             'code' => 200,
         ]);
     }

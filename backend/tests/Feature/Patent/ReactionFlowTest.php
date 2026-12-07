@@ -53,6 +53,7 @@ class ReactionFlowTest extends TestCase
     {
         $alice = User::factory()->create(['first_name' => 'Alice']);
         $bob = User::factory()->create(['first_name' => 'Bob']);
+        $this->makeFriends($alice, $bob);
 
         // -------- Step 1: Alice sends a media message to Bob --------
         $imageFile = UploadedFile::fake()->image('photo.jpg', 800, 600);

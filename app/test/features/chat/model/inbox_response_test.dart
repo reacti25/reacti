@@ -684,6 +684,17 @@ void main() {
       expect(data.blockByMe, isFalse);
     });
 
+    test('canSend: friends and not blocked; an older server counts as yes', () {
+      expect(Data.fromJson(dataMap).canSend, isTrue, reason: 'no can_message');
+      expect(Data.fromJson({...dataMap, 'can_message': true}).canSend, isTrue);
+      expect(
+        Data.fromJson({...dataMap, 'can_message': false}).canSend,
+        isFalse,
+        reason: 'no longer friends',
+      );
+      expect(Data.fromJson({...dataMap, 'is_blocked': true}).canSend, isFalse);
+    });
+
     test('toJson emits keys (block_by_me read but blockByMe written)', () {
       final json = Data.fromJson(dataMap).toJson();
 

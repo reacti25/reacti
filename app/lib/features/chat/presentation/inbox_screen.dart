@@ -922,6 +922,11 @@ class _InboxScreenState extends State<InboxScreen>
                                     // Seal media for the receiver, tolerating both the
                                     // REST bool and realtime int forms of is_blurred.
                                     isBlurred: isMediaSealed(data.isBlurred),
+                                    // Opening films the viewer and sends it to
+                                    // the sender: never to an ex-friend or
+                                    // across a block (the server refuses too).
+                                    canOpenSealed:
+                                        response.data?.canSend != false,
                                     isHighlighted:
                                         _highlightedMessageId == data.id,
                                     messageId: data.id,
@@ -1020,7 +1025,8 @@ class _InboxScreenState extends State<InboxScreen>
                         },
                       ),
                     ),
-                    if (_replyMessage != null || _replyImage != null)
+                    if (response.data?.canSend == true &&
+                        (_replyMessage != null || _replyImage != null))
                       ChatReplyBanner(
                         chatName: widget.name,
                         replyMessage: _replyMessage,
@@ -1036,14 +1042,14 @@ class _InboxScreenState extends State<InboxScreen>
                           });
                         },
                       ),
-                    if (response.data?.isBlocked == false &&
+                    if (response.data?.canSend == true &&
                         _editingMessage != null)
                       MessageEditBar(
                         initialText: _editingMessage!.text ?? "",
                         onCancel: _cancelEditing,
                         onSubmit: _submitEdit,
                       ),
-                    if (response.data?.isBlocked == false &&
+                    if (response.data?.canSend == true &&
                         _editingMessage == null)
                       SendMessageWidget(
                         messageController: _messageController,
@@ -1117,6 +1123,12 @@ class _InboxScreenState extends State<InboxScreen>
                     if (response.data?.isBlocked == true &&
                         response.data?.blockByMe != true)
                       const InboxBlockedNotice(),
+                    if (response.data?.isBlocked == false &&
+                        response.data?.canMessage == false)
+                      const InboxBlockedNotice(
+                        message:
+                            "You are no longer friends, so you can't send messages here.",
+                      ),
                   ],
                 ),
               ),

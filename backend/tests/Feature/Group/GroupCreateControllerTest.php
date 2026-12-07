@@ -46,6 +46,7 @@ class GroupCreateControllerTest extends TestCase
         $admin = User::factory()->create();
         $alice = User::factory()->create();
         $bob = User::factory()->create();
+        $this->makeFriends($admin, $alice, $bob);
 
         $resp = $this->actingAs($admin, 'api')->postJson('/api/auth/group/create', [
             'name' => 'Patent Team',

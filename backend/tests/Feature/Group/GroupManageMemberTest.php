@@ -19,7 +19,6 @@ use Tests\TestCase;
  *   remove-admin/{user}      admin only; cannot demote creator
  *   leave                    any member except creator
  *   delete                   creator only
- *   available-users          excludes existing members
  *
  * The creator-protection rules are load-bearing — a creator who can
  * be removed or demoted leaves the group ownerless.
@@ -56,6 +55,7 @@ class GroupManageMemberTest extends TestCase
     {
         [$admin, $group] = $this->makeGroupWithAdmin();
         $newbie = User::factory()->create();
+        $this->makeFriends($admin, $newbie);
 
         $resp = $this->actingAs($admin, 'api')->postJson(
             "/api/auth/group/{$group->id}/add-members",
@@ -372,35 +372,5 @@ class GroupManageMemberTest extends TestCase
     {
         [$admin, $group] = $this->makeGroupWithAdmin();
         $this->deleteJson("/api/auth/group/{$group->id}/delete")->assertStatus(401);
-    }
-
-    // -------- available users --------
-
-    /**
-     * /available-users powers the "add member" picker in the UI. It
-     * lists all users in the system EXCEPT those already in the group
-     * (we don't want to show admins users they can't add). Seeded one
-     * existing member + one outsider; only the outsider appears.
-     */
-    #[Test]
-    public function available_users_excludes_existing_members(): void
-    {
-        [$admin, $group] = $this->makeGroupWithAdmin();
-        $member = User::factory()->create();
-        $outsider = User::factory()->create();
-        GroupMember::factory()->create([
-            'group_id' => $group->id,
-            'user_id' => $member->id,
-        ]);
-
-        $resp = $this->actingAs($admin, 'api')->getJson(
-            "/api/auth/group/{$group->id}/available-users"
-        );
-        $resp->assertOk();
-
-        $ids = collect($resp->json('data.users'))->pluck('id')->all();
-        $this->assertContains($outsider->id, $ids);
-        $this->assertNotContains($member->id, $ids);
-        $this->assertNotContains($admin->id, $ids);
     }
 }

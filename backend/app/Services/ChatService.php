@@ -42,12 +42,14 @@ class ChatService
     /**
      * @param  PushNotificationService  $pushNotificationService  Device push fan-out.
      * @param  BlockService  $blockService  Block-state queries.
+     * @param  FriendService  $friends  The friends-only rule (`can_message`).
      * @param  OneTimeMediaService  $oneTimeMedia  Private storage and erasure of one-time media.
      */
     public function __construct(
         private readonly PushNotificationService $pushNotificationService,
         private readonly BlockService $blockService,
         private readonly OneTimeMediaService $oneTimeMedia,
+        private readonly FriendService $friends,
     ) {}
 
     /**
@@ -602,6 +604,9 @@ class ChatService
             'limit' => $isCursor ? $clamped : null,
             'is_blocked' => $is_blocked,
             'block_by_me' => $block_by_me,
+            // False once the two are no longer friends (or a block exists):
+            // the app then shows the chat read only, since sends are refused.
+            'can_message' => $this->friends->canMessage($sender_id, (int) $receiver_id),
         ];
 
         return $data;
