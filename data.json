@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-07T16:29:08Z",
+  "generatedAt": "2026-12-07T16:53:58Z",
   "runs": [
     {
-      "id": 47866982270,
+      "id": 47872062578,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "dd50e442444928280949e3fa00d37fe4107490f3",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-07T16:53:48Z",
+      "updatedAt": "2026-12-07T16:53:51Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47872062578",
+      "durationSec": 3
+    },
+    {
+      "id": 47867025383,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "725104ceecdf86e2cfad9bae0c704ad7e65cdfe4",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-07T16:29:12Z",
+      "updatedAt": "2026-12-07T16:29:45Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47867025383",
+      "durationSec": 33
+    },
+    {
+      "id": 47866982270,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "dd50e442444928280949e3fa00d37fe4107490f3",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-07T16:29:00Z",
-      "updatedAt": "2026-12-07T16:29:02Z",
+      "updatedAt": "2026-12-07T16:29:13Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47866982270",
-      "durationSec": 2
+      "durationSec": 13
     },
     {
       "id": 47866924396,
@@ -82,15 +108,15 @@
     {
       "id": 47865829258,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "fix/lab-sim-boot",
       "headSha": "98142fb973490f774ba30718533903148c4898bb",
       "displayTitle": "fix(lab): boot the iPhone simulator before each journey",
       "createdAt": "2026-12-07T16:23:27Z",
-      "updatedAt": "2026-12-07T16:23:33Z",
+      "updatedAt": "2026-12-07T16:53:45Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47865829258",
-      "durationSec": 6
+      "durationSec": 1818
     },
     {
       "id": 47865829247,
@@ -108,15 +134,15 @@
     {
       "id": 47865829202,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "fix/lab-sim-boot",
       "headSha": "98142fb973490f774ba30718533903148c4898bb",
       "displayTitle": "fix(lab): boot the iPhone simulator before each journey",
       "createdAt": "2026-12-07T16:23:27Z",
-      "updatedAt": "2026-12-07T16:23:36Z",
+      "updatedAt": "2026-12-07T16:33:43Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47865829202",
-      "durationSec": 9
+      "durationSec": 616
     },
     {
       "id": 47865829200,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-07T07:52:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47775203305",
       "durationSec": 82
-    },
-    {
-      "id": 47721242837,
-      "name": "Staging Chat Prune",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
-      "displayTitle": "Staging Chat Prune",
-      "createdAt": "2026-12-07T00:16:02Z",
-      "updatedAt": "2026-12-07T00:16:13Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47721242837",
-      "durationSec": 11
-    },
-    {
-      "id": 47715011234,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-06T23:14:36Z",
-      "updatedAt": "2026-12-06T23:16:13Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47715011234",
-      "durationSec": 97
     }
   ]
 }
