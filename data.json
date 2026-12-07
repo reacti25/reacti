@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-07T10:10:00Z",
+  "generatedAt": "2026-12-07T10:34:31Z",
   "runs": [
     {
-      "id": 47797328092,
+      "id": 47801483130,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-07T10:09:50Z",
-      "updatedAt": "2026-12-07T10:09:53Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47797328092",
+      "createdAt": "2026-12-07T10:34:23Z",
+      "updatedAt": "2026-12-07T10:34:26Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47801483130",
       "durationSec": 3
+    },
+    {
+      "id": 47797367593,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "a77c3917759236b28e703156f2054a3928a56ce6",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-07T10:10:04Z",
+      "updatedAt": "2026-12-07T10:10:26Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47797367593",
+      "durationSec": 22
+    },
+    {
+      "id": 47797328092,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "5d7ea6c4b08feacd53e5f0420d70944321817887",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-07T10:09:50Z",
+      "updatedAt": "2026-12-07T10:10:06Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47797328092",
+      "durationSec": 16
     },
     {
       "id": 47797092768,
@@ -69,15 +95,15 @@
     {
       "id": 47797092543,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "feat/friend-profile",
       "headSha": "285205f8ca395117f38ccd328119f6a7f714074a",
       "displayTitle": "feat(profile): see a friend's profile (name, photo, username, About)",
       "createdAt": "2026-12-07T10:08:27Z",
-      "updatedAt": "2026-12-07T10:08:32Z",
+      "updatedAt": "2026-12-07T10:34:19Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47797092543",
-      "durationSec": 5
+      "durationSec": 1552
     },
     {
       "id": 47797092521,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-06T13:52:52Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47657509772",
       "durationSec": 21
-    },
-    {
-      "id": 47657509764,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "feat/light-lime-fills-fine-seal",
-      "headSha": "caae320396880b9f8fdf110673096561fd4dc9a6",
-      "displayTitle": "feat(design): lime fills in light mode and a finer sealed icon",
-      "createdAt": "2026-12-06T13:52:31Z",
-      "updatedAt": "2026-12-06T13:54:05Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47657509764",
-      "durationSec": 94
-    },
-    {
-      "id": 47657509745,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/light-lime-fills-fine-seal",
-      "headSha": "caae320396880b9f8fdf110673096561fd4dc9a6",
-      "displayTitle": "feat(design): lime fills in light mode and a finer sealed icon",
-      "createdAt": "2026-12-06T13:52:31Z",
-      "updatedAt": "2026-12-06T14:21:47Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47657509745",
-      "durationSec": 1756
     }
   ]
 }
