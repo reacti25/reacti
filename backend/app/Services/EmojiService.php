@@ -1,0 +1,130 @@
+<?php
+
+namespace App\Services;
+
+use App\Events\MessageEmojiEvent;
+use App\Models\Chat;
+use App\Models\Group;
+use App\Models\GroupMessage;
+use App\Models\MessageEmoji;
+use App\Models\User;
+use Illuminate\Support\Facades\Log;
+
+/**
+ * WhatsApp's emoji reactions: one emoji per person per message, on text,
+ * photos and reaction videos, in 1:1 chats and groups. Never on one-time
+ * media (nothing of it stays). Only the message's author is told.
+ */
+class EmojiService
+{
+    /** Why a change was refused, as the HTTP code the controller returns. */
+    public const NOT_FOUND = 404;
+
+    public const NOT_FRIENDS = 403;
+
+    public const ONE_TIME = 422;
+
+    public function __construct(
+        private readonly FriendService $friends,
+        private readonly Notifier $notifier,
+    ) {}
+
+    /**
+     * Put $emoji on the message for $user (replacing theirs), or take it off
+     * when $emoji is null.
+     *
+     * @param  string  $type  single | group
+     * @return int|array<int, array{user_id: int, name: string, emoji: string}> A refusal code, or all emoji now on it.
+     */
+    public function set(User $user, string $type, int $messageId, ?string $emoji): int|array
+    {
+        $message = $type === 'single' ? Chat::find($messageId) : GroupMessage::find($messageId);
+        $refusal = $message === null ? self::NOT_FOUND : $this->refusal($user, $message);
+        if ($refusal !== null) {
+            return $refusal;
+        }
+
+        $key = ['message_type' => $type, 'message_id' => $messageId, 'user_id' => $user->id];
+        if ($emoji === null) {
+            MessageEmoji::where($key)->delete();
+        } else {
+            MessageEmoji::updateOrCreate($key, ['emoji' => $emoji]);
+        }
+
+        $emojis = $this->emojisOn($type, $messageId);
+        $chatId = $message instanceof Chat ? $message->room_id : $message->group_id;
+        try {
+            broadcast(new MessageEmojiEvent($type, (int) $chatId, $messageId, $emojis));
+        } catch (\Throwable $e) {
+            Log::error('MessageEmojiEvent broadcast failed', ['message_id' => $messageId, 'error' => $e->getMessage()]);
+        }
+        if ($emoji !== null && $message->sender_id !== $user->id) {
+            $this->tellAuthor($user, $message, $emoji);
+        }
+
+        return $emojis;
+    }
+
+    /**
+     * All emoji on one message, oldest first.
+     *
+     * @return array<int, array{user_id: int, name: string, emoji: string}>
+     */
+    public function emojisOn(string $type, int $messageId): array
+    {
+        return MessageEmoji::present(
+            MessageEmoji::with('user:id,first_name,last_name')
+                ->where('message_type', $type)
+                ->where('message_id', $messageId)
+                ->orderBy('id')
+                ->get()
+        );
+    }
+
+    /** Why $user may not put an emoji on $message, or null when they may. */
+    private function refusal(User $user, Chat|GroupMessage $message): ?int
+    {
+        if ($message instanceof Chat) {
+            if (! in_array($user->id, [$message->sender_id, $message->receiver_id], true)) {
+                return self::NOT_FOUND;
+            }
+            $other = $message->sender_id === $user->id ? $message->receiver_id : $message->sender_id;
+            if (! $this->friends->canMessage($user->id, (int) $other)) {
+                return self::NOT_FRIENDS;
+            }
+        } elseif (! Group::find($message->group_id)?->isMember($user->id)) {
+            return self::NOT_FOUND;
+        }
+
+        return $message->one_time ? self::ONE_TIME : null;
+    }
+
+    /** "Maya reacted 😂 to your photo", to the message's author only. */
+    private function tellAuthor(User $from, Chat|GroupMessage $message, string $emoji): void
+    {
+        $author = User::find($message->sender_id);
+        if ($author === null) {
+            return;
+        }
+        $body = $from->first_name.' reacted '.$emoji.' to '.$this->what($message);
+        if ($message instanceof Chat) {
+            $this->notifier->emojiInChat($from, $author, $body, (int) $message->room_id, $message->id);
+        } elseif ($group = Group::find($message->group_id)) {
+            $this->notifier->emojiInGroup($author, $group, $body, $message->id);
+        }
+    }
+
+    /** "your reaction", "your video", "your photo" or "your message". */
+    private function what(Chat|GroupMessage $message): string
+    {
+        if ($message->message_type === 'reaction') {
+            return 'your reaction';
+        }
+        if (! $message->file) {
+            return 'your message';
+        }
+        $isVideo = preg_match('/\.(mp4|mov|m4v|webm|3gp)$/i', (string) $message->file) === 1;
+
+        return $isVideo ? 'your video' : 'your photo';
+    }
+}

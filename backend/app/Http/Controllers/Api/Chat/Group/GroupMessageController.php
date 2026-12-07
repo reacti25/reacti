@@ -13,6 +13,7 @@ use App\Models\GroupMessage;
 use App\Services\GroupMessageService;
 use App\Services\GroupOneTimeMediaService;
 use App\Traits\ApiResponse;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -184,6 +185,9 @@ class GroupMessageController extends Controller
             $pagination['last_page'] = $paginator->lastPage();
             $pagination['per_page'] = $paginator->perPage();
         }
+
+        // One query for the whole page's emoji, not one per message.
+        (new EloquentCollection(collect($result['messages'])->all()))->load('emojis.user:id,first_name,last_name');
 
         return response()->json([
             'success' => true,

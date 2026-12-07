@@ -24,6 +24,7 @@
                 "seen_by_others": "boolean",
                 "seen_by_all": "boolean",
                 "delivered_to_all": "boolean",
+                "emojis": "array",
                 "message_type": "string",
                 "created_at": "string|null",
                 "media_type": "string|null",

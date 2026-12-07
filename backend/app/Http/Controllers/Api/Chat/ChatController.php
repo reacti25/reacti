@@ -15,6 +15,7 @@ use App\Services\ChatService;
 use App\Services\FriendService;
 use App\Services\OneTimeMediaService;
 use App\Traits\ApiResponse;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -295,6 +296,9 @@ class ChatController extends Controller
             $pagination['last_page'] = $chat->lastPage();
             $pagination['per_page'] = $chat->perPage();
         }
+
+        // One query for the whole page's emoji, not one per message.
+        (new EloquentCollection(is_array($messages) ? $messages : $messages->all()))->load('emojis.user:id,first_name,last_name');
 
         $data = [
             'receiver' => $result['receiver'],

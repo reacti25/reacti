@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Models\MessageEmoji;
 use App\Services\OneTimeMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -18,6 +19,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $edited_at Proxied from the wrapped Chat model.
  * @property int|null $forwarded_from Proxied from the wrapped Chat model.
  * @property Carbon|null $read_at Proxied from the wrapped Chat model.
+ * @property \Illuminate\Support\Collection<int, \App\Models\MessageEmoji>|null $emojis Proxied from the wrapped Chat model.
  * @property bool $one_time Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped Chat model.
@@ -82,6 +84,8 @@ class ChatMessageResource extends JsonResource
             // Additive: exact time this message was first seen (ISO-8601), or
             // null if unread. Powers the "Seen" line in message details.
             'read_at' => $this->read_at?->toIso8601String(),
+            // Additive: WhatsApp-style emoji on this message (one per person).
+            'emojis' => MessageEmoji::present($this->emojis ?? []),
             'is_blurred' => $this->is_blurred,
             // INTEGER, not boolean — the live v1.0.9 app parses is_viewed into a
             // strict int? (a boolean crashes its private-chat parse). Explicit
