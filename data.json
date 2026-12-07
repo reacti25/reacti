@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-07T15:11:30Z",
+  "generatedAt": "2026-12-07T15:34:40Z",
   "runs": [
     {
-      "id": 47850957752,
+      "id": 47855734692,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "dd50e442444928280949e3fa00d37fe4107490f3",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-07T15:11:22Z",
-      "updatedAt": "2026-12-07T15:11:25Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47850957752",
+      "createdAt": "2026-12-07T15:34:32Z",
+      "updatedAt": "2026-12-07T15:34:35Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47855734692",
       "durationSec": 3
+    },
+    {
+      "id": 47850995505,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "fa912ebe95721eccb78170d3d67f0fde93203629",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-07T15:11:33Z",
+      "updatedAt": "2026-12-07T15:11:58Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47850995505",
+      "durationSec": 25
+    },
+    {
+      "id": 47850957752,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "dd50e442444928280949e3fa00d37fe4107490f3",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-07T15:11:22Z",
+      "updatedAt": "2026-12-07T15:11:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47850957752",
+      "durationSec": 12
     },
     {
       "id": 47850621941,
@@ -43,15 +69,15 @@
     {
       "id": 47850621855,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "fix/safe-and-sealed",
       "headSha": "75789b945cb83d5f3e66e3e3bb2e6d13b9c347a3",
       "displayTitle": "fix(safety): friends-only sending, a sealed-safe group Media tab, no blur in demos",
       "createdAt": "2026-12-07T15:09:47Z",
-      "updatedAt": "2026-12-07T15:09:57Z",
+      "updatedAt": "2026-12-07T15:24:59Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47850621855",
-      "durationSec": 10
+      "durationSec": 912
     },
     {
       "id": 47850621831,
@@ -82,15 +108,15 @@
     {
       "id": 47850621747,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "fix/safe-and-sealed",
       "headSha": "75789b945cb83d5f3e66e3e3bb2e6d13b9c347a3",
       "displayTitle": "fix(safety): friends-only sending, a sealed-safe group Media tab, no blur in demos",
       "createdAt": "2026-12-07T15:09:47Z",
-      "updatedAt": "2026-12-07T15:09:47Z",
+      "updatedAt": "2026-12-07T15:34:28Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47850621747",
-      "durationSec": 0
+      "durationSec": 1481
     },
     {
       "id": 47835283094,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-06T20:56:51Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47697850404",
       "durationSec": 1701
-    },
-    {
-      "id": 47697850396,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/friend-profile",
-      "headSha": "b3d36964d108eefc6b5ed64adfda295502232b59",
-      "displayTitle": "feat(profile): see a friend's profile (name, photo, username, About)",
-      "createdAt": "2026-12-06T20:28:30Z",
-      "updatedAt": "2026-12-06T20:29:10Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47697850396",
-      "durationSec": 40
-    },
-    {
-      "id": 47697850392,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/friend-profile",
-      "headSha": "b3d36964d108eefc6b5ed64adfda295502232b59",
-      "displayTitle": "feat(profile): see a friend's profile (name, photo, username, About)",
-      "createdAt": "2026-12-06T20:28:30Z",
-      "updatedAt": "2026-12-06T20:28:44Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47697850392",
-      "durationSec": 14
     }
   ]
 }
