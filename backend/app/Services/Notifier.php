@@ -124,6 +124,25 @@ class Notifier
         }
     }
 
+    /**
+     * "Dana joined from your invite" to the inviter; someone who already had
+     * an account gets the accepted-request words instead.
+     */
+    public function joinedFromInvite(User $inviter, User $invitee): void
+    {
+        $joinedNow = $invitee->created_at !== null && $invitee->created_at->gt(now()->subDay());
+        if (! $joinedNow) {
+            $this->friendAccepted($invitee, $inviter);
+
+            return;
+        }
+        $this->notify($inviter, 'friend_requests', $this->personal(
+            $invitee,
+            $invitee->first_name.' joined from your invite',
+            ['type' => 'friend_accepted', 'id' => (string) $invitee->id],
+        ));
+    }
+
     /** An emoji on $author's 1:1 message; the tap opens the chat at it. */
     public function emojiInChat(User $from, User $author, string $body, int $roomId, int $messageId): void
     {

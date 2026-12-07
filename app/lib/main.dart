@@ -176,6 +176,7 @@ void main() async {
 
   // Listen for tapped invite Universal Links (reacti.io/i/{code}) → open the
   // connect screen. Fire-and-forget; failures never block the app.
+  unawaited(InviteDeepLinks.checkClipboardOnce());
   unawaited(InviteDeepLinks.init());
 }
 

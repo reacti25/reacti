@@ -18,6 +18,8 @@ use Illuminate\Support\Str;
  */
 class InviteService
 {
+    public function __construct(private readonly Notifier $notifier) {}
+
     /**
      * Return the caller's reusable invite code, minting one on first use.
      *
@@ -99,17 +101,23 @@ class InviteService
             return;
         }
 
-        $this->linkFriends($invite->inviter_id, $invitee->id);
+        $isNew = $this->linkFriends($invite->inviter_id, $invitee->id);
         $this->linkFriends($invitee->id, $invite->inviter_id);
+
+        // The inviter hears it once, when the friendship is new.
+        $inviter = User::find($invite->inviter_id);
+        if ($isNew && $inviter !== null) {
+            $this->notifier->joinedFromInvite($inviter, $invitee);
+        }
     }
 
-    /** Insert one directed friendship row if it doesn't already exist. */
-    private function linkFriends(int $userId, int $friendId): void
+    /** Insert one directed friendship row if missing; true when it was. */
+    private function linkFriends(int $userId, int $friendId): bool
     {
-        Friend::firstOrCreate(
+        return Friend::firstOrCreate(
             ['user_id' => $userId, 'friend_id' => $friendId],
             ['became_friends_at' => Carbon::now()],
-        );
+        )->wasRecentlyCreated;
     }
 
     /** Generate an opaque, URL-safe code not already in use. */

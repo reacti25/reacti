@@ -3,6 +3,9 @@ import 'dart:developer';
 
 import 'package:app_links/app_links.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:reacti_app/constants/app_constants.dart';
+import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/features/invite/presentation/connect_inviter_screen.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 
@@ -54,6 +57,12 @@ class InviteDeepLinks {
   static void _handle(Uri uri) {
     final code = codeFrom(uri);
     if (code == null || code == _showing) return;
+    // Not signed in yet: keep it, and show it once they are in
+    // ([resumePending], from the home screen).
+    if (appData.read(kKeyIsLoggedIn) != true) {
+      appData.write(kKeyPendingInvite, code);
+      return;
+    }
     _showing = code;
     _pushConnect(code);
   }
@@ -61,6 +70,36 @@ class InviteDeepLinks {
   /// The invite code in [uri], or null when it carries none.
   ///
   /// Pure so the matching is testable without the plugin or a navigator.
+  /// Shows an invite kept while signed out, once; called by the home screen.
+  static void resumePending() {
+    final code = appData.read(kKeyPendingInvite);
+    if (code is! String) return;
+    appData.remove(kKeyPendingInvite);
+    _handle(Uri(path: '/i/$code'));
+  }
+
+  /// The first open after installing: the invite page copied the invite
+  /// link on the way to the store, so look for it once. iPhone asks the
+  /// person first ("Allow Paste"). Only when the clipboard holds text, and
+  /// only a reacti.io invite link counts.
+  /// ponytail: clipboard on both phones; Google Play's install referrer is
+  /// exact on Android, but it is a new dependency.
+  static Future<void> checkClipboardOnce() async {
+    if (appData.read(kKeyInviteClipboardChecked) == true) return;
+    appData.write(kKeyInviteClipboardChecked, true);
+    if (appData.read(kKeyIsLoggedIn) == true) return;
+    try {
+      if (!await Clipboard.hasStrings()) return;
+      final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
+      final uri = Uri.tryParse(text?.trim() ?? '');
+      if (uri == null || !uri.host.endsWith('reacti.io')) return;
+      final code = codeFrom(uri);
+      if (code != null) appData.write(kKeyPendingInvite, code);
+    } catch (e) {
+      log('Invite clipboard check failed: $e');
+    }
+  }
+
   static String? codeFrom(Uri uri) =>
       RegExp(r'/i/([A-Za-z0-9]+)').firstMatch(uri.path)?.group(1);
 

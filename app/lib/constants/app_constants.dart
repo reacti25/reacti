@@ -3,6 +3,12 @@
 /// Storage key for the boolean logged-in flag.
 const String kKeyIsLoggedIn = "kKeyIsLoggedIn";
 
+/// An invite link opened while signed out, shown once they are in.
+const String kKeyPendingInvite = "kKeyPendingInvite";
+
+/// Set once the first open has looked for a copied invite link.
+const String kKeyInviteClipboardChecked = "kKeyInviteClipboardChecked";
+
 /// Storage key for the current user's ID.
 const String kKeyUserId = "kKeyUserId";
 

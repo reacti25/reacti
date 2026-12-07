@@ -350,8 +350,19 @@
             // itself only becomes visible again if the account connects.
             var storeCta = document.getElementById('store-cta');
             if (storeCta) {
-                storeCta.addEventListener('click', function () {
+                storeCta.addEventListener('click', function (e) {
                     reportStep('store_clicked');
+                    // Copy the invite on the way to the store, so the app can
+                    // find it on its first open after installing (it asks
+                    // first). Never block the store: go on after 600 ms anyway.
+                    if (!navigator.clipboard || !navigator.clipboard.writeText) return;
+                    e.preventDefault();
+                    var href = storeCta.href;
+                    var go = function () { window.location.href = href; };
+                    var timer = setTimeout(go, 600);
+                    navigator.clipboard
+                        .writeText(window.location.origin + '/i/' + code)
+                        .then(function () { clearTimeout(timer); go(); }, function () {});
                 });
             }
 
