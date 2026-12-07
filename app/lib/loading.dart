@@ -1,11 +1,6 @@
-import 'dart:developer';
-
 import 'package:reacti_app/features/onboard/presentation/welcome_screen.dart';
 import 'package:reacti_app/helpers/helpers_method.dart';
-import 'package:camera/camera.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 import 'constants/app_constants.dart';
 import 'features/auth/presentation/login/login_screen.dart';
@@ -21,9 +16,9 @@ import 'splash_screen.dart';
 ///
 /// While initial data loads it renders [SplashScreen], then routes to
 /// [WelcomeScreen], [NavigationScreen], or [LoginScreen] depending on the
-/// persisted first-run and logged-in flags. On iOS it also requests camera and
-/// microphone permissions early; Android asks just in time instead (see
-/// [CamMicPrimer.asksAtLaunch]).
+/// persisted first-run and logged-in flags. It asks for nothing: camera and
+/// microphone are asked in the demo, after it explains them, and before the
+/// first sealed photo opens ([CamMicPrimer]).
 class Loading extends StatefulWidget {
   /// Creates the [Loading] widget.
   const Loading({super.key});
@@ -44,45 +39,6 @@ class _LoadingState extends State<Loading> {
     super.initState();
     loadInitialData();
     PermissionHelper().getPermissions();
-    if (CamMicPrimer.asksAtLaunch(defaultTargetPlatform)) {
-      _requestPermissionsIOS();
-    }
-  }
-
-  /// Triggers the iOS camera/microphone permission dialogs.
-  ///
-  /// iOS only surfaces the native prompt when a [CameraController] is actually
-  /// initialised, so this briefly creates and disposes one to force the
-  /// dialog, then re-checks [Permission.camera] and [Permission.microphone].
-  /// Returns `false` if no cameras are available or an error is caught.
-  Future<bool> _requestPermissionsIOS() async {
-    try {
-      // Get cameras first
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) return false;
-
-      // Initialize and immediately dispose - this triggers permission dialog
-      final controller = CameraController(
-        cameras.first,
-        ResolutionPreset.low,
-        enableAudio: true,
-      );
-
-      // This triggers the native permission dialog
-      await controller.initialize();
-      await controller.dispose();
-
-      // Check if permissions were granted
-      await Future.delayed(Duration(milliseconds: 500));
-
-      final cameraStatus = await Permission.camera.status;
-      final micStatus = await Permission.microphone.status;
-
-      return cameraStatus.isGranted && micStatus.isGranted;
-    } catch (e) {
-      log("iOS permission error: $e");
-      return false;
-    }
   }
 
   /// The screen to show once loading ends; null while it still loads.

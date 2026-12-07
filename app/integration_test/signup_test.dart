@@ -33,8 +33,8 @@ Future<void> fillSignupForm(WidgetTester tester, String email) async {
   await fill(tester, 'Last Name', 'Newcomer');
   await fill(tester, 'Email Address', email);
   await fill(tester, 'Phone Number', '5550100');
-  await fill(tester, 'New password', newPassword);
-  await fill(tester, 'Confirm new password', newPassword);
+  // One password field with a show eye; no "confirm" any more.
+  await fill(tester, 'Password', newPassword);
   FocusManager.instance.primaryFocus?.unfocus();
   // The iPhone's keyboard slides away and the form moves: let it finish.
   await tester.pump(const Duration(seconds: 1));

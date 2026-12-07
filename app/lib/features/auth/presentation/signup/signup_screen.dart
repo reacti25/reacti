@@ -51,7 +51,6 @@ class _SignupScreenState extends State<SignupScreen> {
   final _passController = TextEditingController();
 
   /// Controller for the confirm-password input field.
-  final _confPassController = TextEditingController();
 
   /// Controller backing the read-only date-of-birth field's displayed text.
   final _dobController = TextEditingController();
@@ -73,7 +72,6 @@ class _SignupScreenState extends State<SignupScreen> {
     _emailController.dispose();
     _phoneController.dispose();
     _passController.dispose();
-    _confPassController.dispose();
     _dobController.dispose();
     super.dispose();
   }
@@ -177,7 +175,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      "Last Name",
+                      "Last Name (optional)",
                       style: TextFontStyle.headline16w400CFFFFFFPoppins
                           .copyWith(color: context.reacti.textPrimary),
                     ),
@@ -235,19 +233,6 @@ class _SignupScreenState extends State<SignupScreen> {
                   _passwordWidget(provider),
 
                   UIHelper.verticalSpace(16.h),
-
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      "Confirm Password",
-                      style: TextFontStyle.headline16w400CFFFFFFPoppins
-                          .copyWith(color: context.reacti.textPrimary),
-                    ),
-                  ),
-                  UIHelper.verticalSpace(8.h),
-                  _confPassWidget(provider),
-
-                  UIHelper.verticalSpace(16.h),
                   _termsAndPrivacyAcceptSection(provider),
                   UIHelper.verticalSpace(25.h),
 
@@ -271,7 +256,9 @@ class _SignupScreenState extends State<SignupScreen> {
                               // passed, which requires a picked date.
                               dateOfBirth: _formatDob(_dob!),
                               password: _passController.text.trim(),
-                              confPassword: _confPassController.text.trim(),
+                              // One password field with a show eye; the server still wants
+                              // the confirmation, so it is the same text.
+                              confPassword: _passController.text.trim(),
                             )
                             .waitingForSuccess()
                             .then((success) {
@@ -317,7 +304,8 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  /// Builds the last-name field, validated as non-empty.
+  /// Builds the optional last-name field (the server wants 2 letters or
+  /// more when one is given).
   CustomFormField _lastNameSection() {
     return CustomFormField(
       hintText: "Last Name",
@@ -325,8 +313,9 @@ class _SignupScreenState extends State<SignupScreen> {
       textInputAction: TextInputAction.next,
       inputType: TextInputType.name,
       validator: (value) {
-        if (value == null || value.isEmpty) {
-          return "Last name required";
+        final v = value?.trim() ?? '';
+        if (v.isNotEmpty && v.length < 2) {
+          return "At least 2 letters, or leave it empty";
         }
         return null;
       },
@@ -405,9 +394,9 @@ class _SignupScreenState extends State<SignupScreen> {
   /// password is non-empty and at least 8 characters.
   Widget _passwordWidget(AuthProvider provider) {
     return CustomFormField(
-      hintText: "New password",
+      hintText: "Password",
       controller: _passController,
-      textInputAction: TextInputAction.next,
+      textInputAction: TextInputAction.done,
       isPass: true,
       isObsecure: provider.isResetNewPassVisible,
       validator: (value) {
@@ -429,71 +418,6 @@ class _SignupScreenState extends State<SignupScreen> {
               : Icons.visibility_off,
         ),
       ),
-    );
-  }
-
-  /// Builds the confirm-password field.
-  ///
-  /// [provider] supplies the obscure-text toggle state. Validates that the
-  /// value is non-empty and matches the password field; submitting it triggers
-  /// the same signup call as the Sign Up button.
-  Widget _confPassWidget(AuthProvider provider) {
-    return CustomFormField(
-      hintText: "Confirm new password",
-      controller: _confPassController,
-      textInputAction: TextInputAction.done,
-      isPass: true,
-      isObsecure: provider.isResetConfNewPassVisible,
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return "Write your new password";
-        }
-        if (value != _passController.text) {
-          return "Password and confirm password should be same.";
-        }
-        return null;
-      },
-      suffixIcon: GestureDetector(
-        onTap: () {
-          provider.toggleResetConfNewPass();
-        },
-        child: Icon(
-          provider.isResetConfNewPassVisible
-              ? Icons.visibility
-              : Icons.visibility_off,
-        ),
-      ),
-      onFieldSubmitted: (value) {
-        if (_formKey.currentState!.validate()) {
-          if (!provider.isAccept) {
-            ToastUtil.showErrorMessage(
-              "You must accept the terms and conditions to proceed.",
-            );
-            return;
-          }
-
-          signupRx
-              .signup(
-                fName: _fNameController.text.trim(),
-                lName: _lNameController.text.trim(),
-                email: _emailController.text.trim(),
-                phone: _phoneController.text.trim(),
-                // Non-null: validate() above requires a picked date.
-                dateOfBirth: _formatDob(_dob!),
-                password: _passController.text.trim(),
-                confPassword: _confPassController.text.trim(),
-              )
-              .waitingForSuccess()
-              .then((success) {
-                if (success) {
-                  NavigationService.navigateToWithArgs(
-                    Routes.signupVerifyOtpRoute,
-                    {'email': _emailController.text.trim()},
-                  );
-                }
-              });
-        }
-      },
     );
   }
 

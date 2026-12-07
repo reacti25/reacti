@@ -30,17 +30,6 @@ class CamMicPrimer {
       'Reacti needs your camera and microphone to open media. '
       'Allow them in Settings.';
 
-  /// Whether the app may raise the OS camera/microphone prompt at launch,
-  /// before sign-up and before this primer has explained anything.
-  ///
-  /// iOS keeps its long-standing launch-time ask (the live app's behaviour).
-  /// Android does not: there a second refusal is permanent, so a cold,
-  /// unexplained prompt can lose the reaction feature for good. Android asks
-  /// through [ensure] instead (the demo and the first Reacti open), and the
-  /// camera plugin re-asks on its own when the recorder starts without access.
-  static bool asksAtLaunch(TargetPlatform platform) =>
-      platform == TargetPlatform.iOS;
-
   /// Whether sealed media may be opened now: only when its reaction can be
   /// recorded. The reaction is what opening costs, and the recorder films
   /// with sound, so it needs the camera and the microphone.
