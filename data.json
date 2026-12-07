@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-07T20:59:01Z",
+  "generatedAt": "2026-12-07T21:04:04Z",
   "runs": [
     {
-      "id": 47917582831,
+      "id": 47918559896,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "3d0847305454af8c9f4887abfb137f2060742cb1",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-07T21:03:56Z",
+      "updatedAt": "2026-12-07T21:03:59Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47918559896",
+      "durationSec": 3
+    },
+    {
+      "id": 47917622466,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "7f01763eba7cbfed22b1770481f3e1ae19cdf850",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-07T20:59:04Z",
+      "updatedAt": "2026-12-07T20:59:27Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/47917622466",
+      "durationSec": 23
+    },
+    {
+      "id": 47917582831,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "3d0847305454af8c9f4887abfb137f2060742cb1",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-07T20:58:50Z",
-      "updatedAt": "2026-12-07T20:58:54Z",
+      "updatedAt": "2026-12-07T20:59:06Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47917582831",
-      "durationSec": 4
+      "durationSec": 16
     },
     {
       "id": 47913318119,
@@ -43,15 +69,15 @@
     {
       "id": 47912942755,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "feat/notifications-and-seen",
       "headSha": "57eddb6ffdb8f22a6bf57eabc1f94acc2bed82a7",
       "displayTitle": "feat: notifications and seen like WhatsApp (phase 1)",
       "createdAt": "2026-12-07T20:34:24Z",
-      "updatedAt": "2026-12-07T20:50:15Z",
+      "updatedAt": "2026-12-07T21:03:54Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47912942755",
-      "durationSec": 951
+      "durationSec": 1770
     },
     {
       "id": 47912942466,
@@ -238,15 +264,15 @@
     {
       "id": 47912606512,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "3d0847305454af8c9f4887abfb137f2060742cb1",
       "displayTitle": "fix(safety): friends-only sending, a sealed-safe group Media tab, no …",
       "createdAt": "2026-12-07T20:32:40Z",
-      "updatedAt": "2026-12-07T20:32:49Z",
+      "updatedAt": "2026-12-07T21:00:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47912606512",
-      "durationSec": 9
+      "durationSec": 1672
     },
     {
       "id": 47912606481,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-07T16:24:11Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/47865829200",
       "durationSec": 44
-    },
-    {
-      "id": 47864494620,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "dd50e442444928280949e3fa00d37fe4107490f3",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-07T16:17:01Z",
-      "updatedAt": "2026-12-07T16:17:07Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47864494620",
-      "durationSec": 6
-    },
-    {
-      "id": 47855776493,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "06b8e01d3f92c809c9514ee04a18e939cbee760a",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-07T15:34:45Z",
-      "updatedAt": "2026-12-07T15:35:11Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/47855776493",
-      "durationSec": 26
     }
   ]
 }
