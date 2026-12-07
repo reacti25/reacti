@@ -43,6 +43,9 @@ class NotificationRoute {
 ///   → [Routes.inboxRoute].
 /// * `type=chat_group` + `roomId` (numeric), optional `name`, `groupImage`
 ///   → [Routes.groupInboxRoute].
+/// * Either chat may carry `messageId`: the chat opens at that message.
+/// * `type=friend_request` → the Requests tab; `type=friend_accepted` →
+///   the Friends tab (as [Routes.navigationScreen] with a `tab` index).
 NotificationRoute? decodeNotificationRoute(Map<String, dynamic> data) {
   final type = data['type']?.toString();
 
@@ -56,6 +59,7 @@ NotificationRoute? decodeNotificationRoute(Map<String, dynamic> data) {
         'roomId': roomId,
         'name': data['name']?.toString() ?? '',
         'image': data['image']?.toString() ?? '',
+        'messageId': int.tryParse(data['messageId']?.toString() ?? ''),
       });
 
     case 'chat_group':
@@ -65,7 +69,14 @@ NotificationRoute? decodeNotificationRoute(Map<String, dynamic> data) {
         'roomId': roomId,
         'name': data['name']?.toString() ?? '',
         'groupImage': data['groupImage']?.toString() ?? '',
+        'messageId': int.tryParse(data['messageId']?.toString() ?? ''),
       });
+
+    case 'friend_request':
+      return const NotificationRoute(Routes.navigationScreen, {'tab': 2});
+
+    case 'friend_accepted':
+      return const NotificationRoute(Routes.navigationScreen, {'tab': 1});
 
     default:
       return null;

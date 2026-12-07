@@ -35,7 +35,7 @@ List<Chat> applyChatFilter(List<Chat> chats, ChatFilter filter) {
     case ChatFilter.groups:
       return chats.where((c) => c.type == "group").toList();
     case ChatFilter.unseen:
-      return chats.where((c) => c.unreadCount > 0).toList();
+      return chats.where(isUnread).toList();
   }
 }
 
@@ -49,4 +49,7 @@ int totalUnread(List<Chat> chats) =>
 /// add just 1, and a chat with nothing unseen adds 0. Kept calm on purpose,
 /// since Reacti's unseen folds in unopened media and unwatched reactions.
 int unseenConversationCount(List<Chat> chats) =>
-    chats.where((c) => c.unreadCount > 0).length;
+    chats.where((c) => isUnread(c) && !c.muted).length;
+
+/// Unread, as WhatsApp's "Unread" filter: something new, or marked unread.
+bool isUnread(Chat c) => c.unreadCount > 0 || c.markedUnread;

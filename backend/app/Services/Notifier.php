@@ -97,7 +97,8 @@ class Notifier
         $this->notify($requester, 'friend_requests', $this->personal(
             $accepter,
             'You and '.$accepter->first_name.' are friends now. Send your first Reacti.',
-            ['type' => 'chat_1to1', 'id' => (string) $accepter->id, 'name' => $this->fullName($accepter)],
+            // No chat room exists yet, so the tap opens the Friends tab.
+            ['type' => 'friend_accepted', 'id' => (string) $accepter->id],
         ));
     }
 

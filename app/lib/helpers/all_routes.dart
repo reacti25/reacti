@@ -10,7 +10,7 @@ import 'package:reacti_app/features/analytics_settings/presentation/analytics_se
 import 'package:reacti_app/features/profile/presentation/appearance_settings_screen.dart';
 import 'package:reacti_app/features/profile/presentation/settings_screen.dart';
 import 'package:reacti_app/features/profile/presentation/read_receipts_settings_screen.dart';
-import 'package:reacti_app/features/profile/presentation/sound_vibration_settings_screen.dart';
+import 'package:reacti_app/features/profile/presentation/notification_settings_screen.dart';
 import 'package:reacti_app/features/chat/presentation/group_inbox_screen.dart';
 import 'package:reacti_app/features/chat/presentation/inbox_screen.dart';
 import 'package:reacti_app/features/create_group/presentation/create_group_screen.dart';
@@ -65,7 +65,8 @@ final class Routes {
   static const String readReceiptsRoute = '/read_receipts_settings_screen';
 
   /// Route for the sound & vibration settings screen.
-  static const String soundVibrationRoute = '/sound_vibration_settings_screen';
+  static const String notificationSettingsRoute =
+      '/notification_settings_screen';
 
   /// Route for the terms-of-service screen.
   static const String termsRoute = '/terms_screen';
@@ -141,6 +142,8 @@ final class RouteGenerator {
           roomId: arg('roomId'),
           name: arg('name'),
           image: arg('image'),
+          unreadOnOpen: arg('unreadOnOpen') ?? 0,
+          openAtMessageId: arg('messageId'),
         ),
       Routes.forgetPassRoute => () => const ForgotPasswordScreen(),
       Routes.groupInboxRoute =>
@@ -148,6 +151,8 @@ final class RouteGenerator {
           roomId: arg('roomId'),
           name: arg('name'),
           groupImage: arg('groupImage'),
+          unreadOnOpen: arg('unreadOnOpen') ?? 0,
+          openAtMessageId: arg('messageId'),
         ),
       Routes.editGroupRoute => () => EditGroupScreen(groupId: arg('groupId')),
       Routes.groupDetailsRoute => () => GroupDetailsScreen(id: arg('id')),
@@ -160,7 +165,8 @@ final class RouteGenerator {
       Routes.privacyRoute => () => const PrivacyScreen(),
       Routes.analyticsSettingsRoute => () => const AnalyticsSettingsScreen(),
       Routes.readReceiptsRoute => () => const ReadReceiptsSettingsScreen(),
-      Routes.soundVibrationRoute => () => const SoundVibrationSettingsScreen(),
+      Routes.notificationSettingsRoute =>
+        () => const NotificationSettingsScreen(),
       Routes.appearanceRoute => () => const AppearanceSettingsScreen(),
       Routes.settingsRoute => () => const SettingsScreen(),
       Routes.termsRoute => () => const TermsScreen(),

@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/presentation/widget/unread_divider.dart';
 import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'dart:async';
@@ -68,12 +69,21 @@ class GroupInboxScreen extends StatefulWidget {
   /// Avatar image URL of the group.
   final String groupImage;
 
+  /// How many messages were unread when opened, for the "N unread
+  /// messages" line (from the chats list; 0 shows none).
+  final int unreadOnOpen;
+
+  /// The message a tapped notification points at; the chat scrolls to it.
+  final int? openAtMessageId;
+
   /// Creates the group inbox screen.
   const GroupInboxScreen({
     super.key,
     required this.roomId,
     required this.name,
     required this.groupImage,
+    this.unreadOnOpen = 0,
+    this.openAtMessageId,
   });
 
   /// Creates the mutable state managing the thread and realtime connection.
@@ -111,12 +121,9 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   /// Local, mutable copy of the group messages, newest-first.
   List<Message> cList = [];
 
-  /// Whether the local user keeps read receipts on (default on); gates "seen"
-  /// rendering. Reciprocal — off means we don't render others' seen state.
-  bool get _readReceiptsEnabled {
-    final v = appData.read(kKeyReadReceipts);
-    return v is bool ? v : true;
-  }
+  /// Read receipts are always on in groups (WhatsApp's rule): the 1:1
+  /// setting never hides who read a group message.
+  static const _readReceiptsEnabled = true;
 
   // MediaPickerMixin hooks: group sends target the room id and are a group.
   @override
@@ -432,6 +439,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           (_) => MessageDetailsSheet(
             sentAt: (data.createdAt ?? "").toString(),
             statusLabel: isMine ? _statusLabel(data) : null,
+            // WhatsApp's Read by / Delivered to, for your own messages.
+            people:
+                isMine && data.id != null
+                    ? fetchGroupMessageInfo(data.id!)
+                    : null,
           ),
     );
   }
@@ -442,7 +454,48 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   String _statusLabel(Message data) {
     final seen =
         data.messageType == 'reaction' ? data.seenByOthers : data.seenByAll;
-    return seen ? "Seen" : "Sent";
+    if (seen) return "Seen";
+    return data.deliveredToAll ? "Delivered" : "Sent";
+  }
+
+  /// Scrolls to [GroupInboxScreen.openAtMessageId] once, after the first load.
+  bool _openedAtMessage = false;
+  void _maybeOpenAtMessage() {
+    final target = widget.openAtMessageId;
+    if (_openedAtMessage || target == null) return;
+    _openedAtMessage = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jumpToMessage(target);
+    });
+  }
+
+  /// Set when a server response folds in; the first one after opening
+  /// places the "N unread messages" line.
+  bool _markUnreadStartOnce = false;
+  bool _unreadStartPlaced = false;
+
+  /// The message the "N unread messages" line sits above, fixed on open.
+  int? _firstUnreadId;
+
+  /// Puts WhatsApp's "N unread messages" line above the message at [index]
+  /// when it is where the unread part started (the list is newest-first and
+  /// drawn bottom-up, so "above" comes first in the column).
+  Widget _withUnreadLine(int index, Widget item) {
+    if (_markUnreadStartOnce && !_unreadStartPlaced) {
+      _unreadStartPlaced = true;
+      _firstUnreadId = firstUnreadId(
+        cList,
+        widget.unreadOnOpen,
+        fromOthers: (m) => m.senderId != appData.read(kKeyUserId),
+        idOf: (m) => m.id,
+      );
+    }
+    final id = index < cList.length ? cList[index].id : null;
+    if (id == null || id != _firstUnreadId) return item;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [UnreadDivider(count: widget.unreadOnOpen), item],
+    );
   }
 
   /// Toggles [_showScrollToBottom] and triggers older-page loading.
@@ -928,6 +981,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
               data.messageType == 'reaction'
                   ? data.seenByOthers
                   : data.seenByAll,
+          isDelivered: data.deliveredToAll,
           oneTimeLabel: _ownOneTimeLabel(data),
           sealStep: _sealStepOf(data),
           readReceiptsEnabled: _readReceiptsEnabled,
@@ -1168,6 +1222,8 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
             if (!identical(response, _lastAppliedResponse) &&
                 response.data?.messages != null) {
               _lastAppliedResponse = response;
+              _markUnreadStartOnce = true;
+              _maybeOpenAtMessage();
               // Cursor mode returns messages newest-first; full-thread mode
               // (and ancient backends) return oldest-first and must be
               // reversed. The backend sends has_more in BOTH modes, so detect
@@ -1213,96 +1269,111 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                         // One extra trailing slot (top of the reversed list)
                         // for the "loading older messages" spinner.
                         itemCount: rows.length + (_loadingOlder ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index >= rows.length) {
-                            return Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12.h),
-                              child: Center(
-                                child: SizedBox(
-                                  height: 20.h,
-                                  width: 20.h,
-                                  child: const CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          final row = rows[index];
-                          final data = row.message;
-                          // React-to-unlock (Feature 6): others' reactions to
-                          // this original are hidden until the viewer reacts.
-                          // The sealed media itself is the "Open and react"
-                          // trigger (unchanged patent path); we only append a
-                          // strip explaining the gate + the waiting count.
-                          final reactionsLocked =
-                              data.sender?.id != appData.read(kKeyUserId) &&
-                              !data.viewerHasReacted &&
-                              data.reactionsWaiting > 0;
-                          // A pill names each new day; the row before this
-                          // one sits one slot further up the reversed list.
-                          Widget dated(Widget bubble) => withDayPill(
-                            bubble,
-                            current: data.sentAtUtc,
-                            older:
-                                index + 1 < rows.length
-                                    ? rows[index + 1].message.sentAtUtc
-                                    : null,
-                          );
-                          if (row.reactions.isEmpty && !reactionsLocked) {
-                            // A plain message followed by another from the
-                            // same member on the same day sits close to it
-                            // (the next row is one slot down the reversed
-                            // list). A framed cluster never joins a run.
-                            final newer =
-                                index > 0 ? rows[index - 1].message : null;
-                            // The row before it, when that is a plain
-                            // message too: the same member there means this
-                            // one carries on a run and needs no name.
-                            final older =
-                                index + 1 < rows.length &&
-                                        rows[index + 1].reactions.isEmpty
-                                    ? rows[index + 1].message
-                                    : null;
-                            return dated(
-                              _buildBubble(
-                                data,
-                                startsRun:
-                                    !closesRun(
-                                      senderId: older?.sender?.id,
-                                      sentAt: older?.sentAtUtc,
-                                      newerSenderId: data.sender?.id,
-                                      newerSentAt: data.sentAtUtc,
+                        itemBuilder:
+                            (context, index) => _withUnreadLine(
+                              index,
+                              Builder(
+                                builder: (context) {
+                                  if (index >= rows.length) {
+                                    return Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 12.h,
+                                      ),
+                                      child: Center(
+                                        child: SizedBox(
+                                          height: 20.h,
+                                          width: 20.h,
+                                          child:
+                                              const CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  final row = rows[index];
+                                  final data = row.message;
+                                  // React-to-unlock (Feature 6): others' reactions to
+                                  // this original are hidden until the viewer reacts.
+                                  // The sealed media itself is the "Open and react"
+                                  // trigger (unchanged patent path); we only append a
+                                  // strip explaining the gate + the waiting count.
+                                  final reactionsLocked =
+                                      data.sender?.id !=
+                                          appData.read(kKeyUserId) &&
+                                      !data.viewerHasReacted &&
+                                      data.reactionsWaiting > 0;
+                                  // A pill names each new day; the row before this
+                                  // one sits one slot further up the reversed list.
+                                  Widget dated(Widget bubble) => withDayPill(
+                                    bubble,
+                                    current: data.sentAtUtc,
+                                    older:
+                                        index + 1 < rows.length
+                                            ? rows[index + 1].message.sentAtUtc
+                                            : null,
+                                  );
+                                  if (row.reactions.isEmpty &&
+                                      !reactionsLocked) {
+                                    // A plain message followed by another from the
+                                    // same member on the same day sits close to it
+                                    // (the next row is one slot down the reversed
+                                    // list). A framed cluster never joins a run.
+                                    final newer =
+                                        index > 0
+                                            ? rows[index - 1].message
+                                            : null;
+                                    // The row before it, when that is a plain
+                                    // message too: the same member there means this
+                                    // one carries on a run and needs no name.
+                                    final older =
+                                        index + 1 < rows.length &&
+                                                rows[index + 1]
+                                                    .reactions
+                                                    .isEmpty
+                                            ? rows[index + 1].message
+                                            : null;
+                                    return dated(
+                                      _buildBubble(
+                                        data,
+                                        startsRun:
+                                            !closesRun(
+                                              senderId: older?.sender?.id,
+                                              sentAt: older?.sentAtUtc,
+                                              newerSenderId: data.sender?.id,
+                                              newerSentAt: data.sentAtUtc,
+                                            ),
+                                        closeToNext: closesRun(
+                                          senderId: data.sender?.id,
+                                          sentAt: data.sentAtUtc,
+                                          newerSenderId: newer?.sender?.id,
+                                          newerSentAt: newer?.sentAtUtc,
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  // A media with reactions (or reactions waiting)
+                                  // renders as one framed cluster: the original on
+                                  // top, its reactions indented beneath.
+                                  return dated(
+                                    GroupReactionCluster(
+                                      original: _buildBubble(data),
+                                      reactions: [
+                                        for (final r in row.reactions)
+                                          _buildBubble(r, inCluster: true),
+                                      ],
+                                      footer:
+                                          reactionsLocked
+                                              ? ReactionsWaitingStrip(
+                                                waiting: data.reactionsWaiting,
+                                                mediaType: data.mediaType,
+                                              )
+                                              : null,
                                     ),
-                                closeToNext: closesRun(
-                                  senderId: data.sender?.id,
-                                  sentAt: data.sentAtUtc,
-                                  newerSenderId: newer?.sender?.id,
-                                  newerSentAt: newer?.sentAtUtc,
-                                ),
+                                  );
+                                },
                               ),
-                            );
-                          }
-                          // A media with reactions (or reactions waiting)
-                          // renders as one framed cluster: the original on
-                          // top, its reactions indented beneath.
-                          return dated(
-                            GroupReactionCluster(
-                              original: _buildBubble(data),
-                              reactions: [
-                                for (final r in row.reactions)
-                                  _buildBubble(r, inCluster: true),
-                              ],
-                              footer:
-                                  reactionsLocked
-                                      ? ReactionsWaitingStrip(
-                                        waiting: data.reactionsWaiting,
-                                        mediaType: data.mediaType,
-                                      )
-                                      : null,
                             ),
-                          );
-                        },
                       ),
                     ),
 

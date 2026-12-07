@@ -106,11 +106,11 @@ class SettingsScreen extends StatelessWidget {
                         ),
                   ),
                   SettingsRow(
-                    title: 'Sound & Vibration',
-                    materialIcon: Icons.volume_up_rounded,
+                    title: 'Notifications',
+                    materialIcon: Icons.notifications_none_rounded,
                     onTap:
                         () => NavigationService.navigateTo(
-                          Routes.soundVibrationRoute,
+                          Routes.notificationSettingsRoute,
                         ),
                   ),
                 ],

@@ -12,7 +12,15 @@ import 'package:reacti_app/theme/reacti_scale.dart';
 /// Example: `CountBadge(count: chat.unreadCount)`.
 class CountBadge extends StatelessWidget {
   /// Creates a badge for [count]; [borderColor] draws a 2px ring around it.
-  const CountBadge({super.key, required this.count, this.borderColor});
+  const CountBadge({
+    super.key,
+    required this.count,
+    this.borderColor,
+    this.muted = false,
+  });
+
+  /// Grey instead of lime, for a muted chat (as WhatsApp greys it).
+  final bool muted;
 
   /// The number to show; zero or less hides the badge.
   final int count;
@@ -34,13 +42,15 @@ class CountBadge extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: 6.r),
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: reacti.brandFill,
+        color: muted ? reacti.textTertiary : reacti.brandFill,
         borderRadius: BorderRadius.circular(ReactiRadius.pill),
         border: ring == null ? null : Border.all(color: ring, width: 2),
       ),
       child: Text(
         label(count),
-        style: ReactiType.badge.copyWith(color: reacti.onBrandFill),
+        style: ReactiType.badge.copyWith(
+          color: muted ? reacti.chatBackground : reacti.onBrandFill,
+        ),
       ),
     );
   }

@@ -6,6 +6,8 @@ import 'package:reacti_app/analytics/permission_analytics.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
+import 'package:reacti_app/features/navigation/presentation/navigation_screen.dart';
+import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/notification_route.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -103,6 +105,12 @@ class NotificationService {
       Map<String, dynamic>.from(message.data),
     );
     if (target == null) return;
+    if (target.route == Routes.navigationScreen) {
+      // A friends push: back to the home tabs, on the right one.
+      NavigationService.navigatorKey.currentState?.popUntil((r) => r.isFirst);
+      NavigationScreen.goToTab?.call(target.args['tab'] as int);
+      return;
+    }
     NavigationService.navigateToWithArgs(target.route, target.args);
   }
 

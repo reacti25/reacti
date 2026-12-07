@@ -66,4 +66,30 @@ void main() {
       isNull, // no roomId
     );
   });
+
+  test('a chat push opens at its message', () {
+    final one = decodeNotificationRoute({
+      'type': 'chat_1to1',
+      'id': '1',
+      'roomId': '2',
+      'messageId': '99',
+    });
+    expect(one!.args['messageId'], 99);
+    final group = decodeNotificationRoute({
+      'type': 'chat_group',
+      'roomId': '15',
+      'messageId': '5',
+    });
+    expect(group!.args['messageId'], 5);
+    final old = decodeNotificationRoute({'type': 'chat_group', 'roomId': '15'});
+    expect(old!.args['messageId'], isNull); // older server: just opens
+  });
+
+  test('friend pushes open the Requests and Friends tabs', () {
+    final req = decodeNotificationRoute({'type': 'friend_request', 'id': '3'});
+    expect(req!.route, Routes.navigationScreen);
+    expect(req.args['tab'], 2);
+    final ok = decodeNotificationRoute({'type': 'friend_accepted', 'id': '3'});
+    expect(ok!.args['tab'], 1);
+  });
 }

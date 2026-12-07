@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/logic/chat_list_logic.dart';
 import 'package:flutter/material.dart';
 import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -54,7 +55,7 @@ class ChatListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unread = chat.unreadCount > 0;
+    final unread = isUnread(chat);
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -196,10 +197,29 @@ class _RowText extends StatelessWidget {
                           ),
                         ),
               ),
+              if (chat.muted)
+                Icon(
+                  Icons.volume_off_rounded,
+                  key: const Key('chat-row-muted'),
+                  size: 16.r,
+                  color: reacti.textTertiary,
+                ),
               CountBadge(
                 key: const ValueKey('chat-row-unread-badge'),
                 count: chat.unreadCount,
+                muted: chat.muted,
               ),
+              // Marked as unread with nothing new: WhatsApp's plain dot.
+              if (chat.markedUnread && chat.unreadCount == 0)
+                Container(
+                  key: const Key('chat-row-marked-unread'),
+                  width: 12.r,
+                  height: 12.r,
+                  decoration: BoxDecoration(
+                    color: chat.muted ? reacti.textTertiary : reacti.brandFill,
+                    shape: BoxShape.circle,
+                  ),
+                ),
             ],
           ),
         ],

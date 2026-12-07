@@ -29,8 +29,9 @@ void main() {
     expect(find.text('Change Password'), findsOneWidget);
     expect(find.text('Read Receipts'), findsOneWidget);
     expect(find.text('Appearance'), findsOneWidget);
-    // Sound & Vibration is a normal card row (consistent with the rest).
-    expect(find.text('Sound & Vibration'), findsOneWidget);
+    // The in-app sounds switch now lives on the Notifications page.
+    expect(find.text('Notifications'), findsOneWidget);
+    expect(find.text('Last Seen and Online'), findsOneWidget);
     expect(find.text('Usage Data'), findsOneWidget);
     // Destructive actions moved off the profile page into Settings.
     expect(find.text('Log Out'), findsOneWidget);

@@ -146,4 +146,18 @@ void main() {
     expect(find.text('Dana is typing…'), findsOneWidget);
     expect(find.text('see you Saturday'), findsNothing);
   });
+
+  testWidgets('muted: a mute icon and a grey count', (tester) async {
+    await pumpRow(tester, chat(unread: 2).copyWith(muted: true));
+    expect(find.byKey(const Key('chat-row-muted')), findsOneWidget);
+    expect(tester.widget<CountBadge>(badge()).muted, isTrue);
+  });
+
+  testWidgets('marked unread with nothing new: a plain dot', (tester) async {
+    await pumpRow(tester, chat().copyWith(markedUnread: true));
+    expect(find.byKey(const Key('chat-row-marked-unread')), findsOneWidget);
+    await pumpRow(tester, chat(unread: 3).copyWith(markedUnread: true));
+    // The count says it already: no second mark.
+    expect(find.byKey(const Key('chat-row-marked-unread')), findsNothing);
+  });
 }
