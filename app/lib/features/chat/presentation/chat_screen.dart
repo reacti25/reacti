@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer';
 
+import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
@@ -65,6 +67,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// The current user's access token, used to authorize private channels.
   late final String userToken;
 
+  /// Rows someone is typing in, keyed `single:<userId>` / `group:<groupId>`,
+  /// with the line to show; each clears itself after [kTypingShowFor].
+  final Map<String, String> _typing = {};
+  final Map<String, Timer> _typingTimers = {};
+
+  /// Shows [line] on the row [key] for a few seconds.
+  void _showTyping(String key, String line) {
+    _typingTimers[key]?.cancel();
+    _typingTimers[key] = Timer(kTypingShowFor, () {
+      if (mounted) setState(() => _typing.remove(key));
+    });
+    setState(() => _typing[key] = line);
+  }
+
   /// Loads the chat list, reads the auth token and opens the Pusher
   /// connection.
   @override
@@ -110,6 +126,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     chatController.dispose();
     // _keyboardVisibilitySubscription.cancel();
     _realtime.dispose();
+    for (final t in _typingTimers.values) {
+      t.cancel();
+    }
     super.dispose();
   }
 
@@ -130,8 +149,27 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           channelName: "private-group-message.${appData.read(kKeyUserId)}",
           eventName: 'App\\Events\\GroupMessageSendEvent',
         ),
+        ChatChannelSubscription(
+          channelName: "private-chat-receiver.${appData.read(kKeyUserId)}",
+          eventName: 'TypingEvent',
+        ),
       ],
       onEvent: (event) {
+        if (event.name.contains('Typing')) {
+          final t = json.decode(event.data);
+          final groupId = t['groupId'];
+          if (groupId == null) {
+            _showTyping('single:${t['senderId']}', presenceLine(typing: true)!);
+          } else {
+            _showTyping(
+              'group:$groupId',
+              presenceLine(typing: true, typingName: '${t['senderName']}')!,
+            );
+          }
+          return;
+        }
+        // A message landed: whoever was typing has sent it.
+        if (_typing.isNotEmpty) setState(_typing.clear);
         log("===========Come Here==========");
         getAllChatRx.getAllChat();
         // final messageData = json.decode(event.data);
@@ -254,6 +292,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   final data = displayed[index];
                   final row = ChatListRow(
                     chat: data,
+                    typing: _typing['${data.type}:${data.id}'],
                     onTap: () => _openChat(data),
                     // Long-press to delete, the same gesture that opens the
                     // action menu on a message. Groups are excluded: you

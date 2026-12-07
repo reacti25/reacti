@@ -1,3 +1,5 @@
+import 'package:reacti_app/features/chat/data/presence_api.dart';
+import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
@@ -85,6 +87,17 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     with MediaPickerMixin<GroupInboxScreen> {
   /// Controller backing the composer's text field.
   final _messageController = TextEditingController();
+
+  /// "Dana is typing…" under the group name, in place of the members.
+  final _typers = PeerPresence();
+
+  /// Tells the other members we are typing, at most every few seconds.
+  late final _typingSignal = TypingSignal(
+    () => PresenceApi.typing(groupId: widget.roomId),
+  );
+
+  /// Forwards composer edits to [_typingSignal].
+  void _onComposerChanged() => _typingSignal.changed(_messageController.text);
 
   /// Scroll controller for the (reversed) message list.
   final ScrollController _scrollController = ScrollController();
@@ -596,6 +609,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
 
     userToken = AuthTokenStore.instance.token ?? '';
     connect();
+    _messageController.addListener(_onComposerChanged);
     // Cursor lazy-load: fetch only the newest page on open; older pages load as
     // the user scrolls up (see _loadOlder). Falls back to the full thread on
     // older backends that ignore `limit`.
@@ -618,6 +632,8 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   void dispose() {
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
+    _messageController.removeListener(_onComposerChanged);
+    _typers.dispose();
     _realtime.dispose();
     cList.clear();
     super.dispose();
@@ -650,10 +666,22 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           channelName: "private-group-message.${appData.read(kKeyUserId)}",
           eventName: 'GroupOneTimeChangedEvent',
         ),
+        // "Dana is typing…": sent to our own channel; filtered below.
+        ChatChannelSubscription(
+          channelName: "private-chat-receiver.${appData.read(kKeyUserId)}",
+          eventName: 'TypingEvent',
+        ),
       ],
       onEvent: (event) {
         // A one-timer in some group was erased or screenshotted: reload this
         // one if it is that group, which brings each member's own view back.
+        if (event.name.contains('Typing')) {
+          final t = json.decode(event.data);
+          if (t['groupId'] == widget.roomId) {
+            _typers.typing('${t['senderName'] ?? ''}'.trim());
+          }
+          return;
+        }
         if (event.name.contains('GroupOneTimeChanged')) {
           final groupId = json.decode(event.data)['groupId'];
           if (groupId == widget.roomId) _reloadThread();
@@ -814,6 +842,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         // only for others' messages, never our own echoes.
         final myId = appData.read(kKeyUserId);
         if (newMessage.senderId != null && newMessage.senderId != myId) {
+          _typers.messageArrived();
           GroupMarkReadApi.instance.markRead(widget.roomId);
           // Subtle tick for a genuinely-new inbound message (not our own echo).
           FeedbackService.messageReceived();
@@ -1091,24 +1120,30 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
               final data = snapshot.data;
               final group =
                   data is GroupDetailsResponse ? data.data?.group : null;
-              return ChatAppBarTitle(
-                name: widget.name,
-                imageUrl: widget.groupImage,
-                isGroup: true,
-                // The shared stream replays the last group looked at, so
-                // only this group's own details count.
-                subtitle:
-                    group?.id == widget.roomId
-                        ? groupMemberLine(
-                          (group?.members ?? const []).map(
-                            (m) => (
-                              id: m.user?.id,
-                              firstName: m.user?.firstName,
-                            ),
-                          ),
-                          myId: appData.read(kKeyUserId),
-                        )
-                        : null,
+              // Someone typing replaces the member names, as in WhatsApp.
+              return ListenableBuilder(
+                listenable: _typers,
+                builder:
+                    (context, _) => ChatAppBarTitle(
+                      name: widget.name,
+                      imageUrl: widget.groupImage,
+                      isGroup: true,
+                      // The shared stream replays the last group looked at,
+                      // so only this group's own details count.
+                      subtitle:
+                          _typers.line ??
+                          (group?.id == widget.roomId
+                              ? groupMemberLine(
+                                (group?.members ?? const []).map(
+                                  (m) => (
+                                    id: m.user?.id,
+                                    firstName: m.user?.firstName,
+                                  ),
+                                ),
+                                myId: appData.read(kKeyUserId),
+                              )
+                              : null),
+                    ),
               );
             },
           ),

@@ -46,6 +46,12 @@ const String kKeyInvitedContacts = "kKeyInvitedContacts";
 /// profile so widgets can read it synchronously.
 const String kKeyReadReceipts = "kKeyReadReceipts";
 
+/// Mirrored last seen privacy: `friends` or `nobody`.
+const String kKeyLastSeenPrivacy = "kKeyLastSeenPrivacy";
+
+/// Mirrored online privacy: `friends` or `same` (as last seen).
+const String kKeyOnlinePrivacy = "kKeyOnlinePrivacy";
+
 /// Storage key for the "sounds & haptics" preference. Absent or `true` = on
 /// (the default); `false` disables the send/receive haptic feedback. Read into
 /// [FeedbackService] at startup and updated live from the settings toggle.

@@ -85,6 +85,8 @@ class GetProfileRx extends RxResponseInt<ProfileResponse> {
     appData.write(kKeyIsLoggedIn, true);
     if (data is ProfileResponse && data.data != null) {
       appData.write(kKeyReadReceipts, data.data!.readReceipts);
+      appData.write(kKeyLastSeenPrivacy, data.data!.lastSeenPrivacy);
+      appData.write(kKeyOnlinePrivacy, data.data!.onlinePrivacy);
     }
     dataFetcher.sink.add(data);
     return data;

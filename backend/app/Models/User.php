@@ -69,6 +69,9 @@ class User extends Authenticatable implements JWTSubject
         'apple_id',
         'analytics_opt_out',
         'read_receipts',
+        'online_until',
+        'last_seen_privacy',
+        'online_privacy',
     ];
 
     /**
@@ -86,6 +89,7 @@ class User extends Authenticatable implements JWTSubject
         'updated_at' => 'datetime',
         'analytics_opt_out' => 'boolean',
         'read_receipts' => 'boolean',
+        'online_until' => 'datetime',
     ];
 
     /** Sensitive attributes hidden from array/JSON serialization. */

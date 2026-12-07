@@ -133,4 +133,17 @@ void main() {
     expect(find.text('BD'), findsOneWidget);
     expect(find.byType(Image), findsNothing);
   });
+
+  testWidgets('while someone types, the row says so in place of the preview', (
+    tester,
+  ) async {
+    await pumpInApp(
+      tester,
+      ChatListRow(chat: chat(), onTap: () {}, typing: 'Dana is typing…'),
+      theme: AppTheme.dark,
+    );
+
+    expect(find.text('Dana is typing…'), findsOneWidget);
+    expect(find.text('see you Saturday'), findsNothing);
+  });
 }

@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/profile/presentation/last_seen_settings_screen.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -65,6 +66,16 @@ class SettingsScreen extends StatelessWidget {
                     onTap:
                         () => NavigationService.navigateTo(
                           Routes.readReceiptsRoute,
+                        ),
+                  ),
+                  SettingsRow(
+                    title: 'Last Seen and Online',
+                    icon: Assets.icons.privacyIcon,
+                    onTap:
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const LastSeenSettingsScreen(),
+                          ),
                         ),
                   ),
                   SettingsRow(

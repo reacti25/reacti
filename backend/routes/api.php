@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\Chat\Group\GroupCreateController;
 use App\Http\Controllers\Api\Chat\Group\GroupManageMemberController;
 use App\Http\Controllers\Api\Chat\Group\GroupMessageController;
 use App\Http\Controllers\Api\Chat\Group\GroupOneTimeController;
+use App\Http\Controllers\Api\Chat\PresenceController;
 use App\Http\Controllers\Api\FirebaseTokenController;
 use App\Http\Controllers\Api\Friend\FindFriendController;
 use App\Http\Controllers\Api\Friend\FriendRequestController;
@@ -98,6 +99,13 @@ Route::group(['middleware' => 'auth:api'], function () {
     Route::post('/update-username', [UserProfileController::class, 'updateUsername']); // working
     Route::post('/update-password', [UserProfileController::class, 'updatePassword']); // working
     Route::put('/read-receipts', [UserProfileController::class, 'updateReadReceipts']);
+
+    // Online, last seen and typing (WhatsApp rules, friends only).
+    Route::post('/presence', [PresenceController::class, 'report']);
+    Route::get('/presence/{user}', [PresenceController::class, 'show']);
+    Route::put('/presence-privacy', [PresenceController::class, 'updatePrivacy']);
+    Route::post('/auth/chat/typing/{user}', [PresenceController::class, 'typing']);
+    Route::post('/auth/group/{group}/typing', [PresenceController::class, 'groupTyping']);
     Route::delete('/delete-profile', [UserProfileController::class, 'deleteProfile']); // working
 
     // find contact

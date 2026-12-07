@@ -1,3 +1,5 @@
+import 'package:reacti_app/features/chat/data/presence_api.dart';
+import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -94,6 +96,17 @@ class _InboxScreenState extends State<InboxScreen>
     with MediaPickerMixin<InboxScreen> {
   /// Controller backing the composer's text field.
   final _messageController = TextEditingController();
+
+  /// The friend's online / last seen / typing line under their name.
+  final _peer = PeerPresence();
+
+  /// Tells the friend we are typing, at most every few seconds.
+  late final _typingSignal = TypingSignal(
+    () => PresenceApi.typing(userId: widget.id),
+  );
+
+  /// Forwards composer edits to [_typingSignal].
+  void _onComposerChanged() => _typingSignal.changed(_messageController.text);
 
   /// Scroll controller for the (reversed) message list.
   final _scrollController = ScrollController();
@@ -445,6 +458,8 @@ class _InboxScreenState extends State<InboxScreen>
 
     userToken = AuthTokenStore.instance.token ?? '';
     connect();
+    _peer.watch(widget.id);
+    _messageController.addListener(_onComposerChanged);
 
     // Cursor lazy-load: fetch only the newest page on open; older pages load as
     // the user scrolls up (see _loadOlder). Falls back to the full thread on an
@@ -588,7 +603,9 @@ class _InboxScreenState extends State<InboxScreen>
   void dispose() {
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
+    _messageController.removeListener(_onComposerChanged);
     _messageController.dispose();
+    _peer.dispose();
     _realtime.dispose();
     cList.clear();
     // VideoControllerCache.clear(); // Keep cache alive for performance
@@ -630,6 +647,11 @@ class _InboxScreenState extends State<InboxScreen>
           channelName: "private-chat-room.${widget.roomId}",
           eventName: 'OneTimeScreenshotEvent',
         ),
+        // "typing…": sent to our own channel, from anyone; filtered below.
+        ChatChannelSubscription(
+          channelName: "private-chat-receiver.${appData.read(kKeyUserId)}",
+          eventName: 'TypingEvent',
+        ),
       ],
       onEvent: (event) {
         // Read receipts: the peer opened the conversation or viewed media.
@@ -656,6 +678,13 @@ class _InboxScreenState extends State<InboxScreen>
         }
         if (event.name.contains('OneTimeScreenshot')) {
           _markScreenshotTaken(json.decode(event.data)['chatId']);
+          return;
+        }
+        if (event.name.contains('Typing')) {
+          final t = json.decode(event.data);
+          if (t['groupId'] == null && t['senderId'] == widget.id) {
+            _peer.typing();
+          }
           return;
         }
         final messageData = json.decode(event.data);
@@ -709,6 +738,7 @@ class _InboxScreenState extends State<InboxScreen>
         // only for the peer's messages, never our own echoes.
         final myId = appData.read(kKeyUserId);
         if (newMessage.senderId != null && newMessage.senderId != myId) {
+          _peer.messageArrived();
           InboxSeenApi.instance.markSeen(widget.id);
           // Subtle tick for a genuinely-new inbound message (not our own echo).
           FeedbackService.messageReceived();
@@ -736,7 +766,15 @@ class _InboxScreenState extends State<InboxScreen>
                 name: widget.name,
                 avatar: widget.image,
               ),
-          child: ChatAppBarTitle(name: widget.name, imageUrl: widget.image),
+          child: ListenableBuilder(
+            listenable: _peer,
+            builder:
+                (context, _) => ChatAppBarTitle(
+                  name: widget.name,
+                  imageUrl: widget.image,
+                  subtitle: _peer.line,
+                ),
+          ),
         ),
         centerTitle: true,
         actions: [
