@@ -71,20 +71,6 @@ class ProfileService
     }
 
     /**
-     * Change the user's username.
-     *
-     * @param  User  $user  The authenticated user.
-     * @param  string  $username  The new (already-unique) username.
-     * @return string The saved username.
-     */
-    public function updateUsername(User $user, string $username): string
-    {
-        $user->update(['username' => $username]);
-
-        return $user->username;
-    }
-
-    /**
      * Set the user's reciprocal read-receipts preference.
      *
      * @param  User  $user  The authenticated user.

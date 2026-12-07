@@ -127,12 +127,13 @@ class UserProfileTest extends TestCase
         $user = User::factory()->create(['username' => 'old']);
 
         $resp = $this->actingAs($user, 'api')
-            ->postJson('/api/update-username', ['username' => 'new-name']);
+            ->postJson('/api/update-username', ['username' => 'New_Name']);
 
         $resp->assertOk();
+        // Stored as it always was, with its "@", and in small letters.
         $this->assertDatabaseHas('users', [
             'id' => $user->id,
-            'username' => 'new-name',
+            'username' => '@new_name',
         ]);
     }
 
@@ -140,7 +141,7 @@ class UserProfileTest extends TestCase
     #[Test]
     public function update_username_rejects_duplicate(): void
     {
-        User::factory()->create(['username' => 'taken']);
+        User::factory()->create(['username' => '@taken']);
         $user = User::factory()->create(['username' => 'mine']);
 
         $resp = $this->actingAs($user, 'api')

@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/common_widget/custom_form_field.dart';
+import 'package:reacti_app/features/edit_profile/presentation/widget/choose_username_dialog.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/profile/model/profile_response.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
@@ -72,6 +73,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   /// Disposes all text controllers to avoid memory leaks.
+  /// Opens "Choose your @name"; a saved name shows at once and the profile
+  /// reloads.
+  Future<void> _changeUsername() async {
+    final saved = await showChooseUsername(
+      context,
+      current: _userNameController.text,
+    );
+    if (saved == null || !mounted) return;
+    setState(() => _userNameController.text = saved);
+    getProfileRx.getProfile();
+  }
+
   @override
   void dispose() {
     _userNameController.dispose();
@@ -131,11 +144,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _imagePickerSection(data),
                   UIHelper.verticalSpace(20.h),
 
-                  Text(
-                    "Username",
-                    style: TextFontStyle.headline16w500CFFFFFFPoppins.copyWith(
-                      color: context.reacti.textPrimary,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        "Username",
+                        style: TextFontStyle.headline16w500CFFFFFFPoppins
+                            .copyWith(color: context.reacti.textPrimary),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        key: const Key('change-username'),
+                        onPressed: _changeUsername,
+                        child: const Text('Change'),
+                      ),
+                    ],
                   ),
                   UIHelper.verticalSpace(8.h),
 
@@ -145,6 +167,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     controller: _userNameController,
                     isRead: true,
                   ),
+                  // A made-up name that does not fit (often "@1" from a
+                  // Hebrew name): a gentle nudge, never a block.
+                  if (!isGoodUsername(_userNameController.text))
+                    Padding(
+                      padding: EdgeInsets.only(top: 6.h),
+                      child: Text(
+                        'Choose your @name so friends can find you.',
+                        key: const Key('choose-username-nudge'),
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          color: context.reacti.textSecondary,
+                        ),
+                      ),
+                    ),
                   UIHelper.verticalSpace(20.h),
 
                   Text(
