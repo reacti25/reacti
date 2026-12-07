@@ -68,6 +68,7 @@ class SenderMessageWidget extends StatefulWidget {
     this.isBlur,
     this.isHighlighted = false,
     this.isSeen = false,
+    this.isDelivered = false,
     this.readReceiptsEnabled = true,
     this.isEdited = false,
     this.isForwarded = false,
@@ -101,6 +102,9 @@ class SenderMessageWidget extends StatefulWidget {
   /// Whether the recipient has seen this message. Drives the text double-check
   /// and the reaction "watched" dot; ignored for plain media bubbles.
   final bool isSeen;
+
+  /// Whether the friend's phone has received this text (two grey ticks).
+  final bool isDelivered;
 
   /// Whether the local user keeps read receipts on; when off, "seen" state is
   /// never rendered (reciprocal).
@@ -542,6 +546,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         isLocal: widget.isLocal,
                         sendFailed: widget.sendFailed,
                         isSeen: widget.isSeen,
+                        isDelivered: widget.isDelivered,
                         readReceiptsEnabled: widget.readReceiptsEnabled,
                         isEdited: widget.isEdited,
                       ),

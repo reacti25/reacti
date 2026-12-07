@@ -351,6 +351,20 @@ class _InboxScreenState extends State<InboxScreen>
     if (changed && mounted) setState(() {});
   }
 
+  /// Moves our own sent messages to "delivered" when the friend's phone has
+  /// them. Never moves a read message back.
+  void _handleMessagesDelivered() {
+    final myId = appData.read(kKeyUserId);
+    var changed = false;
+    for (final m in cList) {
+      if (m.senderId == myId && m.status == 'sent') {
+        m.status = 'delivered';
+        changed = true;
+      }
+    }
+    if (changed && mounted) setState(() {});
+  }
+
   /// The last server response already folded into [cList]. Tracked so we
   /// re-sync only when a genuinely new response arrives (not on every
   /// rebuild), letting a re-entered screen adopt the fresh fetch instead of
@@ -600,6 +614,11 @@ class _InboxScreenState extends State<InboxScreen>
           channelName: "private-chat-room.${widget.roomId}",
           eventName: 'MessageReadEvent',
         ),
+        // The friend's phone received our messages: two grey ticks.
+        ChatChannelSubscription(
+          channelName: "private-chat-room.${widget.roomId}",
+          eventName: 'MessageDeliveredEvent',
+        ),
         // A message was removed for both people: a one-time exchange was
         // erased, or the peer chose "delete for everyone".
         ChatChannelSubscription(
@@ -620,6 +639,10 @@ class _InboxScreenState extends State<InboxScreen>
           final data = json.decode(event.data);
           final viewedId = data['messageId'] ?? data['message_id'];
           _handleMessagesSeen(viewedId is int ? viewedId : null);
+          return;
+        }
+        if (event.name.contains('MessageDelivered')) {
+          _handleMessagesDelivered();
           return;
         }
         if (event.name.contains('MessageDeleted')) {
@@ -878,6 +901,7 @@ class _InboxScreenState extends State<InboxScreen>
                                         data.messageType == 'reaction'
                                             ? data.isSeen
                                             : data.status == 'read',
+                                    isDelivered: data.status == 'delivered',
                                     readReceiptsEnabled: _readReceiptsEnabled,
                                     isEdited: data.isEdited == true,
                                     isForwarded: data.isForwarded == true,

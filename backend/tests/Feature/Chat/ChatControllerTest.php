@@ -567,7 +567,7 @@ class ChatControllerTest extends TestCase
         Event::assertNotDispatched(MessageReadEvent::class);
     }
 
-    /** Fetch is reciprocal too: the reader being off masks my read → sent. */
+    /** Fetch is reciprocal too: the reader being off masks my read → delivered. */
     #[Test]
     public function conversation_masks_read_status_when_reader_off(): void
     {
@@ -582,8 +582,10 @@ class ChatControllerTest extends TestCase
             ->getJson("/api/auth/chat/conversation/{$alice->id}")
             ->assertOk();
 
-        // Bob must not see the double-check: read is downgraded to sent.
-        $this->assertSame('sent', $res->json('data.chat.0.status'));
+        // Bob must not see that it was read: like WhatsApp it shows as
+        // delivered (two grey ticks), and the read time is withheld.
+        $this->assertSame('delivered', $res->json('data.chat.0.status'));
+        $this->assertNull($res->json('data.chat.0.read_at'));
     }
 
     /** The read-receipts endpoint persists the preference and echoes it. */

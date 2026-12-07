@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\MessageDeletedEvent;
+use App\Events\MessageDeliveredEvent;
 use App\Events\MessageReactionEvent;
 use App\Events\MessageReadEvent;
 use App\Events\MessageSendEvent;
@@ -532,15 +533,16 @@ class ChatService
 
         // Reciprocal read receipts: if the OTHER party has them off, don't reveal
         // that they read my messages (the live broadcast is already withheld;
-        // this closes the same leak on fetch). Downgrade 'read' → 'sent' so the
-        // double-check drops back to a single check.
+        // this closes the same leak on fetch). Like WhatsApp, a read message then
+        // shows as delivered (two grey ticks), and its read time is withheld.
         $readerReceiptsOn = $this->readReceiptsEnabled($receiver_id);
 
         // Transform messages (mutates the underlying collection in both modes).
         $messages->transform(function ($message) use ($sender_id, $readerReceiptsOn) {
             $message->is_my_text = $message->sender_id === $sender_id;
             if ($message->is_my_text && ! $readerReceiptsOn && $message->status === 'read') {
-                $message->status = 'sent';
+                $message->status = 'delivered';
+                $message->read_at = null;
             }
             $message->should_show_blur = false;
             if ($message->receiver_id === $sender_id && $message->is_blurred && ! $message->is_viewed) {
@@ -913,6 +915,39 @@ class ChatService
     }
 
     /**
+     * Mark the messages waiting for $userId as delivered and tell each
+     * sender, so their single tick becomes two grey ticks.
+     *
+     * Only 'sent' moves to 'delivered'; 'read' is never touched. Called when
+     * the user's app fetches the chat list, which it does on open, on resume
+     * and on every new message it hears of.
+     *
+     * @param  int  $userId  The receiving user.
+     */
+    public function markDelivered(int $userId): void
+    {
+        $roomIds = Chat::where('receiver_id', $userId)->where('status', 'sent')
+            ->distinct()->pluck('room_id');
+        if ($roomIds->isEmpty()) {
+            return;
+        }
+
+        Chat::where('receiver_id', $userId)->where('status', 'sent')
+            ->update(['status' => 'delivered']);
+
+        foreach ($roomIds as $roomId) {
+            try {
+                broadcast(new MessageDeliveredEvent((int) $roomId, $userId))->toOthers();
+            } catch (\Throwable $e) {
+                Log::error('MessageDeliveredEvent broadcast failed', [
+                    'room_id' => $roomId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    /**
      * Count the CONVERSATIONS (not messages) with anything unseen for a user —
      * the app-icon badge number.
      *
@@ -964,6 +999,10 @@ class ChatService
     // if the chat list ever pages large.
     public function listCombined(Request $request, User $authUser, $keyword, $perPage): LengthAwarePaginator
     {
+        // The app fetches this list whenever it opens, resumes or hears of a
+        // new message, so this is the moment its messages reached the phone.
+        $this->markDelivered($authUser->id);
+
         // --- Fetch one-to-one chat users ---
         $usersQuery = User::select('id', 'first_name', 'last_name', 'email', 'avatar', 'last_activity_at')
             ->where('id', '!=', $authUser->id)
