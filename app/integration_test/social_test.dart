@@ -139,11 +139,14 @@ Future<void> blockAndUnblock(WidgetTester tester, E2eUser alpha) async {
   );
 }
 
-/// Chat list: long-press smoke-f's chat and delete it.
+/// Chat list: long-press smoke-f's chat, Delete chat, confirm.
 Future<void> deleteChat(WidgetTester tester, E2eUser alpha) async {
   await letPopupsFinish(tester);
   await pumpUntilFound(tester, find.text(foxtrotName));
   await tester.longPress(find.text(foxtrotName));
+  // Long press opens the chat's actions (Mute, Mark as unread, Delete chat);
+  // Delete chat then asks to confirm.
+  await tapWhenShown(tester, 'Delete chat');
   await tapWhenShown(tester, 'Delete');
   await waitFor(
     () async => !(await alpha.fetch('/auth/chat/list')).contains('Foxtrot'),
