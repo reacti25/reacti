@@ -88,6 +88,12 @@ class VideoControllerCache {
   ///
   /// Ensures only one chat video plays at a time as the user scrolls.
   // Pause all other playing videos
+  /// Whether some cached video is playing now (an autoplay waits for it).
+  static bool anyPlaying() => _controllers.values.any(
+    (c) => c.value.isInitialized && c.value.isPlaying,
+  );
+
+  /// Pauses every cached video except the one at [currentUrl].
   static void pauseAllOtherVideos(String currentUrl) {
     for (var url in _flickManagers.keys) {
       if (url != currentUrl) {

@@ -15,6 +15,7 @@ import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:camera/camera.dart';
 import 'package:flick_video_player/flick_video_player.dart';
+import 'package:video_player/video_player.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:swipe_to/swipe_to.dart';
@@ -329,6 +330,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// time this reaction video actually plays.
   bool _reactionWatchedSent = false;
 
+  /// Whether this reaction circle is playing by itself, muted and looping,
+  /// as WhatsApp's round videos do. That is not watching: only a tap, which
+  /// plays it from the start with sound, tells the friend.
+  bool _autoplaying = false;
+
   /// Whether this bubble is showing media its own tap opened. One-time media
   /// is shown only by the bubble that opened it, and only until its reaction
   /// is recorded ([_closeOneTime]); after that, or built again later (the chat
@@ -376,7 +382,59 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         _onPlaybackStarted,
         onEnd: () => _finishOneTime(tellParent: true),
       );
+      _startAutoplay();
     }
+  }
+
+  /// The shared cached controller of this bubble's video, if any.
+  VideoPlayerController? get _controller =>
+      _flickManager?.flickVideoManager?.videoPlayerController;
+
+  /// Starts the muted loop once the video is ready, if [shouldAutoplayReaction]
+  /// says so. ponytail: starts when the list builds the bubble (lists build
+  /// only what is near the screen); a visibility check is the upgrade if
+  /// off-screen loops ever cost battery.
+  void _startAutoplay() {
+    final c = _controller;
+    if (c == null) return;
+    if (!c.value.isInitialized) {
+      c.addListener(_autoplayWhenReady);
+      return;
+    }
+    if (!mounted ||
+        !shouldAutoplayReaction(
+          messageType: widget.messageType,
+          oneTime: widget.oneTime,
+          sealed: _isBlurred,
+          somethingPlaying: VideoControllerCache.anyPlaying(),
+        )) {
+      return;
+    }
+    _autoplaying = true;
+    c.setVolume(0);
+    c.setLooping(true);
+    c.play();
+  }
+
+  /// Waits for the shared controller to load, then tries the autoplay once.
+  void _autoplayWhenReady() {
+    final c = _controller;
+    if (c == null || !c.value.isInitialized) return;
+    c.removeListener(_autoplayWhenReady);
+    _startAutoplay();
+  }
+
+  /// A tap on the muted loop (or Replay, or full screen): from the start,
+  /// with sound, once. This is watching, so the friend is told.
+  void _playWithSound() {
+    final c = _controller;
+    if (c == null) return;
+    if (mounted) setState(() => _autoplaying = false);
+    c.setLooping(false);
+    c.setVolume(1);
+    c.seekTo(Duration.zero);
+    _onPlaybackStarted();
+    c.play();
   }
 
   /// Re-syncs [_isBlurred] from the widget when the parent rebuilds this
@@ -395,6 +453,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// cached video so only one plays at a time, and marks the reaction watched.
   /// Swallows "used after disposed" errors from controller races.
   void _onPlaybackStarted() {
+    // The muted loop is not watching: no "watched", and it pauses no one.
+    if (_autoplaying) return;
     // The peer's one-time reaction plays here, once: from its first play
     // until it leaves the screen it is kept out of screenshots. Before that a
     // cover hides it (see [_buildVideoMedia]), so the rest of the chat can be
@@ -529,6 +589,14 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     // also lets an in-flight reaction stop when the viewer leaves.
     _watchWindow?.dispose();
     _playbackDetector?.dispose();
+    // The controller is shared: leave it quiet and as others expect it.
+    _controller?.removeListener(_autoplayWhenReady);
+    if (_autoplaying) {
+      _controller
+        ?..pause()
+        ..setLooping(false)
+        ..setVolume(1);
+    }
     super.dispose();
   }
 
@@ -1228,10 +1296,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       },
       video: _buildReactionCircleVideo(),
       // A one-time reaction plays once: no replay.
-      onReplay:
-          widget.oneTime || _flickManager == null
-              ? null
-              : () => _flickManager?.flickControlManager?.replay(),
+      onReplay: widget.oneTime || _flickManager == null ? null : _playWithSound,
       onFullScreen: _flickManager == null ? null : _openFullScreenVideo,
     );
   }
@@ -1276,9 +1341,24 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       valueListenable: manager.flickVideoManager!.videoPlayerController!,
       builder:
           (context, value, child) => RepaintBoundary(
-            child: _buildPlayerStack(
+            child: Stack(
               fit: StackFit.expand,
-              showFullscreenToggle: false,
+              children: [
+                _buildPlayerStack(
+                  fit: StackFit.expand,
+                  showFullscreenToggle: false,
+                ),
+                // While it loops muted, a tap plays it with sound instead of
+                // pausing it.
+                if (_autoplaying)
+                  Positioned.fill(
+                    child: GestureDetector(
+                      key: const Key('reaction-autoplay-tap'),
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _playWithSound,
+                    ),
+                  ),
+              ],
             ),
           ),
     );
@@ -1326,6 +1406,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   void _openFullScreenVideo() {
     final manager = _flickManager;
     if (manager == null) return;
+    if (_autoplaying) _playWithSound();
     final route = MaterialPageRoute<void>(
       builder: (_) => FullScreenVideoViewer(flickManager: manager),
     );
@@ -1569,3 +1650,14 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     );
   }
 }
+
+/// Whether a reaction circle plays by itself, muted, in a loop (WhatsApp's
+/// round videos): an ordinary reaction, already open, while nothing else
+/// plays (one at a time). Never a one-time reaction: it plays once, by the
+/// viewer's own tap.
+bool shouldAutoplayReaction({
+  required String? messageType,
+  required bool oneTime,
+  required bool sealed,
+  required bool somethingPlaying,
+}) => messageType == 'reaction' && !oneTime && !sealed && !somethingPlaying;

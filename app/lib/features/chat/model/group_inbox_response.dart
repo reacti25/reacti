@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dart';
 import 'dart:convert';
 import 'package:reacti_app/networks/pagination.dart';
 export 'package:reacti_app/networks/pagination.dart';
@@ -221,6 +222,9 @@ class Message {
   /// This one-timer was erased; the bubble is only its trace now.
   bool oneTimeErased;
 
+  /// WhatsApp-style emoji on this message, one per person.
+  List<MessageEmoji> emojis;
+
   /// For an erased one-timer: how many members reacted, of [oneTimeRecipients].
   int? oneTimeReacted;
 
@@ -261,6 +265,7 @@ class Message {
     this.isOneTime = false,
     this.oneTimeScreenshot = false,
     this.oneTimeErased = false,
+    this.emojis = const [],
     this.oneTimeReacted,
     this.oneTimeRecipients,
     this.oneTimeOpened,
@@ -295,6 +300,7 @@ class Message {
     int? reactionsWaiting,
     bool? oneTimeScreenshot,
     bool? oneTimeErased,
+    List<MessageEmoji>? emojis,
   }) => Message(
     id: id ?? this.id,
     groupId: groupId ?? this.groupId,
@@ -324,6 +330,7 @@ class Message {
     isOneTime: isOneTime,
     oneTimeScreenshot: oneTimeScreenshot ?? this.oneTimeScreenshot,
     oneTimeErased: oneTimeErased ?? this.oneTimeErased,
+    emojis: emojis ?? this.emojis,
     oneTimeReacted: oneTimeReacted,
     oneTimeRecipients: oneTimeRecipients,
     oneTimeOpened: oneTimeOpened,
@@ -370,6 +377,7 @@ class Message {
     isOneTime: json["is_one_time"] == true,
     oneTimeScreenshot: json["one_time_screenshot"] == true,
     oneTimeErased: json["one_time_erased"] == true,
+    emojis: parseEmojis(json["emojis"]),
     oneTimeReacted: json["one_time_reacted"],
     oneTimeRecipients: json["one_time_recipients"],
     oneTimeOpened: json["one_time_opened"],
@@ -405,6 +413,7 @@ class Message {
     "is_one_time": isOneTime,
     "one_time_screenshot": oneTimeScreenshot,
     "one_time_erased": oneTimeErased,
+    "emojis": emojisToJson(emojis),
     "one_time_reacted": oneTimeReacted,
     "one_time_recipients": oneTimeRecipients,
     "one_time_opened": oneTimeOpened,

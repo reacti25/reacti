@@ -5,6 +5,7 @@ import 'package:reacti_app/features/chat/presentation/widget/message_action_menu
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 
 void main() {
   /// Pumps a single button that opens the menu with [actions] when tapped,
@@ -13,13 +14,16 @@ void main() {
   /// its [Navigator] route pushes and pops correctly.
   Future<void> openMenu(
     WidgetTester tester,
-    List<MessageAction> actions,
-  ) async {
+    List<MessageAction> actions, {
+    ValueChanged<String?>? onEmoji,
+    String? myEmoji,
+  }) async {
     await tester.pumpWidget(
       ScreenUtilInit(
         designSize: const Size(375, 812),
         builder:
             (_, _) => MaterialApp(
+              theme: AppTheme.dark,
               home: Scaffold(
                 body: Builder(
                   builder:
@@ -30,6 +34,8 @@ void main() {
                                 context,
                                 tapPosition: const Offset(100, 300),
                                 actions: actions,
+                                onEmoji: onEmoji,
+                                myEmoji: myEmoji,
                               ),
                           child: const Text('open'),
                         ),
@@ -96,6 +102,41 @@ void main() {
           Theme.of(tester.element(find.text('Delete'))).colorScheme.error;
       final label = tester.widget<Text>(find.text('Delete'));
       expect(label.style?.color, errorColor);
+    });
+  });
+
+  group('emoji row', () {
+    final reply = MessageAction(
+      icon: Icons.reply_rounded,
+      label: 'Reply',
+      onTap: () {},
+    );
+
+    testWidgets('hidden unless the chat allows emoji', (tester) async {
+      await openMenu(tester, [reply]);
+      expect(find.byKey(const Key('emoji-quick-row')), findsNothing);
+    });
+
+    testWidgets('a tap picks it and closes the menu', (tester) async {
+      String? picked = 'none';
+      await openMenu(tester, [reply], onEmoji: (e) => picked = e);
+      await tester.tap(find.byKey(const Key('emoji-quick-😂')));
+      await tester.pumpAndSettle();
+      expect(picked, '😂');
+      expect(find.text('Reply'), findsNothing);
+    });
+
+    testWidgets('tapping my own emoji again takes it off', (tester) async {
+      String? picked = 'none';
+      await openMenu(
+        tester,
+        [reply],
+        onEmoji: (e) => picked = e,
+        myEmoji: '❤️',
+      );
+      await tester.tap(find.byKey(const Key('emoji-quick-❤️')));
+      await tester.pumpAndSettle();
+      expect(picked, isNull);
     });
   });
 }

@@ -5,6 +5,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../constants/text_font_style.dart';
 import '../../../../helpers/feedback_service.dart';
+import 'emoji_reactions.dart';
 
 /// A single selectable row in the [showMessageActionMenu] popup.
 ///
@@ -54,6 +55,8 @@ Future<void> showMessageActionMenu(
   BuildContext context, {
   required Offset tapPosition,
   required List<MessageAction> actions,
+  ValueChanged<String?>? onEmoji,
+  String? myEmoji,
 }) {
   // The menu is opened by a long-press, so confirm the lift under the finger.
   FeedbackService.longPressLift();
@@ -69,6 +72,8 @@ Future<void> showMessageActionMenu(
         animation: animation,
         tapPosition: tapPosition,
         actions: actions,
+        onEmoji: onEmoji,
+        myEmoji: myEmoji,
       );
     },
   );
@@ -81,11 +86,20 @@ class _MessageActionMenuOverlay extends StatelessWidget {
     required this.animation,
     required this.tapPosition,
     required this.actions,
+    this.onEmoji,
+    this.myEmoji,
   });
 
   final Animation<double> animation;
   final Offset tapPosition;
   final List<MessageAction> actions;
+
+  /// WhatsApp's emoji row above the menu; null hides it (one-time media,
+  /// a chat you can no longer write in).
+  final ValueChanged<String?>? onEmoji;
+
+  /// My emoji on the message now, ringed in the row.
+  final String? myEmoji;
 
   /// Fixed card width; also used to keep the card clamped on-screen.
   static const double _cardWidth = 216;
@@ -98,10 +112,13 @@ class _MessageActionMenuOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     final size = MediaQuery.of(context).size;
     final cardWidth = _cardWidth.w;
-    final estHeight = actions.length * _rowHeight.h + 8.h;
+    final emojiHeight = onEmoji == null ? 0.0 : 60.h;
+    final estHeight = actions.length * _rowHeight.h + 8.h + emojiHeight;
 
     // Anchor to the press point but keep the whole card within the safe area.
-    final left = tapPosition.dx.clamp(12.w, size.width - cardWidth - 12.w);
+    // The emoji row is wider than the card; keep both on screen.
+    final boxWidth = onEmoji == null ? cardWidth : 296.w;
+    final left = tapPosition.dx.clamp(12.w, size.width - boxWidth - 12.w);
     final top = tapPosition.dy.clamp(
       MediaQuery.of(context).padding.top + 12.h,
       size.height - estHeight - 24.h,
@@ -127,7 +144,23 @@ class _MessageActionMenuOverlay extends StatelessWidget {
             child: ScaleTransition(
               scale: animation,
               alignment: Alignment.topLeft,
-              child: _MenuCard(width: cardWidth, actions: actions),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (onEmoji != null) ...[
+                    EmojiQuickRow(
+                      mine: myEmoji,
+                      onPick: (e) {
+                        // Close the menu first, as the rows below do.
+                        Navigator.of(context).pop();
+                        onEmoji!(e);
+                      },
+                    ),
+                    SizedBox(height: 8.h),
+                  ],
+                  _MenuCard(width: cardWidth, actions: actions),
+                ],
+              ),
             ),
           ),
         ),

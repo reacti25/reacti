@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dart';
 import 'dart:convert';
 import 'package:reacti_app/networks/pagination.dart';
 export 'package:reacti_app/networks/pagination.dart';
@@ -234,6 +235,9 @@ class Chat {
   /// `MessageDeletedEvent` with `deleteType: one_time_erased`.
   bool? oneTimeErased;
 
+  /// WhatsApp-style emoji on this message, one per person.
+  List<MessageEmoji> emojis;
+
   /// Whether the message was authored by the current user.
   bool? isMyText;
 
@@ -305,6 +309,7 @@ class Chat {
     this.oneTime,
     this.oneTimeScreenshot,
     this.oneTimeErased,
+    this.emojis = const [],
     this.isMyText,
     this.shouldShowBlur,
     this.humanizeDate,
@@ -340,6 +345,7 @@ class Chat {
     bool? oneTime,
     bool? oneTimeScreenshot,
     bool? oneTimeErased,
+    List<MessageEmoji>? emojis,
     bool? isMyText,
     bool? shouldShowBlur,
     dynamic humanizeDate,
@@ -372,6 +378,7 @@ class Chat {
     oneTime: oneTime ?? this.oneTime,
     oneTimeScreenshot: oneTimeScreenshot ?? this.oneTimeScreenshot,
     oneTimeErased: oneTimeErased ?? this.oneTimeErased,
+    emojis: emojis ?? this.emojis,
     isMyText: isMyText ?? this.isMyText,
     shouldShowBlur: shouldShowBlur ?? this.shouldShowBlur,
     humanizeDate: humanizeDate ?? this.humanizeDate,
@@ -414,6 +421,7 @@ class Chat {
     oneTime: json["is_one_time"] == true,
     oneTimeScreenshot: json["one_time_screenshot"] == true,
     oneTimeErased: json["one_time_erased"] == true,
+    emojis: parseEmojis(json["emojis"]),
     isMyText: json["is_my_text"],
     shouldShowBlur: json["should_show_blur"],
     humanizeDate: json["humanize_date"],
@@ -453,6 +461,7 @@ class Chat {
     "is_one_time": oneTime,
     "one_time_screenshot": oneTimeScreenshot,
     "one_time_erased": oneTimeErased,
+    "emojis": emojisToJson(emojis),
     "is_my_text": isMyText,
     "should_show_blur": shouldShowBlur,
     "humanize_date": humanizeDate,
