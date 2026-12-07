@@ -788,6 +788,103 @@ void main() {
     },
   );
 
+  testWidgets('from someone who is no longer a friend the media stays sealed: '
+      'no mark-viewed, no recording, no upload', (tester) async {
+    // Opening films the viewer and sends the clip to the sender. Once the
+    // two are not friends (or one blocked the other) that must not happen.
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 7,
+          userId: 42,
+          isGroup: false,
+          canOpenSealed: false,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Tap to open'));
+    await drainAsync(tester);
+
+    expect(fakeView.callCount, 0, reason: 'nothing may be marked viewed');
+    expect(find.text('Tap to open'), findsOneWidget);
+    expect(fakeRecorder.callCount, 0);
+    expect(fakeSend.callCount, 0);
+    expect(find.text(kNotFriendsOpenMessage), findsOneWidget);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
+  testWidgets(
+    'only a tap opens sealed media: a swipe, a scroll or a long press never '
+    'marks it viewed or records',
+    (tester) async {
+      // Instagram's Instants (2026) sent photos when people swiped its screen
+      // away. Here opening films the viewer, so nothing but a deliberate tap
+      // may count as opening.
+      var longPressed = 0;
+      var replied = 0;
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            height: 600,
+            child: ListView(
+              children: [
+                ReceiverMessageWidget(
+                  message: '',
+                  avatar: '',
+                  file: 'https://example.invalid/photo.jpg',
+                  fileType: 'image',
+                  isBlurred: true,
+                  messageId: 7,
+                  userId: 42,
+                  isGroup: false,
+                  onUnblur: () {},
+                  onReply: () => replied++,
+                  onLongPress: (_) => longPressed++,
+                ),
+                const SizedBox(height: 2000),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final card = find.text('Tap to open');
+
+      await tester.longPress(card, warnIfMissed: false); // the message menu
+      await drainAsync(tester);
+      await tester.drag(card, const Offset(120, 0)); // swipe to reply
+      await drainAsync(tester);
+      await tester.drag(card, const Offset(0, -300)); // scroll the chat
+      await drainAsync(tester);
+
+      expect(fakeView.callCount, 0, reason: 'nothing may be marked viewed');
+      expect(fakeRecorder.callCount, 0);
+      expect(fakeSend.callCount, 0);
+      expect(
+        find.text('Tap to open', skipOffstage: false),
+        findsOneWidget,
+        reason: 'still sealed',
+      );
+      expect(
+        longPressed + replied,
+        greaterThan(0),
+        reason: 'the gestures landed',
+      );
+    },
+  );
+
   testWidgets('after the call ends the same tap opens and records as usual', (
     tester,
   ) async {

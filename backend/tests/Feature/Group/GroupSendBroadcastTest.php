@@ -86,6 +86,7 @@ class GroupSendBroadcastTest extends TestCase
         $a = User::factory()->create();
         $b = User::factory()->create();
         Room::factory()->between($a, $b)->create();
+        $this->makeFriends($a, $b);
 
         $resp = $this->actingAs($a, 'api')->postJson(
             "/api/auth/chat/send/{$b->id}",

@@ -14,6 +14,7 @@ import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/helpers/ui_helpers.dart';
+import 'package:reacti_app/helpers/video_controller_cache.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -21,6 +22,8 @@ import 'package:flutter_svg/svg.dart';
 
 import '../../../constants/text_font_style.dart';
 import '../../../helpers/loading_helper.dart';
+import '../../chat/presentation/full_screen_image_viewer.dart';
+import '../../chat/presentation/full_screen_video_viewer.dart';
 import '../../profile/presentation/friend_profile_screen.dart';
 
 /// Screen showing a group's profile with two tabs: members and shared media.
@@ -359,9 +362,13 @@ class _GroupDetailsScreenState extends State<GroupDetailsScreen> {
   }
 }
 
-/// Three-column grid that displays every media item in a group.
+/// Three-column grid of the group's media that this member may see.
 ///
-/// Used as the content of the group-details "Media" tab.
+/// Used as the content of the group-details "Media" tab. The server already
+/// leaves out anything still sealed for this member (photos they have not
+/// opened, reactions they have not unlocked), so every tile can open: a photo
+/// full screen, a video in the player. Videos show a play mark instead of a
+/// picture, since there is no still frame to draw.
 class GroupImageGrid extends StatelessWidget {
   /// Creates a [GroupImageGrid] from a resolved [response].
   const GroupImageGrid({super.key, required this.response});
@@ -381,20 +388,52 @@ class GroupImageGrid extends StatelessWidget {
       ),
       itemCount: response.data?.media?.length,
       itemBuilder: (context, index) {
-        final groupImage = response.data?.media?[index];
-        return Container(
-          // height: 100.h,
-          // width: 100.w,
-          decoration: BoxDecoration(color: context.reacti.card),
-          child: CustomNetworkImage(
-            borderRadius: 4.r,
-            urls: groupImage?.fileUrl ?? "",
-            // fit: BoxFit.cover,
+        final media = response.data?.media?[index];
+        final url = media?.fileUrl ?? "";
+        final isVideo = media?.fileType == 'video';
+        final opens = url.isNotEmpty && (isVideo || media?.fileType == 'image');
+        return GestureDetector(
+          key: Key('group-media-$index'),
+          onTap: opens ? () => _open(context, url, isVideo) : null,
+          child: Container(
+            decoration: BoxDecoration(color: context.reacti.card),
+            child:
+                isVideo
+                    ? Center(
+                      child: Icon(
+                        Icons.play_circle_fill,
+                        size: 34.sp,
+                        color: context.reacti.textSecondary,
+                      ),
+                    )
+                    : CustomNetworkImage(borderRadius: 4.r, urls: url),
           ),
         );
       },
     );
   }
+}
+
+/// Opens one Media tab item full screen: a video in the shared player (owned
+/// by [VideoControllerCache], as in the chat), a photo in the image viewer.
+void _open(BuildContext context, String url, bool isVideo) {
+  if (!isVideo) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => FullScreenImageViewer(url: url)),
+    );
+    return;
+  }
+  final manager = VideoControllerCache.getFlickManager(url);
+  manager.flickControlManager?.play();
+  Navigator.of(context)
+      .push(
+        MaterialPageRoute<void>(
+          builder: (_) => FullScreenVideoViewer(flickManager: manager),
+        ),
+      )
+      // No bubble shows this player here, so closing must stop it, or its
+      // sound would carry on behind the group screen.
+      .then((_) => manager.flickControlManager?.pause());
 }
 
 /// List tile for one group member, with a role badge and a moderation menu.

@@ -211,6 +211,21 @@ void main() {
     );
   });
 
+  testWidgets('the sealed demo shows nothing of the clip, not even a blur', (
+    tester,
+  ) async {
+    // The owner's rule: sealed means completely sealed. The demo used to play
+    // the clip under a blur, teaching a look the real card no longer has.
+    reactionRecorder = _FakeReactionRecorder();
+    mockPermissions(granted: true);
+
+    await pump(tester);
+    await tester.pump();
+
+    expect(find.byKey(const Key('demo-sealed-cover')), findsOneWidget);
+    expect(find.byType(ImageFiltered), findsNothing);
+  });
+
   testWidgets('opening the demo is enough to mark it seen', (tester) async {
     // The demo can be left by the app-bar back button or an iOS swipe-back,
     // neither of which reaches the finish CTA. When the flag was only written

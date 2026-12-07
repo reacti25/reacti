@@ -32,6 +32,7 @@ class ScopedExistsRulesTest extends TestCase
     {
         $a = User::factory()->create();
         $b = User::factory()->create();
+        $this->makeFriends($a, $b);
         $room = Room::factory()->between($a, $b)->create();
         $theirMessage = Chat::factory()->create([
             'sender_id' => $b->id,

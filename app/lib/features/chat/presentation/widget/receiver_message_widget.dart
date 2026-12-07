@@ -107,6 +107,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     this.oneTimeErased = false,
     this.oneTimeTrace,
     this.onOneTimeFinished,
+    this.canOpenSealed = true,
   });
 
   /// Whether this is one-time media, or the one-time reaction to it. Media is
@@ -126,6 +127,11 @@ class ReceiverMessageWidget extends StatefulWidget {
   /// Called when this one-time reaction has been watched to the end, so the
   /// chat can drop the exchange's bubbles at once.
   final VoidCallback? onOneTimeFinished;
+
+  /// False when the sender is no longer a friend (or a block exists): the
+  /// sealed media then stays sealed, because opening it would film the viewer
+  /// for someone the server will no longer deliver to.
+  final bool canOpenSealed;
 
   /// Whether the sender has edited this message (shows an "edited" label).
   final bool isEdited;
@@ -1416,6 +1422,18 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     return InkWell(
       onTap: () async {
         if (!_isBlurred) {
+          return;
+        }
+
+        // Friends only: from an ex-friend (or across a block) the media stays
+        // sealed and nothing is recorded. Like the call check below, this
+        // gate sits around the capture, never inside it.
+        if (!widget.canOpenSealed) {
+          ToastUtil.showErrorMessage(kNotFriendsOpenMessage);
+          _safeTrack(Events.reactionSendSkipped, {
+            Props.scope: _scope,
+            Props.reason: 'not_friends',
+          });
           return;
         }
 

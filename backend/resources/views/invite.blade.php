@@ -102,11 +102,13 @@
         /* contain = show the whole clip, never crop the sides; the tile snaps to
            the clip's real aspect ratio on load (JS), so there are no bars either. */
         .tile video { width: 100%; height: 100%; object-fit: contain; display: block; }
+        /* Opaque, like the sealed card in the app (SealedMediaCard): a sealed
+           Reacti shows nothing of what is inside, not even a blur. */
         .seal {
             position: absolute; inset: 0; display: flex; flex-direction: column;
-            align-items: center; justify-content: center; gap: 10px;
-            background: rgba(12,14,8,.34);
-            backdrop-filter: blur(18px) saturate(1.1); -webkit-backdrop-filter: blur(18px) saturate(1.1);
+            align-items: center; justify-content: center; gap: 14px;
+            background: radial-gradient(circle at 50% 45%, #2c3512 0, rgba(44,53,18,0) 62%),
+                        linear-gradient(#191b14, #0e0f0b);
             cursor: pointer; transition: opacity .4s ease;
             font-weight: 800; font-size: 18px;
         }
@@ -114,7 +116,11 @@
            (the eyes in the heading are the only one on this screen now), so the
            motion moves onto the tap line itself: a tap target that never moves
            reads as a label rather than a button. */
-        .seal .tap { animation: nudge 1.4s ease-in-out infinite; }
+        .seal .tap {
+            animation: nudge 1.4s ease-in-out infinite;
+            background: var(--lime); color: #000; border-radius: 999px;
+            padding: 10px 22px; font-size: 16px;
+        }
         /* The front camera starts on the tap and there is no self-preview, so
            this has to be read BEFORE it: afterwards the framing is already
            fixed and the first, most genuine second is a ceiling shot. It lives

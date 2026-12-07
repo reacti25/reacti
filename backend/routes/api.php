@@ -201,7 +201,6 @@ Route::group(['middleware' => 'auth:api'], function () {
         Route::post('/{group_id}/remove-admin/{user_id}', [GroupManageMemberController::class, 'removeAdmin']); // working
         Route::post('/{group_id}/leave', [GroupManageMemberController::class, 'leaveGroup']); // working
         Route::delete('/{group_id}/delete', [GroupManageMemberController::class, 'deleteGroup']); // working
-        Route::get('/{group}/available-users', [GroupManageMemberController::class, 'availableUsers']);
     });
 
     // Privacy Policy and Terms & Conditions

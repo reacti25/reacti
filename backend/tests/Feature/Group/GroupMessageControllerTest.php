@@ -749,7 +749,9 @@ class GroupMessageControllerTest extends TestCase
             'file' => null,
         ]);
 
-        $resp = $this->actingAs($member, 'api')->getJson(
+        // The sender's own gallery: someone else's unopened photo would be
+        // hidden (see GroupMediaTabSealedTest).
+        $resp = $this->actingAs($admin, 'api')->getJson(
             "/api/auth/group/{$group->id}/messages/media"
         );
         $resp->assertOk();

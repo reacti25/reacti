@@ -4,14 +4,20 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../../constants/text_font_style.dart';
 import '../../../../theme/app_theme.dart';
 
-/// The notice shown in `InboxScreen` when the peer has blocked the current
-/// user, replacing the composer to explain why messages cannot be sent.
+/// The notice shown in `InboxScreen` in place of the composer when messages
+/// cannot be sent: the peer has blocked the current user (the default
+/// [message]), or the two are no longer friends.
 ///
-/// Purely presentational — extracted verbatim from `InboxScreen`'s
-/// `amIBlockedWidget` helper.
+/// Purely presentational.
 class InboxBlockedNotice extends StatelessWidget {
-  /// Creates the "you have been blocked" notice.
-  const InboxBlockedNotice({super.key});
+  /// Creates the notice; [message] says why nothing can be sent.
+  const InboxBlockedNotice({
+    super.key,
+    this.message = "You can't send messages here. This person has blocked you.",
+  });
+
+  /// Why the composer is gone.
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +30,7 @@ class InboxBlockedNotice extends StatelessWidget {
         borderRadius: BorderRadius.circular(44.r),
       ),
       child: Text(
-        "You can't send messages here. This person has blocked you.",
+        message,
         style: TextFontStyle.headline14w500CFFFFFFPoppins.copyWith(
           fontWeight: FontWeight.w300,
           color: context.reacti.textSecondary,

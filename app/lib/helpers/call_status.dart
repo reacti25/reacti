@@ -6,6 +6,10 @@ import 'package:flutter/services.dart';
 const kInCallOpenMessage =
     "You're on a call. Open this after the call so your reaction can be recorded.";
 
+/// Shown when sealed media from someone who is no longer a friend is tapped.
+const kNotFriendsOpenMessage =
+    "You're no longer friends, so this stays sealed.";
+
 /// Tells whether the phone is in a call right now: a regular call, or a
 /// WhatsApp, FaceTime or other VoIP call.
 ///
