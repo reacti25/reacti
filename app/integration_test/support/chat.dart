@@ -86,5 +86,12 @@ Future<void> pickAction(WidgetTester tester, String text, String action) async {
   // The menu grows in: a tap during the animation misses the row.
   await tester.pump(const Duration(seconds: 1));
   await tester.tap(find.text(action));
+  // The menu fades out; until it is gone it sits over the edit bar and
+  // swallows the next tap (the iPhone lab missed Edit's check mark,
+  // 2026-12-07). Wait for it, up to 3 s: some actions open a screen that
+  // shows the same word again, so this never fails by itself.
+  for (var i = 0; i < 30 && find.text(action).evaluate().isNotEmpty; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
   await tester.pump(const Duration(milliseconds: 500));
 }
