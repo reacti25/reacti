@@ -153,4 +153,16 @@ class GroupMessage extends Model
     // {
     //     return $this->hasOne(GroupMessageUserStatus::class, 'message_id');
     // }
+
+    /**
+     * WhatsApp-style emoji people put on this message.
+     *
+     * @return HasMany<MessageEmoji, $this>
+     */
+    public function emojis(): HasMany
+    {
+        return $this->hasMany(MessageEmoji::class, 'message_id')
+            ->where('message_type', 'group')
+            ->orderBy('id');
+    }
 }

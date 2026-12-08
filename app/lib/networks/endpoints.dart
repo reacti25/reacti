@@ -266,6 +266,9 @@ final class EndPoints {
   /// Path for muting a chat or marking it unread.
   static String chatSettings() => "/auth/chat/settings";
 
+  /// Path for putting or taking off my emoji on a message.
+  static String messageEmoji() => "/auth/message/emoji";
+
   /// Path for the Notifications page switches.
   static String notificationSettings() => "/notification-settings";
 

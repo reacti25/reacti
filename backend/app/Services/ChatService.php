@@ -53,6 +53,7 @@ class ChatService
         private readonly FriendService $friends,
         private readonly ChatSettingsService $chatSettings,
         private readonly Notifier $notifier,
+        private readonly EmojiService $emojis,
     ) {}
 
     /**
@@ -1100,6 +1101,7 @@ class ChatService
                     && $lastChat->sender_id !== $authUser->id,
                 'last_message_viewed' => $lastChat !== null && (bool) $lastChat->is_viewed,
                 'last_message_time' => $lastChat?->created_at,
+                'last_emoji' => $this->emojis->preview('single', $room->id, $lastChat?->created_at, $authUser->id),
                 'is_active' => $user->last_activity_at && $user->last_activity_at->gt(now()->subMinutes(5)),
                 'member_count' => null,
                 'unread_count' => $this->unreadCountForUser($authUser->id, $user->id),
@@ -1151,6 +1153,7 @@ class ChatService
                 'last_message_received' => $gReceived,
                 'last_message_viewed' => $gViewed,
                 'last_message_time' => $lastMessage?->created_at,
+                'last_emoji' => $this->emojis->preview('group', $group->id, $lastMessage?->created_at, $authUser->id),
                 'is_active' => false,
                 'member_count' => $group->members()->count(),
                 'unread_count' => $this->unreadCountForGroup($authUser->id, $group),

@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dart';
 import 'package:reacti_app/features/chat/presentation/widget/unread_divider.dart';
 import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
@@ -303,7 +304,15 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         onTap: () => _deleteMessageDialog(data, isMine: isMine),
       ),
     ];
-    showMessageActionMenu(context, tapPosition: position, actions: actions);
+    // WhatsApp's emoji row; never on one-time media (nothing of it stays).
+    final canEmoji = !isOneTime && data.id != null;
+    showMessageActionMenu(
+      context,
+      tapPosition: position,
+      actions: actions,
+      onEmoji: canEmoji ? (e) => _setEmoji(data.id!, e) : null,
+      myEmoji: _myEmojiOn(data.emojis),
+    );
   }
 
   /// Opens the recipient picker to forward [data] to other conversations.
@@ -477,6 +486,72 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   /// The message the "N unread messages" line sits above, fixed on open.
   int? _firstUnreadId;
 
+  /// My emoji on [emojis], if any.
+  String? _myEmojiOn(List<MessageEmoji> emojis) {
+    final me = appData.read(kKeyUserId);
+    for (final e in emojis) {
+      if (e.userId == me) return e.emoji;
+    }
+    return null;
+  }
+
+  /// Replaces the emoji on message [id] in [cList] (no-op if not loaded).
+  void _putEmojis(int id, List<MessageEmoji> emojis) {
+    final i = cList.indexWhere((m) => m.id == id);
+    if (i == -1 || !mounted) return;
+    setState(() => cList[i] = cList[i].copyWith(emojis: emojis));
+  }
+
+  /// Puts my [emoji] on message [id] (null takes it off): shown at once,
+  /// put back with a note if the server says no.
+  Future<void> _setEmoji(int id, String? emoji) async {
+    final i = cList.indexWhere((m) => m.id == id);
+    if (i == -1) return;
+    final before = cList[i].emojis;
+    final me = appData.read(kKeyUserId);
+    if (me is! int) return;
+    _putEmojis(id, withEmoji(before, me, 'You', emoji));
+    final saved = await saveEmoji(type: 'group', messageId: id, emoji: emoji);
+    if (!mounted) return;
+    if (saved == null) {
+      _putEmojis(id, before);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't react. Try again.")),
+      );
+      return;
+    }
+    _putEmojis(id, saved);
+  }
+
+  /// The chips under message [index], or [item] alone when it has none.
+  Widget _withEmojiChips(int index, Widget item) {
+    if (index >= cList.length || cList[index].emojis.isEmpty) return item;
+    final m = cList[index];
+    final mine = m.senderId == appData.read(kKeyUserId);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        item,
+        Transform.translate(
+          // Tucked under the bubble's edge, as WhatsApp does.
+          offset: Offset(0, -6.h),
+          child: EmojiChips(
+            emojis: m.emojis,
+            onTap:
+                () => showEmojiWho(
+                  context,
+                  emojis: m.emojis,
+                  myId: appData.read(kKeyUserId),
+                  onRemoveMine: () => _setEmoji(m.id!, null),
+                ),
+          ),
+        ),
+      ],
+    );
+  }
+
   /// Puts WhatsApp's "N unread messages" line above the message at [index]
   /// when it is where the unread part started (the list is newest-first and
   /// drawn bottom-up, so "above" comes first in the column).
@@ -490,6 +565,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         idOf: (m) => m.id,
       );
     }
+    item = _withEmojiChips(index, item);
     final id = index < cList.length ? cList[index].id : null;
     if (id == null || id != _firstUnreadId) return item;
     return Column(
@@ -719,6 +795,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           channelName: "private-group-message.${appData.read(kKeyUserId)}",
           eventName: 'GroupOneTimeChangedEvent',
         ),
+        // Someone put or took off an emoji on a message here.
+        ChatChannelSubscription(
+          channelName: "private-group-message.${appData.read(kKeyUserId)}",
+          eventName: 'MessageEmojiEvent',
+        ),
         // "Dana is typing…": sent to our own channel; filtered below.
         ChatChannelSubscription(
           channelName: "private-chat-receiver.${appData.read(kKeyUserId)}",
@@ -732,6 +813,15 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           final t = json.decode(event.data);
           if (t['groupId'] == widget.roomId) {
             _typers.typing('${t['senderName'] ?? ''}'.trim());
+          }
+          return;
+        }
+        if (event.name.contains('MessageEmoji')) {
+          final e = json.decode(event.data);
+          if (e['type'] == 'group' &&
+              e['chatId'] == widget.roomId &&
+              e['messageId'] is int) {
+            _putEmojis(e['messageId'] as int, parseEmojis(e['emojis']));
           }
           return;
         }

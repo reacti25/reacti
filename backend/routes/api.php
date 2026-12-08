@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\Auth\UserProfileController;
 use App\Http\Controllers\Api\Chat\ChatController;
 use App\Http\Controllers\Api\Chat\ChatSettingsController;
+use App\Http\Controllers\Api\Chat\EmojiController;
 use App\Http\Controllers\Api\Chat\ForwardMessageController;
 use App\Http\Controllers\Api\Chat\Group\GroupCreateController;
 use App\Http\Controllers\Api\Chat\Group\GroupManageMemberController;
@@ -110,6 +111,7 @@ Route::group(['middleware' => 'auth:api'], function () {
 
     // Mute / mark as unread per chat, and the Notifications page.
     Route::put('/auth/chat/settings', [ChatSettingsController::class, 'update']);
+    Route::put('/auth/message/emoji', [EmojiController::class, 'update']);
     Route::get('/notification-settings', [ChatSettingsController::class, 'showNotifications']);
     Route::put('/notification-settings', [ChatSettingsController::class, 'updateNotifications']);
     Route::delete('/delete-profile', [UserProfileController::class, 'deleteProfile']); // working

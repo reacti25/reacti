@@ -6,12 +6,14 @@ use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageRead;
 use App\Models\GroupMessageUserStatus;
+use App\Models\MessageEmoji;
 use App\Services\GroupMessageService;
 use App\Services\GroupOneTimeMediaService;
 use App\Services\OneTimeMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * API Resource for a single group message (`GroupMessage`).
@@ -29,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $edited_at Proxied from the wrapped GroupMessage model.
  * @property int|null $forwarded_from Proxied from the wrapped GroupMessage model.
  * @property string|null $file Proxied from the wrapped GroupMessage model.
+ * @property Collection<int, MessageEmoji>|null $emojis Proxied from the wrapped GroupMessage model.
  * @property bool|null $one_time Proxied from the wrapped GroupMessage model.
  * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped GroupMessage model.
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped GroupMessage model.
@@ -202,6 +205,8 @@ class MessageResource extends JsonResource
             'seen_by_all' => $seen_by_all,
             // Additive: on every other member's phone (two grey ticks).
             'delivered_to_all' => $delivered_to_all,
+            // Additive: WhatsApp-style emoji on this message (one per person).
+            'emojis' => MessageEmoji::present($this->emojis ?? []),
 
             'message_type' => $this->message_type ?? 'normal',
             // React-to-unlock (Feature 6): whether the viewer has unlocked this
