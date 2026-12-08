@@ -3,6 +3,7 @@
 namespace App\Services;
 
 use App\Events\MessageDeletedEvent;
+use App\Events\MessageDeliveredEvent;
 use App\Events\MessageReactionEvent;
 use App\Events\MessageReadEvent;
 use App\Events\MessageSendEvent;
@@ -40,16 +41,18 @@ class ChatService
     private const EDIT_WINDOW_MINUTES = 10;
 
     /**
-     * @param  PushNotificationService  $pushNotificationService  Device push fan-out.
      * @param  BlockService  $blockService  Block-state queries.
      * @param  FriendService  $friends  The friends-only rule (`can_message`).
      * @param  OneTimeMediaService  $oneTimeMedia  Private storage and erasure of one-time media.
+     * @param  ChatSettingsService  $chatSettings  Mute and "mark as unread" per chat.
+     * @param  Notifier  $notifier  Every push, through the user's notification choices.
      */
     public function __construct(
-        private readonly PushNotificationService $pushNotificationService,
         private readonly BlockService $blockService,
         private readonly OneTimeMediaService $oneTimeMedia,
         private readonly FriendService $friends,
+        private readonly ChatSettingsService $chatSettings,
+        private readonly Notifier $notifier,
     ) {}
 
     /**
@@ -191,11 +194,16 @@ class ChatService
         // ========== NOTIFICATION PART ==========
         $receiver = User::find($receiver_id);
         if ($receiver && $receiver->firebaseTokens) {
-            $senderName = Auth::guard('api')->user()->first_name.' '.Auth::guard('api')->user()->last_name;
+            $sender = Auth::guard('api')->user();
+            $senderName = trim($sender->first_name.' '.$sender->last_name);
+            $isReaction = $messageType === 'reaction';
 
-            // Message preview create
+            // Message preview create. A reaction names the moment; nothing
+            // ever mentions a camera or a recording, and no face is shown.
             $messagePreview = '';
-            if ($file) {
+            if ($isReaction) {
+                $messagePreview = $sender->first_name."'s reaction is back";
+            } elseif ($file) {
                 // File type detect
                 $extension = pathinfo($file, PATHINFO_EXTENSION);
                 $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
@@ -225,11 +233,22 @@ class ChatService
                     'roomId' => (string) $room->id,
                     'name' => (string) $senderName,
                     'image' => (string) $senderAvatar,
+                    // Tapping opens the chat at this exact message.
+                    'messageId' => (string) $chat->id,
                 ],
             ];
 
             $badge = $this->unseenConversationCountForUser($receiver_id);
-            $this->pushNotificationService->sendToUser($receiver, $notifyData, $badge);
+            // Their switches, preview and a mute of this chat (keyed by the
+            // sender, as the receiver sees it) decide whether it goes out.
+            $this->notifier->notify(
+                $receiver,
+                $isReaction ? 'reactions' : 'messages',
+                $notifyData,
+                'single',
+                (int) $sender_id,
+                badge: $badge,
+            );
         }
 
         return $chat;
@@ -332,7 +351,7 @@ class ChatService
         // enough; sendToUser() no-ops when there are no tokens.
         $receiver = User::find($receiverId);
         if ($receiver) {
-            $senderName = $authUser->first_name.' '.$authUser->last_name;
+            $senderName = trim($authUser->first_name.' '.$authUser->last_name);
             $preview = $file ? '📎 Forwarded media' : Str::limit($safeText, 50);
             $senderAvatar = $authUser->avatar ?? config('settings.logo');
             $notifyData = [
@@ -345,10 +364,11 @@ class ChatService
                     'roomId' => (string) $room->id,
                     'name' => (string) $senderName,
                     'image' => (string) $senderAvatar,
+                    'messageId' => (string) $chat->id,
                 ],
             ];
             $badge = $this->unseenConversationCountForUser($receiverId);
-            $this->pushNotificationService->sendToUser($receiver, $notifyData, $badge);
+            $this->notifier->notify($receiver, 'messages', $notifyData, 'single', (int) $senderId, badge: $badge);
         }
 
         return $chat;
@@ -474,6 +494,9 @@ class ChatService
             // so a phone that never reported "done" cannot keep one alive.
             $this->oneTimeMedia->sweep([(int) $sender_id, (int) $receiver_id]);
 
+            // Opening the chat clears a "mark as unread" dot.
+            $this->chatSettings->clearUnread((int) $sender_id, 'single', (int) $receiver_id);
+
             // Stamp read_at once (first read wins) — whereNull keeps the
             // original seen time and makes $markedRead count only genuinely new
             // reads, so the "seen" broadcast below fires only when something
@@ -532,15 +555,16 @@ class ChatService
 
         // Reciprocal read receipts: if the OTHER party has them off, don't reveal
         // that they read my messages (the live broadcast is already withheld;
-        // this closes the same leak on fetch). Downgrade 'read' → 'sent' so the
-        // double-check drops back to a single check.
+        // this closes the same leak on fetch). Like WhatsApp, a read message then
+        // shows as delivered (two grey ticks), and its read time is withheld.
         $readerReceiptsOn = $this->readReceiptsEnabled($receiver_id);
 
         // Transform messages (mutates the underlying collection in both modes).
         $messages->transform(function ($message) use ($sender_id, $readerReceiptsOn) {
             $message->is_my_text = $message->sender_id === $sender_id;
             if ($message->is_my_text && ! $readerReceiptsOn && $message->status === 'read') {
-                $message->status = 'sent';
+                $message->status = 'delivered';
+                $message->read_at = null;
             }
             $message->should_show_blur = false;
             if ($message->receiver_id === $sender_id && $message->is_blurred && ! $message->is_viewed) {
@@ -913,6 +937,43 @@ class ChatService
     }
 
     /**
+     * Mark the messages waiting for $userId as delivered and tell each
+     * sender, so their single tick becomes two grey ticks.
+     *
+     * Only 'sent' moves to 'delivered'; 'read' is never touched. Called when
+     * the user's app fetches the chat list, which it does on open, on resume
+     * and on every new message it hears of.
+     *
+     * @param  int  $userId  The receiving user.
+     */
+    public function markDelivered(int $userId): void
+    {
+        // Group messages are "delivered" to this user up to now (one stamp
+        // instead of a row per message; see MessageResource).
+        User::whereKey($userId)->update(['delivered_up_to' => now()]);
+
+        $roomIds = Chat::where('receiver_id', $userId)->where('status', 'sent')
+            ->distinct()->pluck('room_id');
+        if ($roomIds->isEmpty()) {
+            return;
+        }
+
+        Chat::where('receiver_id', $userId)->where('status', 'sent')
+            ->update(['status' => 'delivered']);
+
+        foreach ($roomIds as $roomId) {
+            try {
+                broadcast(new MessageDeliveredEvent((int) $roomId, $userId))->toOthers();
+            } catch (\Throwable $e) {
+                Log::error('MessageDeliveredEvent broadcast failed', [
+                    'room_id' => $roomId,
+                    'error' => $e->getMessage(),
+                ]);
+            }
+        }
+    }
+
+    /**
      * Count the CONVERSATIONS (not messages) with anything unseen for a user —
      * the app-icon badge number.
      *
@@ -928,7 +989,7 @@ class ChatService
     {
         // 1:1: distinct senders with an unseen message addressed to this user
         // (same predicate as unreadCountForUser).
-        $directCount = Chat::where('receiver_id', $authUserId)
+        $directKeys = Chat::where('receiver_id', $authUserId)
             ->where(function ($q) {
                 $q->where('status', '!=', 'read')
                     ->orWhere(function ($q2) {
@@ -939,11 +1000,12 @@ class ChatService
                     });
             })
             ->distinct()
-            ->count('sender_id');
+            ->pluck('sender_id')
+            ->map(fn ($id) => 'single:'.$id);
 
         // Groups the user belongs to that hold an unseen message for them (same
         // predicate as unreadCountForGroup).
-        $groupCount = Group::whereHas('members', fn ($q) => $q->where('user_id', $authUserId))
+        $groupKeys = Group::whereHas('members', fn ($q) => $q->where('user_id', $authUserId))
             ->whereHas('messages', function ($q) use ($authUserId) {
                 $q->where('sender_id', '!=', $authUserId)
                     ->where(function ($qq) use ($authUserId) {
@@ -953,9 +1015,18 @@ class ChatService
                                 ->where('is_viewed', false));
                     });
             })
-            ->count();
+            ->pluck('id')
+            ->map(fn ($id) => 'group:'.$id);
 
-        return $directCount + $groupCount;
+        // Like WhatsApp: muted chats never add to the app icon number, and a
+        // chat marked unread counts as unread.
+        $keys = $this->chatSettings->keysFor($authUserId);
+
+        return $directKeys->merge($groupKeys)
+            ->merge(array_keys($keys['unread']))
+            ->unique()
+            ->reject(fn ($key) => isset($keys['muted'][$key]))
+            ->count();
     }
 
     // ponytail: listCombined already runs per-row queries (last message, room,
@@ -964,6 +1035,10 @@ class ChatService
     // if the chat list ever pages large.
     public function listCombined(Request $request, User $authUser, $keyword, $perPage): LengthAwarePaginator
     {
+        // The app fetches this list whenever it opens, resumes or hears of a
+        // new message, so this is the moment its messages reached the phone.
+        $this->markDelivered($authUser->id);
+
         // --- Fetch one-to-one chat users ---
         $usersQuery = User::select('id', 'first_name', 'last_name', 'email', 'avatar', 'last_activity_at')
             ->where('id', '!=', $authUser->id)
@@ -980,11 +1055,14 @@ class ChatService
             });
         }
 
+        // Muted and marked-unread chats, for the row icons.
+        $keys = $this->chatSettings->keysFor($authUser->id);
+
         // @var widens the precise per-key object shape so the later merge() with
         // the group collection type-checks (PHPStan infers conflicting literal
         // shapes — `type: 'single'` vs `'group'` — otherwise).
         /** @var \Illuminate\Support\Collection<int, \stdClass> $users */
-        $users = collect($usersQuery->get()->map(function ($user) use ($authUser) {
+        $users = collect($usersQuery->get()->map(function ($user) use ($authUser, $keys) {
             $lastChat = Chat::where(function ($query) use ($user, $authUser) {
                 $query->where('sender_id', $authUser->id)
                     ->where('receiver_id', $user->id);
@@ -1025,6 +1103,8 @@ class ChatService
                 'is_active' => $user->last_activity_at && $user->last_activity_at->gt(now()->subMinutes(5)),
                 'member_count' => null,
                 'unread_count' => $this->unreadCountForUser($authUser->id, $user->id),
+                'muted' => isset($keys['muted']['single:'.$user->id]),
+                'marked_unread' => isset($keys['unread']['single:'.$user->id]),
             ];
         }));
 
@@ -1037,7 +1117,7 @@ class ChatService
 
         //
         /** @var \Illuminate\Support\Collection<int, \stdClass> $groups */
-        $groups = collect($groupsQuery->get()->map(function ($group) use ($authUser) {
+        $groups = collect($groupsQuery->get()->map(function ($group) use ($authUser, $keys) {
             $lastMessage = $group->messages()->latest()->first();
 
             // Group view state is per-member (group_message_user_statuses), not
@@ -1074,6 +1154,8 @@ class ChatService
                 'is_active' => false,
                 'member_count' => $group->members()->count(),
                 'unread_count' => $this->unreadCountForGroup($authUser->id, $group),
+                'muted' => isset($keys['muted']['group:'.$group->id]),
+                'marked_unread' => isset($keys['unread']['group:'.$group->id]),
             ];
         }));
 

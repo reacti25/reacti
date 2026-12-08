@@ -1,6 +1,10 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer';
 
+import 'package:reacti_app/features/chat/data/chat_settings_api.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_row_actions.dart';
+import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
@@ -65,6 +69,20 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// The current user's access token, used to authorize private channels.
   late final String userToken;
 
+  /// Rows someone is typing in, keyed `single:<userId>` / `group:<groupId>`,
+  /// with the line to show; each clears itself after [kTypingShowFor].
+  final Map<String, String> _typing = {};
+  final Map<String, Timer> _typingTimers = {};
+
+  /// Shows [line] on the row [key] for a few seconds.
+  void _showTyping(String key, String line) {
+    _typingTimers[key]?.cancel();
+    _typingTimers[key] = Timer(kTypingShowFor, () {
+      if (mounted) setState(() => _typing.remove(key));
+    });
+    setState(() => _typing[key] = line);
+  }
+
   /// Loads the chat list, reads the auth token and opens the Pusher
   /// connection.
   @override
@@ -110,6 +128,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     chatController.dispose();
     // _keyboardVisibilitySubscription.cancel();
     _realtime.dispose();
+    for (final t in _typingTimers.values) {
+      t.cancel();
+    }
     super.dispose();
   }
 
@@ -130,8 +151,27 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           channelName: "private-group-message.${appData.read(kKeyUserId)}",
           eventName: 'App\\Events\\GroupMessageSendEvent',
         ),
+        ChatChannelSubscription(
+          channelName: "private-chat-receiver.${appData.read(kKeyUserId)}",
+          eventName: 'TypingEvent',
+        ),
       ],
       onEvent: (event) {
+        if (event.name.contains('Typing')) {
+          final t = json.decode(event.data);
+          final groupId = t['groupId'];
+          if (groupId == null) {
+            _showTyping('single:${t['senderId']}', presenceLine(typing: true)!);
+          } else {
+            _showTyping(
+              'group:$groupId',
+              presenceLine(typing: true, typingName: '${t['senderName']}')!,
+            );
+          }
+          return;
+        }
+        // A message landed: whoever was typing has sent it.
+        if (_typing.isNotEmpty) setState(_typing.clear);
         log("===========Come Here==========");
         getAllChatRx.getAllChat();
         // final messageData = json.decode(event.data);
@@ -254,15 +294,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   final data = displayed[index];
                   final row = ChatListRow(
                     chat: data,
+                    typing: _typing['${data.type}:${data.id}'],
                     onTap: () => _openChat(data),
-                    // Long-press to delete, the same gesture that opens the
-                    // action menu on a message. Groups are excluded: you
-                    // leave a group rather than delete it, and that lives on
-                    // the group's own screen.
-                    onLongPress:
-                        data.type == "group"
-                            ? null
-                            : () => _confirmAndDeleteChat(data),
+                    // Long-press for WhatsApp's chat actions: mute, mark as
+                    // unread, and delete (1:1 only).
+                    onLongPress: () => _onRowLongPress(data),
                   );
 
                   // The step after "Send my first Reacti" for anyone who
@@ -318,6 +354,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                 'roomId': data.roomId,
                 'name': data.name ?? "",
                 'groupImage': data.avatar ?? "",
+                'unreadOnOpen': data.unreadCount,
               }).then((_) => getAllChatRx.getAllChat());
             }
           });
@@ -331,6 +368,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           'roomId': data.roomId,
           'name': data.name ?? "",
           'image': data.avatar ?? "",
+          'unreadOnOpen': data.unreadCount,
         }).then((_) => getAllChatRx.getAllChat());
       });
     }
@@ -338,6 +376,33 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
   /// Confirms, then deletes the whole conversation with [chat].
   ///
+  /// Runs the long-press action picked for [chat]; a failed save says so.
+  Future<void> _onRowLongPress(Chat chat) async {
+    final id = chat.id;
+    final action = await showChatRowActions(context, chat);
+    if (action == null || id == null || !mounted) return;
+    if (action == ChatRowAction.delete) return _confirmAndDeleteChat(chat);
+
+    final ok = await updateChatSettings(
+      type: chat.type == 'group' ? 'group' : 'single',
+      id: id,
+      mute: muteValueOf(action),
+      unread: switch (action) {
+        ChatRowAction.markUnread => true,
+        ChatRowAction.markRead => false,
+        _ => null,
+      },
+    );
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't save. Try again.")),
+      );
+      return;
+    }
+    getAllChatRx.getAllChat();
+  }
+
   /// Asks first, and says plainly that it cannot be undone: this removes every
   /// message in the thread, including reactions the other person recorded, and
   /// there is nothing anywhere to bring them back.
@@ -387,7 +452,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
           _filterChip(label: "1:1", filter: ChatFilter.direct),
           _filterChip(label: "Groups", filter: ChatFilter.groups),
           _filterChip(
-            label: "Unseen",
+            label: "Unread",
             filter: ChatFilter.unseen,
             badge: unseen,
           ),

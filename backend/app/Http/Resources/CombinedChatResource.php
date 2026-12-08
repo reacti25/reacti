@@ -51,6 +51,9 @@ class CombinedChatResource extends JsonResource
             // Additive (Phase 4): unseen-message count per conversation. Old
             // clients ignore it; new clients default a missing value to 0.
             'unread_count' => $data->unread_count ?? 0,
+            // Additive: muted (a small icon, no sound) and marked as unread.
+            'muted' => (bool) ($data->muted ?? false),
+            'marked_unread' => (bool) ($data->marked_unread ?? false),
         ];
     }
 

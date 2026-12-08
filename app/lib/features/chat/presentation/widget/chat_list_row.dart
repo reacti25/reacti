@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/logic/chat_list_logic.dart';
 import 'package:flutter/material.dart';
 import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -26,7 +27,12 @@ class ChatListRow extends StatelessWidget {
     required this.chat,
     required this.onTap,
     this.onLongPress,
+    this.typing,
   });
+
+  /// "typing…" (or "Dana is typing…") in place of the last message while
+  /// someone is writing here, as WhatsApp shows it; null otherwise.
+  final String? typing;
 
   /// The conversation this row shows.
   final Chat chat;
@@ -49,7 +55,7 @@ class ChatListRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final unread = chat.unreadCount > 0;
+    final unread = isUnread(chat);
     return InkWell(
       onTap: onTap,
       onLongPress: onLongPress,
@@ -59,7 +65,9 @@ class ChatListRow extends StatelessWidget {
           spacing: 12.w,
           children: [
             _ChatAvatar(chat: chat),
-            Expanded(child: _RowText(chat: chat, unread: unread)),
+            Expanded(
+              child: _RowText(chat: chat, unread: unread, typing: typing),
+            ),
           ],
         ),
       ),
@@ -99,7 +107,10 @@ class _ChatAvatar extends StatelessWidget {
 /// hairline under it (the separator starts at the text, not the screen edge).
 class _RowText extends StatelessWidget {
   /// Creates the text column for [chat]; [unread] switches on the emphasis.
-  const _RowText({required this.chat, required this.unread});
+  const _RowText({required this.chat, required this.unread, this.typing});
+
+  /// Shown in the brand colour instead of the preview while set.
+  final String? typing;
 
   /// The conversation whose name, time and preview are shown.
   final Chat chat;
@@ -156,24 +167,59 @@ class _RowText extends StatelessWidget {
             spacing: 6.w,
             children: [
               Expanded(
-                child: Text(
-                  chat.lastMessage ?? ChatListRow.emptyPreview,
-                  // Hebrew reads right-to-left but the line stays on the
-                  // left under the name, as WhatsApp keeps it.
-                  textDirection: directionOfText(chat.lastMessage ?? ''),
-                  textAlign: TextAlign.left,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ReactiType.preview.copyWith(
-                    // Unread previews read a step brighter, like the name.
-                    color: unread ? reacti.textPrimary : reacti.textSecondary,
-                  ),
-                ),
+                child:
+                    typing != null
+                        ? Text(
+                          typing!,
+                          key: const Key('chat-row-typing'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ReactiType.preview.copyWith(
+                            color: reacti.brandAccent,
+                          ),
+                        )
+                        : Text(
+                          chat.lastMessage ?? ChatListRow.emptyPreview,
+                          // Hebrew reads right-to-left but the line stays on the
+                          // left under the name, as WhatsApp keeps it.
+                          textDirection: directionOfText(
+                            chat.lastMessage ?? '',
+                          ),
+                          textAlign: TextAlign.left,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: ReactiType.preview.copyWith(
+                            // Unread previews read a step brighter, like the name.
+                            color:
+                                unread
+                                    ? reacti.textPrimary
+                                    : reacti.textSecondary,
+                          ),
+                        ),
               ),
+              if (chat.muted)
+                Icon(
+                  Icons.volume_off_rounded,
+                  key: const Key('chat-row-muted'),
+                  size: 16.r,
+                  color: reacti.textTertiary,
+                ),
               CountBadge(
                 key: const ValueKey('chat-row-unread-badge'),
                 count: chat.unreadCount,
+                muted: chat.muted,
               ),
+              // Marked as unread with nothing new: WhatsApp's plain dot.
+              if (chat.markedUnread && chat.unreadCount == 0)
+                Container(
+                  key: const Key('chat-row-marked-unread'),
+                  width: 12.r,
+                  height: 12.r,
+                  decoration: BoxDecoration(
+                    color: chat.muted ? reacti.textTertiary : reacti.brandFill,
+                    shape: BoxShape.circle,
+                  ),
+                ),
             ],
           ),
         ],

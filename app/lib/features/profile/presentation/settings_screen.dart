@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/profile/presentation/last_seen_settings_screen.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -68,6 +69,16 @@ class SettingsScreen extends StatelessWidget {
                         ),
                   ),
                   SettingsRow(
+                    title: 'Last Seen and Online',
+                    icon: Assets.icons.privacyIcon,
+                    onTap:
+                        () => Navigator.of(context).push(
+                          MaterialPageRoute(
+                            builder: (_) => const LastSeenSettingsScreen(),
+                          ),
+                        ),
+                  ),
+                  SettingsRow(
                     title: 'Blocked Users',
                     icon: Assets.icons.blockIcon,
                     onTap:
@@ -95,11 +106,11 @@ class SettingsScreen extends StatelessWidget {
                         ),
                   ),
                   SettingsRow(
-                    title: 'Sound & Vibration',
-                    materialIcon: Icons.volume_up_rounded,
+                    title: 'Notifications',
+                    materialIcon: Icons.notifications_none_rounded,
                     onTap:
                         () => NavigationService.navigateTo(
-                          Routes.soundVibrationRoute,
+                          Routes.notificationSettingsRoute,
                         ),
                   ),
                 ],

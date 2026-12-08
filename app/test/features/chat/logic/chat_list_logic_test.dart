@@ -107,4 +107,24 @@ void main() {
       expect(unseenConversationCount([]), 0);
     });
   });
+
+  group('unread (WhatsApp rules)', () {
+    test('a chat marked unread counts as unread', () {
+      final marked = Chat(name: 'M', markedUnread: true);
+      expect(applyChatFilter([marked, Chat(name: 'R')], ChatFilter.unseen), [
+        marked,
+      ]);
+    });
+
+    test('muted chats stay out of the unread-chats number', () {
+      expect(
+        unseenConversationCount([
+          Chat(unreadCount: 2, muted: true),
+          Chat(unreadCount: 1),
+          Chat(markedUnread: true),
+        ]),
+        2,
+      );
+    });
+  });
 }

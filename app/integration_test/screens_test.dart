@@ -122,7 +122,8 @@ Future<void> profileScreens(WidgetTester tester) async {
     ('Blocked Users', 'blocked-users'),
     ('Permissions', 'permissions'),
     ('Appearance', 'appearance'),
-    ('Sound & Vibration', 'sound'),
+    ('Last Seen and Online', 'last-seen'),
+    ('Notifications', 'notifications'),
     ('Usage Data', 'usage-data'),
     ('Privacy Policy', 'privacy-policy'),
   ]) {

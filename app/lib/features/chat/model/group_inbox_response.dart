@@ -198,6 +198,9 @@ class Message {
   /// group text double-check (two ticks). Defaults to `false`.
   bool seenByAll;
 
+  /// On every other member's phone (two grey ticks), for own messages.
+  bool deliveredToAll;
+
   /// React-to-unlock (Feature 6): whether the viewer has unlocked this
   /// original's reactions (by reacting to it). Others' reactions stay hidden
   /// until true. Defaults to `true` so an older backend that omits the field
@@ -252,6 +255,7 @@ class Message {
     this.uploadProgress,
     this.seenByOthers = false,
     this.seenByAll = false,
+    this.deliveredToAll = false,
     this.viewerHasReacted = true,
     this.reactionsWaiting = 0,
     this.isOneTime = false,
@@ -286,6 +290,7 @@ class Message {
     double? uploadProgress,
     bool? seenByOthers,
     bool? seenByAll,
+    bool? deliveredToAll,
     bool? viewerHasReacted,
     int? reactionsWaiting,
     bool? oneTimeScreenshot,
@@ -313,6 +318,7 @@ class Message {
     uploadProgress: uploadProgress ?? this.uploadProgress,
     seenByOthers: seenByOthers ?? this.seenByOthers,
     seenByAll: seenByAll ?? this.seenByAll,
+    deliveredToAll: deliveredToAll ?? this.deliveredToAll,
     viewerHasReacted: viewerHasReacted ?? this.viewerHasReacted,
     reactionsWaiting: reactionsWaiting ?? this.reactionsWaiting,
     isOneTime: isOneTime,
@@ -358,6 +364,7 @@ class Message {
     uploadProgress: null,
     seenByOthers: json["seen_by_others"] ?? false,
     seenByAll: json["seen_by_all"] ?? false,
+    deliveredToAll: json["delivered_to_all"] ?? false,
     viewerHasReacted: json["viewer_has_reacted"] ?? true,
     reactionsWaiting: json["reactions_waiting"] ?? 0,
     isOneTime: json["is_one_time"] == true,
@@ -392,6 +399,7 @@ class Message {
     "upload_progress": uploadProgress,
     "seen_by_others": seenByOthers,
     "seen_by_all": seenByAll,
+    "delivered_to_all": deliveredToAll,
     "viewer_has_reacted": viewerHasReacted,
     "reactions_waiting": reactionsWaiting,
     "is_one_time": isOneTime,

@@ -112,7 +112,7 @@ void main() {
       },
     );
 
-    testWidgets('a sent bubble is bubbleOut with lime ticks in dark', (
+    testWidgets('a sent bubble is bubbleOut with grey ticks in dark', (
       tester,
     ) async {
       await pumpInApp(
@@ -123,10 +123,11 @@ void main() {
 
       expect(_bubbleOf(tester, 'hey').color, ReactiColors.dark.bubbleOut);
       final tick = tester.widget<Icon>(find.byIcon(Icons.check_rounded));
-      expect(tick.color, ReactiColors.dark.brandAccent);
+      // Grey until read; lime is kept for "read" (Achia, 2026-12-07).
+      expect(tick.color, ReactiColors.dark.onBubbleOut.withValues(alpha: 0.55));
     });
 
-    testWidgets('a sent bubble is black with lime ticks in light', (
+    testWidgets('a sent bubble is black with grey ticks in light', (
       tester,
     ) async {
       await pumpInApp(
@@ -137,7 +138,10 @@ void main() {
 
       expect(_bubbleOf(tester, 'hey').color, const Color(0xFF1C1C1E));
       final tick = tester.widget<Icon>(find.byIcon(Icons.check_rounded));
-      expect(tick.color, const Color(0xFFDCFC53));
+      expect(
+        tick.color,
+        ReactiColors.light.onBubbleOut.withValues(alpha: 0.55),
+      );
     });
 
     testWidgets('a received bubble is bubbleIn with 16 pt text', (

@@ -84,7 +84,9 @@ run_journey() {
   # journey starts (after the long Xcode build, lab of 2026-12-07: "No
   # supported devices found", every journey failed). -b boots it if needed
   # and waits until it is ready.
-  xcrun simctl bootstatus "$sim" -b > /dev/null
+  # Capped: a wedged simulator once held this for an hour, past the job's
+  # limit (lab of 2026-12-08, notification_tap never started, twice).
+  perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl bootstatus "$sim" -b > /dev/null
   xcrun simctl uninstall "$sim" "$app" > /dev/null 2>&1 || true
   # ponytail: iOS seems to clear an uninstalled app's permissions a moment later,
   # taking fresh grants with it (the camera prompt covered first_run, nightly
@@ -125,6 +127,9 @@ for journey in "$@"; do
     ! grep -q 'Some tests failed' lab-run.log ||
     grep -q 'Unable to start the app on the device' lab-run.log; }; then
     echo "::warning::$journey failed or never started; retrying once"
+    # On a fresh boot: a launch that never attached means the simulator is
+    # stuck, and the retry would hang on it the same way.
+    xcrun simctl shutdown "$sim" > /dev/null 2>&1 || true
     run_journey "$file"
     status=$?
   fi

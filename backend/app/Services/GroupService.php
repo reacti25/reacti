@@ -29,7 +29,10 @@ class GroupService
     /**
      * @param  FriendService  $friends  The friends-only rule for new members.
      */
-    public function __construct(private readonly FriendService $friends) {}
+    public function __construct(
+        private readonly FriendService $friends,
+        private readonly Notifier $notifier,
+    ) {}
 
     /**
      * Create a new group with the auth user as admin.
@@ -87,6 +90,10 @@ class GroupService
             }
 
             DB::commit();
+
+            // "Dana added you to Weekend", after the commit so a push never
+            // announces a group that rolled back.
+            $this->notifier->addedToGroup($authUser, $group, $members);
 
             $group->load(['creator:id,first_name,last_name,avatar', 'members.user:id,first_name,last_name,avatar,last_activity_at']);
 

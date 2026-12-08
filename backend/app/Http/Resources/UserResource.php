@@ -44,6 +44,9 @@ class UserResource extends JsonResource
             'total_groups' => $this->groups_count ?? 0,
             // Read-receipts preference (default on); old clients ignore it.
             'read_receipts' => (bool) ($this->read_receipts ?? true),
+            // Last seen (friends|nobody) and online (friends|same) privacy.
+            'last_seen_privacy' => $this->last_seen_privacy ?? 'friends',
+            'online_privacy' => $this->online_privacy ?? 'friends',
             'created_at' => $this->created_at ? $this->created_at->diffForHumans() : null,
         ];
     }

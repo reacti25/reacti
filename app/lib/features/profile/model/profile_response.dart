@@ -101,6 +101,12 @@ class Data {
   /// an older backend omits the field) so existing behaviour is preserved.
   bool readReceipts;
 
+  /// Who sees my last seen: `friends` or `nobody`.
+  String lastSeenPrivacy;
+
+  /// Who sees me online: `friends` or `same` (as last seen).
+  String onlinePrivacy;
+
   /// Creates a [Data]; every field is optional and nullable.
   Data({
     this.id,
@@ -116,6 +122,8 @@ class Data {
     this.totalGroups,
     this.createdAt,
     this.readReceipts = true,
+    this.lastSeenPrivacy = 'friends',
+    this.onlinePrivacy = 'friends',
   });
 
   /// Returns a copy of this profile with the given fields overridden.
@@ -133,6 +141,8 @@ class Data {
     int? totalGroups,
     String? createdAt,
     bool? readReceipts,
+    String? lastSeenPrivacy,
+    String? onlinePrivacy,
   }) => Data(
     id: id ?? this.id,
     fullName: fullName ?? this.fullName,
@@ -147,6 +157,8 @@ class Data {
     totalGroups: totalGroups ?? this.totalGroups,
     createdAt: createdAt ?? this.createdAt,
     readReceipts: readReceipts ?? this.readReceipts,
+    lastSeenPrivacy: lastSeenPrivacy ?? this.lastSeenPrivacy,
+    onlinePrivacy: onlinePrivacy ?? this.onlinePrivacy,
   );
 
   /// Parses a [Data] from a raw JSON [str].
@@ -171,6 +183,8 @@ class Data {
     totalGroups: json["total_groups"],
     createdAt: json["created_at"],
     readReceipts: json["read_receipts"] ?? true,
+    lastSeenPrivacy: json["last_seen_privacy"] ?? 'friends',
+    onlinePrivacy: json["online_privacy"] ?? 'friends',
   );
 
   /// Converts this profile into a JSON-encodable map with snake_case keys.
@@ -188,5 +202,7 @@ class Data {
     "total_groups": totalGroups,
     "created_at": createdAt,
     "read_receipts": readReceipts,
+    "last_seen_privacy": lastSeenPrivacy,
+    "online_privacy": onlinePrivacy,
   };
 }

@@ -27,10 +27,22 @@ void main() {
       );
     });
 
-    test('receipts off suppresses seen (reciprocal) → sent', () {
+    test('receipts off hides seen (reciprocal) → delivered, like WhatsApp', () {
       expect(
         tickStatusFor(isLocal: false, isSeen: true, readReceiptsEnabled: false),
-        MessageTickStatus.sent,
+        MessageTickStatus.delivered,
+      );
+    });
+
+    test("on the friend's phone but not read → delivered", () {
+      expect(
+        tickStatusFor(
+          isLocal: false,
+          isSeen: false,
+          isDelivered: true,
+          readReceiptsEnabled: true,
+        ),
+        MessageTickStatus.delivered,
       );
     });
 
@@ -69,6 +81,31 @@ void main() {
       );
       expect(find.byIcon(Icons.done_all), findsOneWidget);
       expect(find.byIcon(Icons.check_rounded), findsNothing);
+    });
+
+    testWidgets('delivered is two ticks in the unread colour, seen lights '
+        'them in the seen colour', (tester) async {
+      Color tickColour() =>
+          tester.widget<Icon>(find.byIcon(Icons.done_all)).color!;
+      await pumpInApp(
+        tester,
+        const MessageStatusTicks(
+          status: MessageTickStatus.delivered,
+          checkColor: Colors.grey,
+          seenColor: Color(0xFFDCFC53),
+        ),
+      );
+      expect(tickColour(), Colors.grey);
+
+      await pumpInApp(
+        tester,
+        const MessageStatusTicks(
+          status: MessageTickStatus.seen,
+          checkColor: Colors.grey,
+          seenColor: Color(0xFFDCFC53),
+        ),
+      );
+      expect(tickColour(), const Color(0xFFDCFC53));
     });
   });
 

@@ -24,6 +24,7 @@ class SenderTextBubble extends StatelessWidget {
     required this.isLocal,
     this.time,
     this.isSeen = false,
+    this.isDelivered = false,
     this.readReceiptsEnabled = true,
     this.isEdited = false,
     this.sendFailed = false,
@@ -46,6 +47,9 @@ class SenderTextBubble extends StatelessWidget {
 
   /// Whether the recipient has seen this message (drives the double check).
   final bool isSeen;
+
+  /// Whether the friend's phone has received it (two grey ticks).
+  final bool isDelivered;
 
   /// Whether the local user keeps read receipts on; when off, "seen" is never
   /// rendered (reciprocal).
@@ -76,11 +80,14 @@ class SenderTextBubble extends StatelessWidget {
                       : tickStatusFor(
                         isLocal: isLocal,
                         isSeen: isSeen,
+                        isDelivered: isDelivered,
                         readReceiptsEnabled: readReceiptsEnabled,
                       ),
-              // The "mine" bubble is dark in both modes (black in light,
-              // deep olive in dark), so the ticks are lime in both.
-              checkColor: context.reacti.brandFill,
+              // WhatsApp's grey-then-blue, in the brand: grey until read,
+              // then lime. The "mine" bubble is dark in both modes (black in
+              // light, deep olive in dark), so lime reads clearly on it.
+              checkColor: onBubble.withValues(alpha: 0.55),
+              seenColor: context.reacti.brandFill,
               spinnerColor: onBubble,
               size: 14,
             ),
