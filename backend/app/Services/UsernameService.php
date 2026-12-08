@@ -9,14 +9,15 @@ use Illuminate\Support\Facades\DB;
  * Your own @name, with Instagram's rules (approved plan, phase 3):
  * 3 to 20 small letters, numbers, dots and underscores, starting with a
  * letter, no dot at the end and no two in a row; @Achia and @achia are one
- * name; reserved and rude names are refused; two changes in 14 days, and an
+ * name; reserved and rude names are refused; one change in 14 days (Achia,
+ * 2026-12-09), and an
  * old name stays yours for 14 days. Stored with its "@", as always.
  */
 class UsernameService
 {
     public const HOLD_DAYS = 14;
 
-    public const MAX_CHANGES = 2;
+    public const MAX_CHANGES = 1;
 
     private const RESERVED = [
         'reacti', 'support', 'admin', 'help', 'official', 'team', 'staff',
@@ -53,7 +54,7 @@ class UsernameService
             return 'That @name is taken.';
         }
         if ($this->recentChanges($user) >= self::MAX_CHANGES) {
-            return 'You can change your @name twice in 14 days.';
+            return 'You can change your @name once in 14 days.';
         }
 
         return null;

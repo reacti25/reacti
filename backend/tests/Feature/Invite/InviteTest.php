@@ -243,7 +243,8 @@ class InviteTest extends TestCase
     }
 
     /** Once the Play link is set, Android visitors get Google Play instead of
-     *  being sent to Apple, and the funnel id stays on the button. */
+     *  being sent to Apple, the funnel id stays on the button, and the invite
+     *  rides along as Play's install referrer. */
     #[Test]
     public function android_visitor_gets_google_play_once_configured(): void
     {
@@ -255,6 +256,7 @@ class InviteTest extends TestCase
             ->assertSee(self::PLAY_URL, false)
             ->assertSee('Free on Google Play')
             ->assertSee('id="store-cta"', false)
+            ->assertSee('&amp;referrer=invite%3Dnope404', false)
             ->assertDontSee('id6755814897');
     }
 

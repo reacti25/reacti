@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:developer';
 
 import 'package:app_links/app_links.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:play_install_referrer/play_install_referrer.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/features/invite/presentation/connect_inviter_screen.dart';
@@ -78,25 +80,60 @@ class InviteDeepLinks {
     _handle(Uri(path: '/i/$code'));
   }
 
-  /// The first open after installing: the invite page copied the invite
-  /// link on the way to the store, so look for it once. iPhone asks the
-  /// person first ("Allow Paste"). Only when the clipboard holds text, and
-  /// only a reacti.io invite link counts.
-  /// ponytail: clipboard on both phones; Google Play's install referrer is
-  /// exact on Android, but it is a new dependency.
-  static Future<void> checkClipboardOnce() async {
+  /// The first open after installing: find the invite that brought this
+  /// person here, once, and keep it for after sign-up.
+  ///
+  /// Android: Google Play hands over the invite exactly (the invite page puts
+  /// it in the Play link as the install referrer). Otherwise, and always on
+  /// iPhone: the invite page copied the link on the way to the store, so the
+  /// clipboard is read (iPhone asks first, "Allow Paste").
+  static Future<void> checkInstallOnce() async {
     if (appData.read(kKeyInviteClipboardChecked) == true) return;
     appData.write(kKeyInviteClipboardChecked, true);
     if (appData.read(kKeyIsLoggedIn) == true) return;
+    final code = await _codeFromPlay() ?? await _codeFromClipboard();
+    if (code != null) appData.write(kKeyPendingInvite, code);
+  }
+
+  /// Reads Google Play's install referrer; null off Android or without Play.
+  /// Swappable so tests need no plugin.
+  @visibleForTesting
+  static Future<String?> Function() readPlayReferrer = () async {
+    if (defaultTargetPlatform != TargetPlatform.android) return null;
+    return (await PlayInstallReferrer.installReferrer).installReferrer;
+  };
+
+  /// The invite code in Play's referrer ("invite=abc123"), or null.
+  static Future<String?> _codeFromPlay() async {
     try {
-      if (!await Clipboard.hasStrings()) return;
+      return codeFromReferrer(await readPlayReferrer());
+    } catch (e) {
+      log('Invite install referrer failed: $e');
+      return null;
+    }
+  }
+
+  /// The invite code in a Play referrer such as "invite=abc123"; null for
+  /// anything else (an ordinary install says "utm_source=google-play&...").
+  static String? codeFromReferrer(String? referrer) {
+    if (referrer == null || referrer.isEmpty) return null;
+    final code = Uri.splitQueryString(referrer)['invite'];
+    return code != null && RegExp(r'^[A-Za-z0-9]+$').hasMatch(code)
+        ? code
+        : null;
+  }
+
+  /// A reacti.io invite link on the clipboard, as its code; null otherwise.
+  static Future<String?> _codeFromClipboard() async {
+    try {
+      if (!await Clipboard.hasStrings()) return null;
       final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
       final uri = Uri.tryParse(text?.trim() ?? '');
-      if (uri == null || !uri.host.endsWith('reacti.io')) return;
-      final code = codeFrom(uri);
-      if (code != null) appData.write(kKeyPendingInvite, code);
+      if (uri == null || !uri.host.endsWith('reacti.io')) return null;
+      return codeFrom(uri);
     } catch (e) {
       log('Invite clipboard check failed: $e');
+      return null;
     }
   }
 

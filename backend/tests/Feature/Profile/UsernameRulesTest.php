@@ -9,7 +9,7 @@ use Tests\TestCase;
 
 /**
  * The @name rules from the plan (Instagram's, mostly): length, letters,
- * reserved and rude names, one name whatever the capitals, two changes in
+ * reserved and rude names, one name whatever the capitals, one change in
  * 14 days, and an old name held for 14 days.
  */
 class UsernameRulesTest extends TestCase
@@ -39,16 +39,15 @@ class UsernameRulesTest extends TestCase
     }
 
     #[Test]
-    public function two_changes_in_fourteen_days(): void
+    public function one_change_in_fourteen_days(): void
     {
         $user = User::factory()->create(['username' => '@one']);
         $this->rename($user, 'two')->assertOk();
-        $this->rename($user, 'three')->assertOk();
-        $this->rename($user, 'four')->assertStatus(422)
-            ->assertJsonPath('message', 'You can change your @name twice in 14 days.');
+        $this->rename($user, 'three')->assertStatus(422)
+            ->assertJsonPath('message', 'You can change your @name once in 14 days.');
 
         $this->travel(15)->days();
-        $this->rename($user, 'four')->assertOk();
+        $this->rename($user, 'three')->assertOk();
     }
 
     #[Test]
@@ -59,6 +58,8 @@ class UsernameRulesTest extends TestCase
 
         $other = User::factory()->create();
         $this->rename($other, 'dana')->assertStatus(422);
-        $this->rename($dana, 'dana')->assertOk();
+
+        $this->travel(15)->days();
+        $this->rename($other, 'dana')->assertOk();
     }
 }

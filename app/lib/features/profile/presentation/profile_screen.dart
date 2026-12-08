@@ -15,6 +15,7 @@ import '../../app_lock/app_lock_settings_sheet.dart';
 import '../../demo/presentation/demo_reacti_screen.dart';
 import '../../invite/data/invite_service.dart';
 import '../../invite/presentation/connect_inviter_screen.dart';
+import '../../invite/presentation/my_qr_screen.dart';
 import '../../../networks/api_access.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 
@@ -107,7 +108,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   ProfileHeader(data: response.data),
                   SettingsGroup(
                     title: 'GET STARTED',
-                    children: _getStartedRows(context),
+                    children: [
+                      // Your invite as a QR code, for a friend standing next
+                      // to you (plan phase 3, #6).
+                      SettingsRow(
+                        onTap:
+                            () => Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder:
+                                    (_) => MyQrScreen(
+                                      name: response.data?.fullName ?? '',
+                                      username: response.data?.username,
+                                    ),
+                              ),
+                            ),
+                        title: 'My QR code',
+                        materialIcon: Icons.qr_code,
+                      ),
+                      ..._getStartedRows(context),
+                    ],
                   ),
                   SettingsGroup(
                     title: 'PRIVACY AND APP',

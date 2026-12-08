@@ -124,6 +124,36 @@ class Notifier
         }
     }
 
+    /** An emoji on $author's 1:1 message; the tap opens the chat at it. */
+    public function emojiInChat(User $from, User $author, string $body, int $roomId, int $messageId): void
+    {
+        $this->notify($author, 'reactions', $this->personal($from, $body, [
+            'type' => 'chat_1to1',
+            'id' => (string) $from->id,
+            'roomId' => (string) $roomId,
+            'name' => $this->fullName($from),
+            'image' => (string) ($from->avatar ?? ''),
+            'messageId' => (string) $messageId,
+        ]), 'single', $from->id);
+    }
+
+    /** An emoji on $author's group message, under the group's name. */
+    public function emojiInGroup(User $author, Group $group, string $body, int $messageId): void
+    {
+        $this->notify($author, 'reactions', [
+            'title' => (string) $group->name,
+            'body' => $body,
+            'icon' => $group->avatar ?? config('settings.logo'),
+            'data' => [
+                'type' => 'chat_group',
+                'roomId' => (string) $group->id,
+                'name' => (string) $group->name,
+                'groupImage' => (string) ($group->avatar ?? ''),
+                'messageId' => (string) $messageId,
+            ],
+        ], 'group', $group->id);
+    }
+
     /**
      * "Dana joined from your invite" to the inviter; someone who already had
      * an account gets the accepted-request words instead.
