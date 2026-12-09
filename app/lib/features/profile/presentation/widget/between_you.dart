@@ -84,6 +84,12 @@ class _MessageAndMuteState extends State<MessageAndMute> {
           child: FilledButton.icon(
             key: const Key('friend-profile-message'),
             onPressed: _message,
+            // The lime block with dark ink, as every "do it" button; the
+            // theme's primary is the darkened lime meant for text.
+            style: FilledButton.styleFrom(
+              backgroundColor: reacti.brandFill,
+              foregroundColor: reacti.onBrandFill,
+            ),
             icon: const Icon(Icons.chat_bubble_outline),
             label: const Text('Message'),
           ),
