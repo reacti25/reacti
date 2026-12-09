@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-09T14:40:59Z",
+  "generatedAt": "2026-12-09T15:07:34Z",
   "runs": [
     {
-      "id": 48326781437,
+      "id": 48332269660,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-09T14:40:44Z",
-      "updatedAt": "2026-12-09T14:40:48Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48326781437",
+      "createdAt": "2026-12-09T15:07:15Z",
+      "updatedAt": "2026-12-09T15:07:19Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48332269660",
       "durationSec": 4
+    },
+    {
+      "id": 48326844581,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "7649494e22e076678fa00eaf05d922991a965a6c",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-09T14:41:04Z",
+      "updatedAt": "2026-12-09T14:41:36Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48326844581",
+      "durationSec": 32
+    },
+    {
+      "id": 48326781437,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-09T14:40:44Z",
+      "updatedAt": "2026-12-09T14:41:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48326781437",
+      "durationSec": 21
     },
     {
       "id": 48326678044,
@@ -43,15 +69,15 @@
     {
       "id": 48326500099,
       "name": "iOS Staging to TestFlight",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
       "displayTitle": "iOS Staging to TestFlight",
       "createdAt": "2026-12-09T14:39:25Z",
-      "updatedAt": "2026-12-09T14:39:35Z",
+      "updatedAt": "2026-12-09T14:55:45Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48326500099",
-      "durationSec": 10
+      "durationSec": 980
     },
     {
       "id": 48326486014,
@@ -69,15 +95,15 @@
     {
       "id": 48326485909,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
       "displayTitle": "revert(settings): remove the \"How Reacti uses your camera\" page (#631)",
       "createdAt": "2026-12-09T14:39:20Z",
-      "updatedAt": "2026-12-09T14:39:30Z",
+      "updatedAt": "2026-12-09T14:54:31Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48326485909",
-      "durationSec": 10
+      "durationSec": 911
     },
     {
       "id": 48326485880,
@@ -95,15 +121,15 @@
     {
       "id": 48326485876,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
       "displayTitle": "revert(settings): remove the \"How Reacti uses your camera\" page (#631)",
       "createdAt": "2026-12-09T14:39:20Z",
-      "updatedAt": "2026-12-09T14:39:20Z",
+      "updatedAt": "2026-12-09T15:07:12Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48326485876",
-      "durationSec": 0
+      "durationSec": 1672
     },
     {
       "id": 48326485784,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-09T12:07:09Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48282948310",
       "durationSec": 5412
-    },
-    {
-      "id": 48282948296,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/friend-profile-mute",
-      "headSha": "2b27a4aebae28071147ba232b82e92045da4394c",
-      "displayTitle": "fix(profile): Mute on a friend profile saves, and Message is the lime block",
-      "createdAt": "2026-12-09T10:36:57Z",
-      "updatedAt": "2026-12-09T10:37:29Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48282948296",
-      "durationSec": 32
-    },
-    {
-      "id": 48282948246,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/friend-profile-mute",
-      "headSha": "2b27a4aebae28071147ba232b82e92045da4394c",
-      "displayTitle": "fix(profile): Mute on a friend profile saves, and Message is the lime block",
-      "createdAt": "2026-12-09T10:36:57Z",
-      "updatedAt": "2026-12-09T10:37:08Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48282948246",
-      "durationSec": 11
     }
   ]
 }
