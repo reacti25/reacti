@@ -155,6 +155,25 @@ class Notifier
     }
 
     /**
+     * "Dana joined from your invite" to the inviter; someone who already had
+     * an account gets the accepted-request words instead.
+     */
+    public function joinedFromInvite(User $inviter, User $invitee): void
+    {
+        $joinedNow = $invitee->created_at !== null && $invitee->created_at->gt(now()->subDay());
+        if (! $joinedNow) {
+            $this->friendAccepted($invitee, $inviter);
+
+            return;
+        }
+        $this->notify($inviter, 'friend_requests', $this->personal(
+            $invitee,
+            $invitee->first_name.' joined from your invite',
+            ['type' => 'friend_accepted', 'id' => (string) $invitee->id],
+        ));
+    }
+
+    /**
      * A push from $from: their name as the title, their photo as the icon.
      *
      * @param  array<string, string>  $data

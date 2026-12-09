@@ -33,6 +33,11 @@ Future<void> skipFirstRunScreens() async {
     await storage.write(key, true);
   }
   await storage.write(kKeyIsFirstTime, false);
+  // Fresh-install questions a robot cannot answer: the paste check for a
+  // copied invite (iPhone asks "Allow Paste") and the notifications offer
+  // after the first send. Both have their own tests.
+  await storage.write(kKeyInviteClipboardChecked, true);
+  await storage.write(kKeyPushPrimerDue, false);
 }
 
 /// Logs into the app's login screen as [email], with the seeded password

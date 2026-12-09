@@ -6,6 +6,7 @@ use App\Exceptions\ApiException;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Services\ProfileService;
+use App\Services\UsernameService;
 use App\Traits\ApiResponse;
 use Exception;
 use Illuminate\Http\JsonResponse;
@@ -29,8 +30,10 @@ class UserProfileController extends Controller
     /**
      * @param  ProfileService  $profileService  Profile/account business logic.
      */
-    public function __construct(private readonly ProfileService $profileService)
-    {
+    public function __construct(
+        private readonly ProfileService $profileService,
+        private readonly UsernameService $usernames,
+    ) {
         parent::__construct();
     }
 
@@ -115,14 +118,20 @@ class UserProfileController extends Controller
             $user = auth('api')->user();
 
             $validator = Validator::make($request->all(), [
-                'username' => ['required', 'string', 'max:50', 'unique:users,username,'.$user->id],
+                'username' => ['required', 'string', 'max:50'],
             ]);
 
             if ($validator->fails()) {
                 return $this->error([], $validator->errors()->first(), 422);
             }
 
-            $username = $this->profileService->updateUsername($user, $request->username);
+            // The @name rules (length, letters, reserved, taken, two
+            // changes in 14 days, old names held), with a reason to show.
+            $name = $this->usernames->normalize((string) $request->username);
+            if ($user->username !== '@'.$name && ($problem = $this->usernames->problem($user, $name)) !== null) {
+                return $this->error([], $problem, 422);
+            }
+            $username = $this->usernames->change($user, $name);
 
             return $this->success($username, 'Username updated successfully.', 200);
         } catch (Exception $e) {

@@ -269,6 +269,9 @@ final class EndPoints {
   /// Path for putting or taking off my emoji on a message.
   static String messageEmoji() => "/auth/message/emoji";
 
+  /// Path for changing my @name.
+  static String updateUsername() => "/update-username";
+
   /// Path for the Notifications page switches.
   static String notificationSettings() => "/notification-settings";
 

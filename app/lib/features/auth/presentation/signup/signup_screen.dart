@@ -177,7 +177,7 @@ class _SignupScreenState extends State<SignupScreen> {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      "Last Name",
+                      "Last Name (optional)",
                       style: TextFontStyle.headline16w400CFFFFFFPoppins
                           .copyWith(color: context.reacti.textPrimary),
                     ),
@@ -317,7 +317,8 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  /// Builds the last-name field, validated as non-empty.
+  /// Builds the optional last-name field (the server wants 2 letters or
+  /// more when one is given).
   CustomFormField _lastNameSection() {
     return CustomFormField(
       hintText: "Last Name",
@@ -325,8 +326,9 @@ class _SignupScreenState extends State<SignupScreen> {
       textInputAction: TextInputAction.next,
       inputType: TextInputType.name,
       validator: (value) {
-        if (value == null || value.isEmpty) {
-          return "Last name required";
+        final v = value?.trim() ?? '';
+        if (v.isNotEmpty && v.length < 2) {
+          return "At least 2 letters, or leave it empty";
         }
         return null;
       },

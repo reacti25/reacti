@@ -9,6 +9,7 @@ import '../../../../analytics/events.dart';
 import '../../../../constants/app_constants.dart';
 import '../../../../helpers/all_routes.dart';
 import '../../../../helpers/di.dart';
+import '../../../../helpers/push_primer.dart';
 import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../networks/rx_base.dart';
@@ -96,6 +97,8 @@ class SendMessageRx extends RxResponseInt<Map> {
         success: true,
       );
       if (oneTime) trackOneTimeStep(Events.oneTimeSent);
+      // The first send is when notifications start to matter.
+      PushPrimer.afterSend();
       return true;
     } catch (error) {
       trackMessageSend(

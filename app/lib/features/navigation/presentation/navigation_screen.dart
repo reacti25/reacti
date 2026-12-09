@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/invite/data/invite_deep_links.dart';
 import 'package:reacti_app/features/update_prompt/update_prompt.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/chat/presentation/chat_screen.dart';
@@ -82,6 +83,11 @@ class _NavigationScreenState extends State<NavigationScreen> {
   void initState() {
     NavigationScreen.goToTab = onItemTapped;
     getProfileRx.getProfile();
+    // An invite opened before signing in (a link, or one copied by the
+    // invite page before installing) shows now.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => InviteDeepLinks.resumePending(),
+    );
     // Feeds the Requests tab badge from the existing incoming-requests list.
     // One fetch here; the Requests screen and accept/decline refetch it, and
     // every refetch updates the badge through the same stream. Silent: a

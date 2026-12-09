@@ -1000,19 +1000,38 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   ///
   /// "Opened" means at least one member opened it (the live viewed event
   /// keeps that current), shown only while our read receipts are on.
-  /// "Reaction back" is a reaction in the thread replying to it.
-  SealStep? _sealStepOf(Message data) {
+  /// "Reaction back" waits for every other member's reaction; until then
+  /// the word counts them ([groupSealStatus]).
+  ({SealStep step, String? label})? _sealStatusOf(Message data) {
     if ((data.file ?? '').isEmpty ||
         data.messageType == 'reaction' ||
         data.isLocal == true) {
       return null;
     }
-    return sealStepFor(
+    final myId = appData.read(kKeyUserId);
+    final reactors = {
+      for (final m in cList)
+        if (m.messageType == 'reaction' &&
+            m.replyTo?.id == data.id &&
+            m.sender?.id != myId)
+          m.sender?.id,
+    };
+    return groupSealStatus(
       opened: data.seenByOthers && _readReceiptsEnabled,
-      reacted: cList.any(
-        (m) => m.messageType == 'reaction' && m.replyTo?.id == data.id,
-      ),
+      reacted: reactors.length,
+      others: _otherMemberCount(),
     );
+  }
+
+  /// How many members besides me, from the group details fetched on open;
+  /// 0 until they arrive (the stream replays the last group looked at, so
+  /// only this group's own details count).
+  int _otherMemberCount() {
+    final data = groupDetailsRx.getGroupDetailsStream.valueOrNull;
+    final group = data is GroupDetailsResponse ? data.data?.group : null;
+    if (group?.id != widget.roomId) return 0;
+    final myId = appData.read(kKeyUserId);
+    return (group?.members ?? const []).where((m) => m.user?.id != myId).length;
   }
 
   /// Builds the bubble for [data]: ours on the right, others' on the left,
@@ -1041,6 +1060,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         file: data.file,
       );
     }
+    final seal = isMine ? _sealStatusOf(data) : null;
     return isMine
         ? SenderMessageWidget(
           key: _messageKeys.putIfAbsent(data.id ?? 0, () => GlobalKey()),
@@ -1073,7 +1093,8 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                   : data.seenByAll,
           isDelivered: data.deliveredToAll,
           oneTimeLabel: _ownOneTimeLabel(data),
-          sealStep: _sealStepOf(data),
+          sealStep: seal?.step,
+          sealLabel: seal?.label,
           readReceiptsEnabled: _readReceiptsEnabled,
           isHighlighted: _highlightedMessageId == data.id,
           onReply: () => _replyToMessage(data),

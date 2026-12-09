@@ -95,6 +95,12 @@ Route::get('/i/{code}', function (string $code, InviteService $invites) {
     $playStoreUrl = str_contains((string) request()->userAgent(), 'Android')
         ? config('reacti.play_store_url')
         : null;
+    // Google Play hands this to the app on its first open (the install
+    // referrer), so the invite survives installing the app on Android.
+    if ($playStoreUrl) {
+        $playStoreUrl .= (str_contains($playStoreUrl, '?') ? '&' : '?')
+            .'referrer='.rawurlencode('invite='.$code);
+    }
 
     return view('invite', [
         'inviter' => $invite?->inviter,
