@@ -4,6 +4,7 @@ namespace Tests\Feature\Group;
 
 use App\Events\GroupMessageReadEvent;
 use App\Events\GroupMessageViewedEvent;
+use App\Events\GroupOneTimeChangedEvent;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -634,6 +635,25 @@ class GroupMessageControllerTest extends TestCase
         );
         $resp->assertOk();
         $this->assertSoftDeleted('group_messages', ['id' => $msg->id]);
+    }
+
+    /**
+     * A delete is gone for everyone at once: every member's open chat is
+     * told to reload.
+     */
+    #[Test]
+    public function delete_messages_tells_every_member_at_once(): void
+    {
+        Event::fake([GroupOneTimeChangedEvent::class]);
+        [$admin, $member, $group] = $this->makeGroupWithMember();
+        $msg = GroupMessage::factory()->create(['group_id' => $group->id, 'sender_id' => $member->id]);
+
+        $this->actingAs($member, 'api')->deleteJson(
+            "/api/auth/group/{$group->id}/delete-messages",
+            ['message_ids' => [$msg->id]],
+        )->assertOk();
+
+        Event::assertDispatched(GroupOneTimeChangedEvent::class, fn ($e) => $e->groupId === $group->id);
     }
 
     /**

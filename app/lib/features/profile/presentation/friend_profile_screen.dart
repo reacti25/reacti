@@ -7,6 +7,7 @@ import '../../../theme/app_theme.dart';
 import '../../chat/presentation/full_screen_image_viewer.dart';
 import '../data/public_profile_service.dart';
 import '../model/public_profile.dart';
+import 'widget/between_you.dart';
 
 /// Another user's profile, the way WhatsApp shows a contact's info: a large
 /// photo (tap to enlarge), the name, the @username and what they wrote
@@ -24,6 +25,7 @@ class FriendProfileScreen extends StatefulWidget {
     required this.userId,
     required this.name,
     this.avatar,
+    this.fromChat = false,
   });
 
   /// The user whose profile is shown.
@@ -35,17 +37,25 @@ class FriendProfileScreen extends StatefulWidget {
   /// The photo URL the caller already has, if any.
   final String? avatar;
 
+  /// Opened from your chat with them: Message goes back to it.
+  final bool fromChat;
+
   /// Pushes the profile of [userId] over the current screen.
   static Future<void> open(
     BuildContext context, {
     required int userId,
     required String name,
     String? avatar,
+    bool fromChat = false,
   }) => Navigator.of(context).push(
     MaterialPageRoute(
       builder:
-          (_) =>
-              FriendProfileScreen(userId: userId, name: name, avatar: avatar),
+          (_) => FriendProfileScreen(
+            userId: userId,
+            name: name,
+            avatar: avatar,
+            fromChat: fromChat,
+          ),
     ),
   );
 
@@ -87,9 +97,43 @@ class _FriendProfileScreenState extends State<FriendProfileScreen> {
                     child: CircularProgressIndicator(strokeWidth: 2),
                   ),
                 ),
+              if (profile != null) ...[
+                if (profile.friendsSince case final since?) ...[
+                  SizedBox(height: 8.h),
+                  Text(
+                    friendsSinceLabel(since),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: 14.sp,
+                      color: context.reacti.textSecondary,
+                    ),
+                  ),
+                ],
+                SizedBox(height: 24.h),
+                MessageAndMute(profile: profile, fromChat: widget.fromChat),
+              ],
               if (profile != null && profile.bio.isNotEmpty) ...[
                 SizedBox(height: 24.h),
                 _AboutCard(bio: profile.bio),
+              ],
+              if (profile != null && profile.commonGroups.isNotEmpty) ...[
+                SizedBox(height: 16.h),
+                CommonGroups(groups: profile.commonGroups),
+              ],
+              if (profile != null) ...[
+                SizedBox(height: 24.h),
+                TextButton.icon(
+                  key: const Key('friend-profile-block-report'),
+                  style: TextButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: () async {
+                    final choice = await showBlockOrReport(context, name);
+                    if (choice != null) await runTrustChoice(choice, profile);
+                  },
+                  icon: const Icon(Icons.block),
+                  label: const Text('Block or report'),
+                ),
               ],
             ],
           );
