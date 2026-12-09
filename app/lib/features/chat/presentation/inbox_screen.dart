@@ -943,22 +943,19 @@ class _InboxScreenState extends State<InboxScreen>
         ),
         centerTitle: true,
         actions: [
-          if (getInboxMessageRx.isBlocked == false)
-            StreamBuilder(
-              stream: getInboxMessageRx.getInboxStream,
-              builder: (context, asyncSnapshot) {
-                if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-                  return SizedBox.shrink();
-                } else if (asyncSnapshot.hasData) {
-                  InboxResponse response = asyncSnapshot.data;
-                  return response.data?.isBlocked == true
-                      ? SizedBox.shrink()
-                      : BlockAndReportWidget(widget: widget);
-                } else {
-                  return SizedBox.shrink();
-                }
-              },
-            ),
+          // Shown once this chat's own page says it is not blocked. It used
+          // to read the block state cached from whichever load came last,
+          // which was this chat's only while the list loaded a chat before
+          // opening it.
+          StreamBuilder(
+            stream: getInboxMessageRx.getInboxStream,
+            builder: (context, asyncSnapshot) {
+              final InboxResponse? response = asyncSnapshot.data;
+              return response?.data?.isBlocked == false
+                  ? BlockAndReportWidget(widget: widget)
+                  : const SizedBox.shrink();
+            },
+          ),
         ],
       ),
       body: StreamBuilder(

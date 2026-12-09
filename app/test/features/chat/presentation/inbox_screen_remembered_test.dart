@@ -131,10 +131,17 @@ void main() {
     await tester.pump();
     expect(find.byType(MessageThreadSkeleton), findsOneWidget);
 
+    // The menu waits too: until the chat is loaded nobody knows whether it
+    // is blocked.
+    expect(find.byIcon(Icons.more_vert), findsNothing);
+
     api.hold!.complete();
     await settle(tester);
     expect(find.byType(MessageThreadSkeleton), findsNothing);
     expect(find.text('hello'), findsOneWidget);
+    // Found by the lab: the menu used to depend on the chat having been
+    // loaded before the screen was opened, and never appeared.
+    expect(find.byIcon(Icons.more_vert), findsOneWidget);
   });
 
   testWidgets('a chat seen before opens onto its messages at once, and the '
