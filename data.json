@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-09T12:11:47Z",
+  "generatedAt": "2026-12-09T12:13:22Z",
   "runs": [
     {
-      "id": 48299039200,
+      "id": 48299317827,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "49e1e46f61442a5dce6350f30d9384a15272ef3a",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-09T12:13:13Z",
+      "updatedAt": "2026-12-09T12:13:16Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48299317827",
+      "durationSec": 3
+    },
+    {
+      "id": 48299087332,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "6cbaeec3cb5e85ceeea64f1d4bade27e8ce1fd71",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-09T12:11:52Z",
+      "updatedAt": "2026-12-09T12:12:25Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48299087332",
+      "durationSec": 33
+    },
+    {
+      "id": 48299039200,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "49e1e46f61442a5dce6350f30d9384a15272ef3a",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-09T12:11:36Z",
-      "updatedAt": "2026-12-09T12:11:40Z",
+      "updatedAt": "2026-12-09T12:11:54Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48299039200",
-      "durationSec": 4
+      "durationSec": 18
     },
     {
       "id": 48298973433,
@@ -43,15 +69,15 @@
     {
       "id": 48298945269,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "fix/remove-camera-page",
       "headSha": "ce23a3611d8b7060bb937b760d3a98eb3efdbcc4",
       "displayTitle": "revert(settings): remove the \"How Reacti uses your camera\" page",
       "createdAt": "2026-12-09T12:11:02Z",
-      "updatedAt": "2026-12-09T12:11:06Z",
+      "updatedAt": "2026-12-09T12:13:09Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48298945269",
-      "durationSec": 4
+      "durationSec": 127
     },
     {
       "id": 48298945261,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-09T05:35:54Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48237040578",
       "durationSec": 88
-    },
-    {
-      "id": 48235364406,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "5ea2be38130e1a3eecab60c332060f76fa095e7d",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-09T05:21:16Z",
-      "updatedAt": "2026-12-09T05:21:45Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48235364406",
-      "durationSec": 29
-    },
-    {
-      "id": 48235338172,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "5762191771c07cbdebc7b4ee546063d2c53efb3d",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-09T05:21:04Z",
-      "updatedAt": "2026-12-09T05:21:17Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48235338172",
-      "durationSec": 13
     }
   ]
 }
