@@ -11,6 +11,7 @@ import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../networks/rx_base.dart';
 import '../../../../networks/stream_cleaner.dart';
+import '../../../../networks/thread_memory.dart';
 import '../../model/group_inbox_response.dart';
 import 'api.dart';
 
@@ -18,7 +19,8 @@ import 'api.dart';
 ///
 /// Extends [RxResponseInt] so the group inbox screen can observe the
 /// loaded [GroupInboxResponse] through a stream.
-class GetGroupInboxRx extends RxResponseInt<GroupInboxResponse> {
+class GetGroupInboxRx extends RxResponseInt<GroupInboxResponse>
+    with ThreadMemory<GroupInboxResponse> {
   /// The underlying HTTP data source used to load the group inbox.
   ///
   /// Injectable: in production it defaults to the shared
@@ -44,8 +46,10 @@ class GetGroupInboxRx extends RxResponseInt<GroupInboxResponse> {
   ///
   /// Pass [limit] (and optionally [before]) for cursor pagination — used for the
   /// initial newest page; older pages should use [fetchOlder] so they don't
-  /// reset the stream-driven screen. Returns `true` on success; on failure
-  /// delegates to [handleErrorWithReturn] which returns `false`.
+  /// reset the stream-driven screen. The newest page is remembered (see
+  /// [ThreadMemory]), and an answer for a group that is no longer on screen
+  /// stays off the stream. Returns `true` on success; on failure delegates
+  /// to [handleErrorWithReturn] which returns `false`.
   Future<bool> getGroupInboxMessage({
     required int id,
     int? before,
@@ -57,7 +61,8 @@ class GetGroupInboxRx extends RxResponseInt<GroupInboxResponse> {
         before: before,
         limit: limit,
       );
-      handleSuccessWithReturn(data);
+      if (before == null) remember(id, data);
+      if (isOnScreen(id)) handleSuccessWithReturn(data);
       return true;
     } catch (error) {
       return handleErrorWithReturn(error);

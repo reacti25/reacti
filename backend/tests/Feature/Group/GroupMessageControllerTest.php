@@ -3,6 +3,7 @@
 namespace Tests\Feature\Group;
 
 use App\Events\GroupMessageReadEvent;
+use App\Events\GroupMessageSendEvent;
 use App\Events\GroupMessageViewedEvent;
 use App\Events\GroupOneTimeChangedEvent;
 use App\Models\Group;
@@ -11,9 +12,12 @@ use App\Models\GroupMessage;
 use App\Models\User;
 use App\Services\GroupMessageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+
+use function Illuminate\Support\defer;
 
 /**
  * Endpoint coverage for GroupMessageController. The full group
@@ -359,9 +363,31 @@ class GroupMessageControllerTest extends TestCase
         $this->assertTrue((bool) $status->is_viewed);
         Event::assertNotDispatched(GroupMessageViewedEvent::class);
 
-        $this->app->terminate();
+        defer()->invoke();
 
         Event::assertDispatched(GroupMessageViewedEvent::class);
+    }
+
+    /**
+     * A group send answers before it tells anyone: the message is saved and
+     * returned first, the realtime signal and the pushes go out once the
+     * answer has been sent (Laravel's defer).
+     */
+    #[Test]
+    public function send_tells_the_group_only_after_it_has_answered(): void
+    {
+        [$admin, , $group] = $this->makeGroupWithMember();
+        Event::fake([GroupMessageSendEvent::class]);
+
+        $message = app(GroupMessageService::class)
+            ->sendMessage(new Request(['text' => 'hi']), $group->id, $group, $admin);
+
+        $this->assertDatabaseHas('group_messages', ['id' => $message->id, 'text' => 'hi']);
+        Event::assertNotDispatched(GroupMessageSendEvent::class);
+
+        defer()->invoke();
+
+        Event::assertDispatched(GroupMessageSendEvent::class);
     }
 
     /**

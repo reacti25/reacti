@@ -17,7 +17,6 @@ import 'package:reacti_app/features/chat/presentation/widget/chat_list_header.da
 import 'package:reacti_app/features/chat/presentation/widget/chat_list_row.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
-import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:flutter/material.dart';
@@ -338,40 +337,24 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     bottom: MediaQuery.paddingOf(context).bottom + 16.h,
   );
 
-  /// Opens the conversation behind [data]: loads its thread first, then
-  /// pushes the 1:1 or group inbox, and refreshes the list on return.
+  /// Opens the conversation behind [data] at once, and refreshes the list on
+  /// return so the unseen counts update (opening a thread marks it read).
+  ///
+  /// The screen loads its own messages. The list used to download the whole
+  /// thread behind a loading box first, which was the wait between tapping a
+  /// chat and seeing it move.
   void _openChat(Chat data) {
-    if (data.type == "group") {
-      log("Room Id is =====> ${data.id}");
-      getGroupInboxRx
-          .getGroupInboxMessage(id: data.id ?? 0)
-          .waitingForSuccess()
-          .then((success) {
-            if (success) {
-              // Refresh on return so the unseen counts / Unseen filter update
-              // once the thread is opened (the backend marks it read).
-              NavigationService.navigateToWithArgs(Routes.groupInboxRoute, {
-                'roomId': data.roomId,
-                'name': data.name ?? "",
-                'groupImage': data.avatar ?? "",
-                'unreadOnOpen': data.unreadCount,
-              }).then((_) => getAllChatRx.getAllChat());
-            }
-          });
-    } else {
-      getInboxMessageRx.getInboxMessage(id: data.id!).waitingForSuccess().then((
-        success,
-      ) {
-        // Refresh on return so unseen counts update.
-        NavigationService.navigateToWithArgs(Routes.inboxRoute, {
-          'id': data.id,
-          'roomId': data.roomId,
-          'name': data.name ?? "",
-          'image': data.avatar ?? "",
-          'unreadOnOpen': data.unreadCount,
-        }).then((_) => getAllChatRx.getAllChat());
-      });
-    }
+    final group = data.type == "group";
+    NavigationService.navigateToWithArgs(
+      group ? Routes.groupInboxRoute : Routes.inboxRoute,
+      {
+        if (!group) 'id': data.id,
+        'roomId': data.roomId,
+        'name': data.name ?? "",
+        group ? 'groupImage' : 'image': data.avatar ?? "",
+        'unreadOnOpen': data.unreadCount,
+      },
+    ).then((_) => getAllChatRx.getAllChat());
   }
 
   /// Confirms, then deletes the whole conversation with [chat].

@@ -2,6 +2,7 @@ import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dar
 import 'package:reacti_app/features/chat/presentation/widget/unread_divider.dart';
 import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -17,7 +18,7 @@ import 'package:reacti_app/helpers/media_prefetch.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/helpers/toast.dart';
 import 'package:reacti_app/networks/api_access.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -472,12 +473,40 @@ class _InboxScreenState extends State<InboxScreen>
     _peer.watch(widget.id);
     _messageController.addListener(_onComposerChanged);
 
+    // What the chat list counts as unread, or the message a notification
+    // points at, is newer than the remembered page: the unread line and the
+    // jump are placed once, on the first page shown, so show the skeleton.
+    if (widget.unreadOnOpen > 0 || widget.openAtMessageId != null) {
+      getInboxMessageRx.forget(widget.id);
+    }
+    _remembered = getInboxMessageRx.open(widget.id);
     // Cursor lazy-load: fetch only the newest page on open; older pages load as
     // the user scrolls up (see _loadOlder). Falls back to the full thread on an
     // older backend that ignores `limit`.
     getInboxMessageRx.getInboxMessage(id: widget.id, limit: _pageSize);
 
     _scrollController.addListener(_scrollListener);
+  }
+
+  /// The page shown from memory while the fresh one loads, if any.
+  InboxResponse? _remembered;
+
+  /// The list a new server answer is merged into.
+  ///
+  /// While the screen still shows the remembered page, that page is only a
+  /// stand-in: whatever the server no longer has of it (an erased one-time
+  /// exchange, a deleted message) must go, even the newest message, which
+  /// [mergeInboxThread] would otherwise keep as "arrived during the fetch".
+  List<Chat> _withoutRemembered() {
+    final remembered = _remembered;
+    if (remembered == null || !identical(_lastAppliedResponse, remembered)) {
+      return cList;
+    }
+    final ids = {for (final c in remembered.data?.chat ?? const <Chat>[]) c.id};
+    return [
+      for (final c in cList)
+        if (!ids.contains(c.id)) c,
+    ];
   }
 
   /// Scrolls to [InboxScreen.openAtMessageId] once, after the first load.
@@ -726,6 +755,11 @@ class _InboxScreenState extends State<InboxScreen>
     _peer.dispose();
     _realtime.dispose();
     cList.clear();
+    // Renew what is remembered of this chat, so the next open shows it as it
+    // was left (the messages sent meanwhile included), not as first loaded.
+    unawaited(
+      getInboxMessageRx.getInboxMessage(id: widget.id, limit: _pageSize),
+    );
     // VideoControllerCache.clear(); // Keep cache alive for performance
     super.dispose();
   }
@@ -930,7 +964,10 @@ class _InboxScreenState extends State<InboxScreen>
       body: StreamBuilder(
         stream: getInboxMessageRx.getInboxStream,
         builder: (context, asyncSnapshot) {
-          if (asyncSnapshot.connectionState == ConnectionState.waiting) {
+          final InboxResponse? loaded = asyncSnapshot.data;
+          if (asyncSnapshot.connectionState == ConnectionState.waiting ||
+              (loaded?.data == null && !asyncSnapshot.hasError)) {
+            // Nothing remembered of this chat yet (see ThreadMemory.open).
             return const MessageThreadSkeleton();
           } else if (asyncSnapshot.hasData) {
             InboxResponse response = asyncSnapshot.data;
@@ -944,6 +981,7 @@ class _InboxScreenState extends State<InboxScreen>
             if (!identical(response, _lastAppliedResponse) &&
                 response.data?.chat != null) {
               final wasEmpty = cList.isEmpty;
+              final current = _withoutRemembered();
               _lastAppliedResponse = response;
               _markUnreadStartOnce = true;
               _maybeOpenAtMessage();
@@ -957,7 +995,7 @@ class _InboxScreenState extends State<InboxScreen>
                       ? List<Chat>.from(response.data!.chat!)
                       : List<Chat>.from(response.data!.chat!.reversed);
               cList = [
-                for (final c in mergeInboxThread(cList, ordered))
+                for (final c in mergeInboxThread(current, ordered))
                   if (!_removedIds.contains(c.id))
                     _erasedIds.contains(c.id)
                         ? c.copyWith(oneTimeErased: true)
@@ -1412,7 +1450,11 @@ class _InboxScreenState extends State<InboxScreen>
         if (chat.mediaType == 'video') {
           videoUrls.add(chat.file!);
         } else if (chat.mediaType == 'image') {
-          precacheImage(CachedNetworkImageProvider(chat.file!), context);
+          // The entry the bubble draws from, so it appears with no fade.
+          precacheImage(
+            InboxCustomNetworkImage.providerOf(context, chat.file!),
+            context,
+          );
         }
       }
     }

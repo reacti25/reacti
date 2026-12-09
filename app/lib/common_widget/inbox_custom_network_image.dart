@@ -70,6 +70,8 @@ class InboxCustomNetworkImage extends StatelessWidget {
         CachedNetworkImageProvider(url),
       );
 
+  static const Duration _fade = Duration(milliseconds: 120);
+
   @override
   Widget build(BuildContext context) {
     // memCacheWidth caps the in-memory decode only; the on-disk cache keeps
@@ -85,6 +87,11 @@ class InboxCustomNetworkImage extends StatelessWidget {
         height: height,
         fit: fit ?? BoxFit.cover,
         memCacheWidth: decodeWidth,
+        // A photo that was made ready ahead is drawn at once, with no fade.
+        // One that still has to be read gets a short fade; the package's
+        // defaults (half a second in, a full second out) read as a slow app.
+        fadeInDuration: _fade,
+        fadeOutDuration: _fade,
         placeholder:
             (context, url) =>
                 localPath != null && File(localPath!).existsSync()

@@ -82,22 +82,38 @@ lab journeys `one_time_media` and `group_one_time` are updated to the new
 order and must be green; new tests for the camera warm-up, the failed open,
 and the deferred server signal.
 
-## Phase 2: every other screen (not started; needs Achia's go)
+## Phase 2: every other screen (built on `feat/smooth-screens`, on top of Phase 1)
 
-Ranked by how much they are felt:
+Achia, 2026-12-09: "Whatever you think best for development". Built on its
+own branch so Phase 1 can be checked and merged without waiting for it.
 
-1. **A chat opens with its messages already there.** Keep the last loaded
-   page of each chat and of the chat list, show it at once, refresh quietly.
-   No grey skeleton on a chat that was already seen.
-2. **Photos appear without the half-second fade** everywhere in chats (the
-   same key fix as Phase 1, applied to download-ahead on receipt), with a
-   short 120 ms fade only when a photo truly has to be downloaded.
-3. **Server answers a send first, notifies after.** Same change as Phase 1
-   step 4 for sending: the friend gets messages and reactions about 1.5 s
-   sooner in production.
-4. **Page slides.** Keep the iPhone slide (it is what the back-swipe needs
-   and what iPhone users expect). On Android, check the 450 ms default on a
-   real phone before deciding; no change planned blind.
+1. **A chat opens at once, with its messages already there.** Found while
+   building: tapping a chat in the list first downloaded the *whole*
+   conversation behind a loading box, and only then started to move. Now the
+   chat opens on the tap and loads its own newest page. A chat that was
+   already visited shows the page it was left with at once and refreshes
+   quietly; a chat with unread messages (or one opened from a notification)
+   shows the grey skeleton until the fresh page is in, because the "N unread"
+   line has to sit on the real messages. Kept in memory only: gone when the
+   app closes, emptied at sign-out. Also closes a hole: an answer for the
+   chat just left can no longer land in the chat now on screen.
+2. **Photos appear without the slow fade.** The download-ahead in a chat now
+   prepares the very picture the bubble draws, so it is there in the first
+   frame; a photo that still has to be read fades in over 0.12 s (it was
+   0.5 s in and 1 s out).
+3. **The server answers a send first and notifies right after.** In
+   production the server took 1.7 s to answer a send (0.12 s on staging),
+   nearly all of it telling the other side (two realtime sends and the
+   push). The friend gets the message as before; the *sender's* message now
+   shows as sent about 1.5 s sooner, and a recorded reaction finishes
+   uploading that much sooner.
+4. **Page slides.** Kept as planned: the iPhone slide stays (the back-swipe
+   needs it); Android's 450 ms default waits for a look on a real phone.
+
+Not built, on purpose: keeping chats on the phone's disk so they are there
+right after the app starts. The memory above covers moving between chats;
+a disk copy is a bigger piece (stored private messages, clean-up) and is
+worth it only if the first open after launch still feels slow.
 
 ## A decision for Achia (not built)
 
@@ -125,3 +141,7 @@ staging first and reopen this only if the remaining wait is still felt.
   than before (at the tap, not after the server answer). On Android the
   camera's own "start recording" step still costs something after the early
   switch-on; the new `record_start_delay_ms` number will show how much.
+* 2026-12-09: Phase 2 built on `feat/smooth-screens`. Measured for step 3:
+  server time of a send is 1724 ms (p50) in production against 116 ms on
+  staging; opening a chat from the list cost one full-conversation download
+  plus a loading box before any movement.
