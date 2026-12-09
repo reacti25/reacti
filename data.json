@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-09T12:36:16Z",
+  "generatedAt": "2026-12-09T12:39:51Z",
   "runs": [
     {
-      "id": 48303281643,
+      "id": 48303881711,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "49e1e46f61442a5dce6350f30d9384a15272ef3a",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-09T12:39:40Z",
+      "updatedAt": "2026-12-09T12:39:43Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48303881711",
+      "durationSec": 3
+    },
+    {
+      "id": 48303312691,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "d6fa0896bc3a6b99a077de82f0e0c293fa3a6824",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-09T12:36:20Z",
+      "updatedAt": "2026-12-09T12:36:43Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48303312691",
+      "durationSec": 23
+    },
+    {
+      "id": 48303281643,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "49e1e46f61442a5dce6350f30d9384a15272ef3a",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-09T12:36:10Z",
-      "updatedAt": "2026-12-09T12:36:12Z",
+      "updatedAt": "2026-12-09T12:36:21Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48303281643",
-      "durationSec": 2
+      "durationSec": 11
     },
     {
       "id": 48299631658,
@@ -147,15 +173,15 @@
     {
       "id": 48298945005,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "fix/remove-camera-page",
       "headSha": "ce23a3611d8b7060bb937b760d3a98eb3efdbcc4",
       "displayTitle": "revert(settings): remove the \"How Reacti uses your camera\" page",
       "createdAt": "2026-12-09T12:11:02Z",
-      "updatedAt": "2026-12-09T12:25:41Z",
+      "updatedAt": "2026-12-09T12:39:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48298945005",
-      "durationSec": 879
+      "durationSec": 1715
     },
     {
       "id": 48298944986,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-09T10:47:52Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48267632528",
       "durationSec": 5977
-    },
-    {
-      "id": 48243462944,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "5762191771c07cbdebc7b4ee546063d2c53efb3d",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-09T06:24:13Z",
-      "updatedAt": "2026-12-09T06:24:13Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48243462944",
-      "durationSec": 0
-    },
-    {
-      "id": 48238892169,
-      "name": "Staging Chat Prune",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "5762191771c07cbdebc7b4ee546063d2c53efb3d",
-      "displayTitle": "Staging Chat Prune",
-      "createdAt": "2026-12-09T05:49:02Z",
-      "updatedAt": "2026-12-09T05:49:13Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48238892169",
-      "durationSec": 11
     }
   ]
 }
