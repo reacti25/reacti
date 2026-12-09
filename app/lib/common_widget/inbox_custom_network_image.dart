@@ -55,6 +55,21 @@ class InboxCustomNetworkImage extends StatelessWidget {
     return (media.size.width * media.devicePixelRatio).round();
   }
 
+  /// The image at [url] exactly as this widget asks the image cache for it:
+  /// the cached download, decoded at [decodeWidthOf].
+  ///
+  /// Loading this ahead (or listening to it) reaches the very entry the
+  /// widget draws from, so a photo made ready before it is shown is drawn in
+  /// its first frame, with no fade and no second decode. The plain
+  /// [CachedNetworkImageProvider] is a different entry: full size, never the
+  /// one on screen.
+  static ImageProvider providerOf(BuildContext context, String url) =>
+      ResizeImage.resizeIfNeeded(
+        decodeWidthOf(context),
+        null,
+        CachedNetworkImageProvider(url),
+      );
+
   @override
   Widget build(BuildContext context) {
     // memCacheWidth caps the in-memory decode only; the on-disk cache keeps

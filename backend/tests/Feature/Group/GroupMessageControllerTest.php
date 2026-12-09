@@ -9,6 +9,7 @@ use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\User;
+use App\Services\GroupMessageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\Test;
@@ -335,6 +336,31 @@ class GroupMessageControllerTest extends TestCase
         $member->update(['read_receipts' => false]);
         $this->actingAs($member, 'api')
             ->postJson("/api/auth/group/mark-viewed/{$reaction->id}")->assertOk();
+        Event::assertDispatched(GroupMessageViewedEvent::class);
+    }
+
+    /**
+     * As in a 1:1 chat: the viewer's app waits for mark-viewed to answer, so
+     * the signal to the sender goes out after the answer, not inside it.
+     */
+    #[Test]
+    public function mark_viewed_sends_the_viewed_signal_only_after_it_has_answered(): void
+    {
+        [$admin, $member, $group] = $this->makeGroupWithMember();
+        $media = GroupMessage::factory()->create([
+            'group_id' => $group->id,
+            'sender_id' => $admin->id,
+            'text' => 'media',
+        ]);
+        Event::fake([GroupMessageViewedEvent::class]);
+
+        $status = app(GroupMessageService::class)->markAsViewed($media->id, $member->id);
+
+        $this->assertTrue((bool) $status->is_viewed);
+        Event::assertNotDispatched(GroupMessageViewedEvent::class);
+
+        $this->app->terminate();
+
         Event::assertDispatched(GroupMessageViewedEvent::class);
     }
 

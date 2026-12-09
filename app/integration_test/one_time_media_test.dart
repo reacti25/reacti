@@ -18,6 +18,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:reacti_app/features/chat/presentation/full_screen_image_viewer.dart';
 import 'package:reacti_app/main.dart' as app;
 import 'package:reacti_app/networks/endpoints.dart' as endpoints;
 
@@ -53,8 +54,9 @@ void main() {
     // "Tap to open".
     await pumpUntilFound(tester, find.text('Tap to view once'));
     await tester.tap(find.text('Tap to view once'));
-    // The photo opens full screen by itself, with the countdown to its closing.
-    await pumpUntilFound(tester, find.byKey(const Key('one-time-countdown')));
+    // The photo opens full screen by itself, with no countdown on it.
+    await pumpUntilFound(tester, find.byType(FullScreenImageViewer));
+    expect(find.byKey(const Key('one-time-countdown')), findsNothing);
     await waitFor(
       screenshotsBlocked,
       what: 'screenshots to be blocked while the one-timer is open',
