@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-09T11:39:43Z",
+  "generatedAt": "2026-12-09T12:03:11Z",
   "runs": [
     {
-      "id": 48293609067,
+      "id": 48297577244,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "8e9cf7c7fca7294ecd5d0437a5980ebecca2195c",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-09T12:03:01Z",
+      "updatedAt": "2026-12-09T12:03:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48297577244",
+      "durationSec": 4
+    },
+    {
+      "id": 48293642832,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "a0f8f3b961fc742fcf52c0502e6601e7cdef4693",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-09T11:39:46Z",
+      "updatedAt": "2026-12-09T11:40:10Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48293642832",
+      "durationSec": 24
+    },
+    {
+      "id": 48293609067,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "8e9cf7c7fca7294ecd5d0437a5980ebecca2195c",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-09T11:39:33Z",
-      "updatedAt": "2026-12-09T11:39:36Z",
+      "updatedAt": "2026-12-09T11:39:46Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48293609067",
-      "durationSec": 3
+      "durationSec": 13
     },
     {
       "id": 48290145518,
@@ -70,14 +96,14 @@
       "id": 48289376930,
       "name": "Flutter CI",
       "status": "completed",
-      "conclusion": "failure",
+      "conclusion": "success",
       "headBranch": "fix/remove-camera-page",
       "headSha": "bfc67611da1a6f572862680d0ceaf36187cfba03",
       "displayTitle": "revert(settings): remove the \"How Reacti uses your camera\" page",
       "createdAt": "2026-12-09T11:14:37Z",
-      "updatedAt": "2026-12-09T11:39:29Z",
+      "updatedAt": "2026-12-09T12:02:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48289376930",
-      "durationSec": 1492
+      "durationSec": 2901
     },
     {
       "id": 48289376922,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-09T03:03:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48217943398",
       "durationSec": 21
-    },
-    {
-      "id": 48217943318,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "feat/profile-and-trust",
-      "headSha": "921b205154c3d5dc525772298f87cceb2659755b",
-      "displayTitle": "feat(profile): a friend profile about the two of you, and the camera explained (phase 4)",
-      "createdAt": "2026-12-09T03:03:37Z",
-      "updatedAt": "2026-12-09T05:10:10Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48217943318",
-      "durationSec": 7593
-    },
-    {
-      "id": 48217943278,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/profile-and-trust",
-      "headSha": "921b205154c3d5dc525772298f87cceb2659755b",
-      "displayTitle": "feat(profile): a friend profile about the two of you, and the camera explained (phase 4)",
-      "createdAt": "2026-12-09T03:03:37Z",
-      "updatedAt": "2026-12-09T03:04:18Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48217943278",
-      "durationSec": 41
     }
   ]
 }
