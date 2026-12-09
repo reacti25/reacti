@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-09T16:21:20Z",
+  "generatedAt": "2026-12-09T16:51:48Z",
   "runs": [
     {
-      "id": 48347920541,
+      "id": 48354372312,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-09T16:51:40Z",
+      "updatedAt": "2026-12-09T16:51:43Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48354372312",
+      "durationSec": 3
+    },
+    {
+      "id": 48347974071,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "f62ec64ff1ad1e0aad02b93129784fc7ff48b103",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-09T16:21:27Z",
+      "updatedAt": "2026-12-09T16:22:02Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48347974071",
+      "durationSec": 35
+    },
+    {
+      "id": 48347920541,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-09T16:21:11Z",
-      "updatedAt": "2026-12-09T16:21:15Z",
+      "updatedAt": "2026-12-09T16:21:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48347920541",
-      "durationSec": 4
+      "durationSec": 14
     },
     {
       "id": 48347519685,
@@ -30,15 +56,15 @@
     {
       "id": 48347519627,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "feat/instant-open",
       "headSha": "e0771c9a002ab2dd58c8118bee3030a24cdfd7e5",
       "displayTitle": "feat(chat): sealed media opens at the tap, camera ready, no countdown",
       "createdAt": "2026-12-09T16:19:19Z",
-      "updatedAt": "2026-12-09T16:19:19Z",
+      "updatedAt": "2026-12-09T16:51:35Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48347519627",
-      "durationSec": 0
+      "durationSec": 1936
     },
     {
       "id": 48347519533,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-09T11:40:10Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48293642832",
       "durationSec": 24
-    },
-    {
-      "id": 48293609067,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "8e9cf7c7fca7294ecd5d0437a5980ebecca2195c",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-09T11:39:33Z",
-      "updatedAt": "2026-12-09T11:39:46Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48293609067",
-      "durationSec": 13
-    },
-    {
-      "id": 48290145518,
-      "name": "Synthetic Perf (staging)",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "8e9cf7c7fca7294ecd5d0437a5980ebecca2195c",
-      "displayTitle": "Synthetic Perf (staging)",
-      "createdAt": "2026-12-09T11:19:07Z",
-      "updatedAt": "2026-12-09T11:19:13Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48290145518",
-      "durationSec": 6
     }
   ]
 }
