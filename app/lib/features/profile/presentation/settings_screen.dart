@@ -1,4 +1,3 @@
-import 'package:reacti_app/features/profile/presentation/camera_explained_screen.dart';
 import 'package:reacti_app/features/profile/presentation/last_seen_settings_screen.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:flutter/material.dart';
@@ -76,17 +75,6 @@ class SettingsScreen extends StatelessWidget {
                         () => Navigator.of(context).push(
                           MaterialPageRoute(
                             builder: (_) => const LastSeenSettingsScreen(),
-                          ),
-                        ),
-                  ),
-                  SettingsRow(
-                    key: const Key('settings-camera-explained'),
-                    title: 'How Reacti uses your camera',
-                    icon: Assets.icons.privacyIcon,
-                    onTap:
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const CameraExplainedScreen(),
                           ),
                         ),
                   ),
