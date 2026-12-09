@@ -148,6 +148,21 @@ void main() {
     );
   });
 
+  testWidgets('Message is the lime block, not the darker text lime', (
+    tester,
+  ) async {
+    await pumpProfile(tester);
+    await answer(tester, dana);
+
+    final button = find.byKey(const Key('friend-profile-message'));
+    final fill = tester
+        .widget<ButtonStyleButton>(button)
+        .style!
+        .backgroundColor!
+        .resolve({});
+    expect(fill, ReactiColors.light.brandFill);
+  });
+
   testWidgets('no date and no groups: neither line is shown', (tester) async {
     await pumpProfile(tester);
     await answer(tester, dana);
