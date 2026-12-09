@@ -28,6 +28,33 @@ SealStep sealStepFor({required bool opened, required bool reacted}) {
   return opened ? SealStep.opened : SealStep.sealed;
 }
 
+/// The step and word for a sealed photo sent to a group.
+///
+/// A group is not "Reaction back" when the first member answers: it stays at
+/// Opened and counts ("1 of 2 reactions back") until every other member has
+/// reacted, then reads "All reactions back". [others] is how many members
+/// besides the sender, 0 while the group details have not loaded; then the
+/// count shows alone ("1 reaction back"). [label] is null when the plain
+/// step word fits.
+({SealStep step, String? label}) groupSealStatus({
+  required bool opened,
+  required int reacted,
+  required int others,
+}) {
+  if (reacted == 0) {
+    return (step: sealStepFor(opened: opened, reacted: false), label: null);
+  }
+  if (others > 0 && reacted >= others) {
+    return (step: SealStep.reactionBack, label: 'All reactions back');
+  }
+  // "1 of 2 reactions back", but "1 reaction back" when it stands alone.
+  final back = others == 0 && reacted == 1 ? 'reaction back' : 'reactions back';
+  return (
+    step: SealStep.opened,
+    label: others > 0 ? '$reacted of $others $back' : '$reacted $back',
+  );
+}
+
 /// The tiny status mark under the sender's own sealed media: three short
 /// bars and one word.
 ///
@@ -42,10 +69,14 @@ SealStep sealStepFor({required bool opened, required bool reacted}) {
 /// is in the thread), so it adds no new socket wiring.
 class SealedStatusTracker extends StatelessWidget {
   /// Creates the tracker showing [step] as current.
-  const SealedStatusTracker({super.key, required this.step});
+  const SealedStatusTracker({super.key, required this.step, this.label});
 
   /// The step the media is at; its bar and every bar before it are filled.
   final SealStep step;
+
+  /// The word to show instead of the step's own, e.g. a group's
+  /// "1 of 2 reactions back" ([groupSealStatus]).
+  final String? label;
 
   /// The word shown for each step.
   static const Map<SealStep, String> labels = {
@@ -66,7 +97,7 @@ class SealedStatusTracker extends StatelessWidget {
     final accent = reacti.brandAccent;
     final finished = step == SealStep.reactionBack;
     return Semantics(
-      label: 'Status: ${labels[step]}',
+      label: 'Status: ${label ?? labels[step]}',
       excludeSemantics: true,
       child: Row(
         key: const Key('seal-tracker'),
@@ -106,9 +137,9 @@ class SealedStatusTracker extends StatelessWidget {
                     ),
                   ),
               child: KeyedSubtree(
-                key: ValueKey(step),
+                key: ValueKey(label ?? step),
                 child: Text(
-                  labels[step]!,
+                  label ?? labels[step]!,
                   key: const Key('seal-tracker-current'),
                   style: TextStyle(
                     fontSize: 11.sp,
