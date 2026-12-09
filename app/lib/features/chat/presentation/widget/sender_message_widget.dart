@@ -75,12 +75,17 @@ class SenderMessageWidget extends StatefulWidget {
     this.closeToNext = false,
     this.oneTimeLabel,
     this.sealStep,
+    this.sealLabel,
   });
 
   /// Where this sealed photo or video stands for its recipient, shown as a
   /// small tracker under the media. Null shows no tracker (text, reactions,
   /// one-time tiles, and media still uploading).
   final SealStep? sealStep;
+
+  /// The tracker's word when the step's own does not fit, e.g. a group's
+  /// "1 of 2 reactions back".
+  final String? sealLabel;
 
   /// Whether the sender has edited this message (shows an "edited" label).
   final bool isEdited;
@@ -537,7 +542,10 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         widget.messageType != 'reaction')
                       Padding(
                         padding: EdgeInsets.only(right: 6.w, bottom: 8.h),
-                        child: SealedStatusTracker(step: widget.sealStep!),
+                        child: SealedStatusTracker(
+                          step: widget.sealStep!,
+                          label: widget.sealLabel,
+                        ),
                       ),
                     if (hasMessage)
                       SenderTextBubble(

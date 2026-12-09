@@ -36,6 +36,49 @@ void main() {
     });
   });
 
+  group('groupSealStatus', () {
+    test('no reaction yet keeps the plain steps', () {
+      expect(groupSealStatus(opened: true, reacted: 0, others: 2), (
+        step: SealStep.opened,
+        label: null,
+      ));
+    });
+
+    test('one of two members reacted is not "Reaction back" yet', () {
+      expect(groupSealStatus(opened: true, reacted: 1, others: 2), (
+        step: SealStep.opened,
+        label: '1 of 2 reactions back',
+      ));
+    });
+
+    test('every other member reacted is all back', () {
+      expect(groupSealStatus(opened: true, reacted: 2, others: 2), (
+        step: SealStep.reactionBack,
+        label: 'All reactions back',
+      ));
+    });
+
+    test('before the member list loads, the count shows alone', () {
+      expect(groupSealStatus(opened: false, reacted: 1, others: 0), (
+        step: SealStep.opened,
+        label: '1 reaction back',
+      ));
+    });
+  });
+
+  testWidgets('a label replaces the step word', (tester) async {
+    await pumpInApp(
+      tester,
+      const SealedStatusTracker(
+        step: SealStep.opened,
+        label: '1 of 2 reactions back',
+      ),
+      theme: AppTheme.dark,
+    );
+    expect(find.text('1 of 2 reactions back'), findsOneWidget);
+    expect(find.text('Opened'), findsNothing);
+  });
+
   group('SealedStatusTracker', () {
     const dark = ReactiColors.dark;
 
