@@ -885,21 +885,26 @@ class GroupMessageService
                 $notify = $mediaSenderId !== null && (int) $userId === (int) $mediaSenderId;
             }
 
-            // Always on in groups, as WhatsApp.
+            // Always on in groups, as WhatsApp. Sent after the answer has
+            // gone out: the viewer's app holds the media closed until this
+            // call answers, and must not wait for the sender's signal (see
+            // ChatService::markAsViewed).
             if ($notify) {
-                try {
-                    broadcast(new GroupMessageViewedEvent(
-                        $message->id,
-                        $message->group_id,
-                        $message->sender_id,
-                    ));
-                } catch (Throwable $e) {
-                    Log::error('GroupMessageViewedEvent broadcast failed', [
-                        'message_id' => $message_id,
-                        'viewer_id' => $userId,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+                app()->terminating(function () use ($message, $message_id, $userId) {
+                    try {
+                        broadcast(new GroupMessageViewedEvent(
+                            $message->id,
+                            $message->group_id,
+                            $message->sender_id,
+                        ));
+                    } catch (Throwable $e) {
+                        Log::error('GroupMessageViewedEvent broadcast failed', [
+                            'message_id' => $message_id,
+                            'viewer_id' => $userId,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                });
             }
         }
 

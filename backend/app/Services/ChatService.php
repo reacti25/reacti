@@ -426,18 +426,26 @@ class ChatService
         // the viewer has read receipts off. ONLY the broadcast is gated — the
         // is_viewed/is_blurred write above and the patent reaction trigger run
         // exactly as before, regardless of the toggle.
+        //
+        // Sent after the answer has gone out, not before it: the viewer's app
+        // holds the media closed until this call answers, and the signal to
+        // the sender took about 300 ms of that wait in production (10 to 45
+        // ms for every other call). The sender sees "seen" the same instant
+        // later; the viewer no longer waits for it.
         if ($this->readReceiptsEnabled($user_id)) {
-            try {
-                // Carry the specific message id so the sender greens only THIS
-                // reaction's dot (per-message), not every reaction in the room.
-                broadcast(new MessageReadEvent($chat->room_id, $user_id, $chat->id))->toOthers();
-            } catch (\Throwable $e) {
-                Log::error('MessageReadEvent broadcast failed', [
-                    'room_id' => $chat->room_id,
-                    'viewer_id' => $user_id,
-                    'error' => $e->getMessage(),
-                ]);
-            }
+            app()->terminating(function () use ($chat, $user_id) {
+                try {
+                    // Carry the specific message id so the sender greens only THIS
+                    // reaction's dot (per-message), not every reaction in the room.
+                    broadcast(new MessageReadEvent($chat->room_id, $user_id, $chat->id))->toOthers();
+                } catch (\Throwable $e) {
+                    Log::error('MessageReadEvent broadcast failed', [
+                        'room_id' => $chat->room_id,
+                        'viewer_id' => $user_id,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            });
         }
 
         return $chat;

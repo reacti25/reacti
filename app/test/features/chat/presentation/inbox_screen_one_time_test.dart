@@ -99,10 +99,14 @@ class _FakeViewInboxImageRx extends ViewInboxImageRx {
 
   final List<int> ids = [];
 
+  /// When set, the server takes until this completes to answer, with its
+  /// value (false plays a server that could not be reached).
+  Completer<bool>? hold;
+
   @override
   Future<bool> viewInboxImage({required int id}) async {
     ids.add(id);
-    return true;
+    return await hold?.future ?? true;
   }
 }
 
@@ -146,6 +150,15 @@ class _FakeReactionRecorder extends ReactionRecorder {
 
   /// The recording's result; null plays a phone that could not record.
   XFile? clip = XFile('fake/reaction.mp4');
+
+  /// How often the camera was switched on ahead, and switched off unused.
+  int warmUps = 0, coolDowns = 0;
+
+  @override
+  void warmUp() => warmUps++;
+
+  @override
+  Future<void> coolDown() async => coolDowns++;
 
   @override
   Future<XFile?> record({
@@ -330,7 +343,7 @@ void main() {
     // Leg 1: mark-viewed, for this message.
     expect(fakeView.ids, [_mediaId]);
     // Leg 2: the silent recording is running, with the photo on screen: full
-    // screen, with the countdown to its closing.
+    // screen, and nothing on it says how long it stays.
     expect(fakeRecorder.callCount, 1);
     expect(find.byKey(const Key('one-time-opened')), findsNothing);
     expect(
@@ -340,18 +353,18 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(find.byKey(const Key('one-time-countdown')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(FullScreenImageViewer),
+        matching: find.byType(CircularProgressIndicator),
+      ),
+      findsNothing,
+    );
     expect(fakeAnalytics.countOf(Events.oneTimeOpened), 1);
     // The photo stays open exactly as long as its reaction records: 5
     // seconds, one value for both.
     expect(ReactionRecorder.photoLength, const Duration(seconds: 5));
     expect(fakeRecorder.lastLength, ReactionRecorder.photoLength);
-    expect(
-      tester
-          .widget<FullScreenImageViewer>(find.byType(FullScreenImageViewer))
-          .closesIn,
-      ReactionRecorder.photoLength,
-    );
 
     fakeRecorder.hold!.complete();
     await drain(tester);
@@ -369,6 +382,124 @@ void main() {
     expect(find.byType(InboxCustomNetworkImage), findsNothing);
     // Nothing ends the exchange here: that is the original sender's move.
     expect(finishedReactionIds, isEmpty);
+  });
+
+  group('instant open', () {
+    testWidgets('a one-timer goes full screen at the tap and shows the photo '
+        'only once the view is recorded', (tester) async {
+      fakeView.hold = Completer<bool>();
+      fakeRecorder.hold = Completer<void>();
+      await openChat(tester, [_oneTimePhoto(mine: false)]);
+
+      await tester.tap(find.text('Tap to view once'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      // The server has not answered: the dark stage is up, the camera is
+      // being switched on, and nothing of the photo is built or recorded.
+      expect(fakeView.ids, [_mediaId]);
+      expect(find.byKey(const Key('one-time-stage-waiting')), findsOneWidget);
+      expect(find.byType(FullScreenImageViewer), findsNothing);
+      expect(find.byType(InboxCustomNetworkImage), findsNothing);
+      expect(fakeRecorder.warmUps, 1);
+      expect(fakeRecorder.callCount, 0);
+      // No loading box over the chat while it waits.
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+
+      fakeView.hold!.complete(true);
+      await drain(tester);
+
+      // Answered: the photo takes the stage and the reaction records.
+      expect(find.byKey(const Key('one-time-stage-waiting')), findsNothing);
+      expect(find.byType(FullScreenImageViewer), findsOneWidget);
+      expect(fakeRecorder.callCount, 1);
+      expect(fakeRecorder.coolDowns, 0);
+
+      fakeRecorder.hold!.complete();
+      await drain(tester);
+    });
+
+    testWidgets('when the view cannot be recorded the stage closes, the camera '
+        'is switched off and the media stays sealed', (tester) async {
+      fakeView.hold = Completer<bool>();
+      await openChat(tester, [_oneTimePhoto(mine: false)]);
+
+      await tester.tap(find.text('Tap to view once'));
+      await tester.pump();
+      // A second tap while the first is being answered is dropped.
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(fakeView.ids, [_mediaId]);
+
+      fakeView.hold!.complete(false);
+      await drain(tester);
+
+      expect(find.byKey(const Key('one-time-stage-waiting')), findsNothing);
+      expect(find.byType(FullScreenImageViewer), findsNothing);
+      expect(find.text('Tap to view once'), findsOneWidget);
+      expect(fakeRecorder.callCount, 0);
+      expect(fakeRecorder.coolDowns, 1);
+      expect(fakeSend.callCount, 0);
+      expect(fakeAnalytics.countOf(Events.oneTimeOpened), 0);
+
+      // Still sealed, so it can be tried again, and then it opens.
+      fakeView.hold = null;
+      await tester.tap(find.text('Tap to view once'));
+      await drain(tester);
+      expect(fakeView.ids, [_mediaId, _mediaId]);
+      expect(fakeRecorder.callCount, 1);
+    });
+
+    testWidgets('ordinary sealed media switches the camera on at the tap too, '
+        'and opens in the chat', (tester) async {
+      fakeView.hold = Completer<bool>();
+      fakeRecorder.hold = Completer<void>();
+      await openChat(tester, [
+        _oneTimePhoto(mine: false).copyWith(oneTime: false),
+      ]);
+
+      await tester.tap(find.text('Tap to open'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(fakeRecorder.warmUps, 1);
+      expect(fakeRecorder.callCount, 0);
+      expect(find.byKey(const Key('sealed-opening')), findsOneWidget);
+      expect(find.byType(InboxCustomNetworkImage), findsNothing);
+      // A tap while it is being answered does not ask the server again.
+      await tester.tap(find.text('Tap to open'), warnIfMissed: false);
+      await tester.pump();
+      expect(fakeView.ids, [_mediaId]);
+
+      fakeView.hold!.complete(true);
+      await drain(tester);
+
+      expect(find.byType(FullScreenImageViewer), findsNothing);
+      expect(find.byType(InboxCustomNetworkImage), findsOneWidget);
+      expect(fakeRecorder.callCount, 1);
+
+      fakeRecorder.hold!.complete();
+      await drain(tester);
+    });
+
+    testWidgets('leaving the chat before the server answers switches the '
+        'camera off', (tester) async {
+      fakeView.hold = Completer<bool>();
+      await openChat(tester, [
+        _oneTimePhoto(mine: false).copyWith(oneTime: false),
+      ]);
+
+      await tester.tap(find.text('Tap to open'));
+      await tester.pump();
+      expect(fakeRecorder.warmUps, 1);
+
+      await tester.pumpWidget(const SizedBox());
+      expect(fakeRecorder.coolDowns, 1);
+
+      // The answer arriving afterwards finds nobody: nothing is recorded.
+      fakeView.hold!.complete(true);
+      await drain(tester);
+      expect(fakeRecorder.callCount, 0);
+    });
   });
 
   testWidgets('closing the full-screen view early leaves the photo in the '

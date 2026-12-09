@@ -15,6 +15,11 @@
 //   4. wait `duration` (default [ReactionRecorder.photoLength])
 //   5. stopVideoRecording, return the file
 //
+// Steps 1 to 3's "initialise" can be done ahead with `warmUp()`: the camera
+// takes about half a second to switch on, and the widget calls it at the tap
+// so that time passes while the server is asked, not while the media is
+// already on screen. `record()` then starts on the camera that is ready.
+//
 // Re-entry is guarded by `_isRecording` — a second tap while the first
 // recording is still running is dropped on the floor, so the user
 // can't accidentally fire two recordings.
@@ -99,10 +104,78 @@ class ReactionRecorder {
   /// exactly this long, so this one value sets both.
   static const Duration photoLength = Duration(seconds: 5);
 
+  /// How long the last [record] call took from being asked to the camera
+  /// actually recording, or null when it never got that far. Observability
+  /// only: with [warmUp] this is the recording start alone, without it the
+  /// whole camera switch-on.
+  Duration? lastStartDelay;
+
+  /// The camera [warmUp] is switching on (or has ready) for the next
+  /// [record]. Resolves to null when there is no front camera or it failed.
+  Future<CameraController?>? _warm;
+
+  /// Switches the front camera on ahead of [record], so the recording can
+  /// start the moment it is asked for instead of half a second later.
+  ///
+  /// Records nothing. Whoever calls this owns the camera until [record] takes
+  /// it over (and closes it as always) or [coolDown] closes it; one of the
+  /// two must follow. No-op while a recording runs or a camera is already
+  /// warming. Never throws: a failure here leaves [record] to open the
+  /// camera itself and report the reason as before.
+  void warmUp() {
+    if (_isRecording || _warm != null) return;
+    _warm = _openCamera().then<CameraController?>(
+      (controller) => controller,
+      onError: (Object _) => null,
+    );
+  }
+
+  /// Switches off a camera [warmUp] switched on that no recording will use
+  /// (the open failed, or the viewer left). No-op otherwise, and never throws.
+  Future<void> coolDown() async {
+    final warm = _warm;
+    _warm = null;
+    try {
+      await (await warm)?.dispose();
+    } catch (e) {
+      log('⚠️ Error while closing the warmed camera: $e');
+    }
+  }
+
+  /// Opens and initialises the front camera, ready to record.
+  ///
+  /// Returns null when the device has no front camera: recording another
+  /// lens would film the room, not the viewer (some tablets). Throws what the
+  /// camera plugin throws; a controller that failed to initialise is closed
+  /// first.
+  Future<CameraController?> _openCamera() async {
+    final cameras = await availableCameras();
+    final camera = pickReactionCamera(cameras);
+    if (camera == null) return null;
+
+    final controller = DisposeSafeCameraController(
+      camera,
+      ResolutionPreset.medium,
+      enableAudio: true,
+    );
+    try {
+      await controller.initialize();
+      // iPhone sets the microphone up on the first recording, which stalls
+      // its start; done here it is over before the recording is asked for.
+      // Android has nothing to prepare.
+      await controller.prepareForVideoRecording();
+      return controller;
+    } catch (_) {
+      await controller.dispose();
+      rethrow;
+    }
+  }
+
   /// Records a short front-camera clip and returns the resulting file.
   ///
-  /// Returns `null` if:
-  ///   - the device has no cameras
+  /// Starts on the camera [warmUp] made ready, or opens it itself. Returns
+  /// `null` if:
+  ///   - the device has no front camera
   ///   - a recording is already in progress
   ///   - anything in the camera plugin throws (logged, swallowed)
   ///
@@ -116,34 +189,26 @@ class ReactionRecorder {
     if (_isRecording) return null;
     _isRecording = true;
     lastFailureReason = null;
+    lastStartDelay = null;
+    final asked = Stopwatch()..start();
     CameraController? controller;
     // Which phase we are in, so a thrown CameraException maps to init_error vs
     // recording_error.
     var stage = 'init';
     try {
-      final cameras = await availableCameras();
-      if (cameras.isEmpty) {
+      // Take the warmed camera, if any; a warm-up that failed gives null and
+      // the open is tried again here, so its error is classified as always.
+      final warm = _warm;
+      _warm = null;
+      controller = await warm ?? await _openCamera();
+      if (controller == null) {
         lastFailureReason = 'camera_unavailable';
         return null;
       }
 
-      final camera = pickReactionCamera(cameras);
-      if (camera == null) {
-        // No front lens (some tablets): recording another lens would film
-        // the room, not the viewer, so there is no reaction to capture.
-        lastFailureReason = 'camera_unavailable';
-        return null;
-      }
-
-      controller = DisposeSafeCameraController(
-        camera,
-        ResolutionPreset.medium,
-        enableAudio: true,
-      );
-
-      await controller.initialize();
       stage = 'record';
       await controller.startVideoRecording();
+      lastStartDelay = asked.elapsed;
       log('Recording started...');
 
       await reactionRecordWindow(

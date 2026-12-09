@@ -11,7 +11,6 @@ import 'package:reacti_app/helpers/reduce_motion.dart';
 import 'package:reacti_app/helpers/secure_screen.dart';
 import 'package:reacti_app/helpers/toast.dart';
 import 'package:reacti_app/theme/app_theme.dart';
-import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:camera/camera.dart';
 import 'package:flick_video_player/flick_video_player.dart';
@@ -44,6 +43,7 @@ import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import 'forwarded_label.dart';
 import 'one_time_notice.dart';
+import 'one_time_stage.dart';
 import 'receiver_reply_quote.dart';
 import 'receiver_text_bubble.dart';
 import 'returned_reaction_bubble.dart';
@@ -341,9 +341,23 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// was left and re-entered), it shows "Opened".
   bool _openedHere = false;
 
-  /// The full-screen view of this bubble's photo while it is open, so closing
+  /// The full-screen view of this bubble's media while it is open, so closing
   /// one-time media can close it too.
   Route<void>? _fullScreen;
+
+  /// Whether a tap is being answered: the server is being asked to record
+  /// the view. Drops further taps until it answers, and dims the sealed card
+  /// so the tap is seen to have landed.
+  bool _opening = false;
+
+  /// Whether the one-time stage may show the media: true once the view is
+  /// recorded. See [oneTimeStageRoute].
+  final ValueNotifier<bool> _revealed = ValueNotifier(false);
+
+  /// This bubble's photo as the screen draws it, once [_prepareOpen] has
+  /// asked for it: the entry to listen to for "ready", and to drop when a
+  /// one-time photo is over.
+  ImageProvider? _photo;
 
   /// Guards [_finishOneTime] so the exchange is ended at most once.
   bool _oneTimeFinished = false;
@@ -548,12 +562,21 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     await _watchWindow?.ended;
     if (!mounted) return;
     _forgetOneTimeImage();
-    final fullScreen = _fullScreen;
-    if (fullScreen != null && fullScreen.isActive) {
-      Navigator.of(context).removeRoute(fullScreen);
-    }
+    _closeFullScreen();
     setState(() => _openedHere = false);
     _unguardOneTime();
+  }
+
+  /// Takes this bubble's full-screen view down, if it is up: with its short
+  /// fade when it is the page on top, at once when something covers it.
+  void _closeFullScreen() {
+    final fullScreen = _fullScreen;
+    _fullScreen = null;
+    if (fullScreen == null || !fullScreen.isActive) return;
+    final navigator = fullScreen.navigator;
+    fullScreen.isCurrent
+        ? navigator?.pop()
+        : navigator?.removeRoute(fullScreen);
   }
 
   /// Drops a one-time photo this bubble opened from the image cache on disk,
@@ -565,6 +588,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         !hasFile) {
       return;
     }
+    _dropPhoto();
+  }
+
+  /// Drops this bubble's photo from the image cache, on disk and in memory
+  /// (both the full-size entry and the one the screen drew, [_photo]).
+  void _dropPhoto() {
+    unawaited(_photo?.evict().then<void>((_) {}, onError: (_) {}));
     unawaited(
       CachedNetworkImage.evictFromCache(
         widget.file!,
@@ -579,6 +609,13 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     _finishOneTime(tellParent: false);
     _unguardOneTime();
     _forgetOneTimeImage();
+    // One-time media goes with its bubble: nothing of it stays on screen.
+    if (widget.oneTime) _closeFullScreen();
+    // A camera switched on for an open that never came to record.
+    if (_opening || (_unblurAt != null && !_recordingFired)) {
+      unawaited(reactionRecorder.coolDown());
+    }
+    _revealed.dispose();
     // Close the exposure window and emit authenticity metrics before tearing
     // down (fire-and-forget; never throws into dispose).
     _emitExposureMetrics();
@@ -657,14 +694,6 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     // the actual watch — at least 5s, at most 20s, stopping when the video
     // ends / is paused / they leave. Images keep the fixed default clip.
     final isVideo = widget.fileType == 'video';
-    // One-time media is seen once and only while its reaction records: show
-    // it large for that time, a photo with a countdown, a video in its own
-    // player. [_closeOneTime] closes it.
-    if (widget.oneTime && mounted) {
-      isVideo
-          ? _openFullScreenVideo()
-          : _openFullScreenImage(closesIn: _photoReactionLength);
-    }
     final recordStopwatch = Stopwatch()..start();
     _recordStartAt = DateTime.now();
     final videoFile =
@@ -818,6 +847,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         // trigger) or `immediate` (flag off). Lets the dashboard split overlap
         // by trigger and watch the timeout share.
         Props.recordTriggerReason: triggerReason,
+        // How long the camera took to actually record once asked: the part
+        // of the open the viewer spends unfilmed.
+        if (reactionRecorder.lastStartDelay case final delay?)
+          Props.recordStartDelayMs: delay.inMilliseconds,
         Props.result: captured ? 'success' : 'failure',
         // Granular reason from the recorder; falls back to null_clip when the
         // recorder returned null without classifying (e.g. a test fake).
@@ -874,14 +907,15 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     }
   }
 
-  /// Resolves the same cached image the visible widget shows and records when
-  /// it finishes decoding — without modifying the render widget.
+  /// Listens to the very image-cache entry the visible widget draws from
+  /// ([_photo]) and records when it is decoded — without modifying the render
+  /// widget. Already decoded by [_prepareOpen] in the usual case, so this
+  /// fires at once and the photo is drawn in the same frame.
   void _watchImageDecode() {
     final url = widget.file;
     if (url == null || url.isEmpty) return;
-    final stream = CachedNetworkImageProvider(
-      url,
-    ).resolve(ImageConfiguration.empty);
+    final photo = _photo ??= InboxCustomNetworkImage.providerOf(context, url);
+    final stream = photo.resolve(ImageConfiguration.empty);
     final listener = ImageStreamListener(
       (image, _) => _onMediaVisible(success: true),
       onError: (_, _) => _onMediaVisible(success: false),
@@ -1385,24 +1419,74 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     );
   }
 
-  /// Opens the image full-screen: on a tap, or by itself for a one-time photo,
-  /// which passes [closesIn] to show a countdown. No-op when there is no file.
-  /// This is the already-revealed image, so it never touches the blur/record
-  /// flow.
-  void _openFullScreenImage({Duration? closesIn}) {
+  /// Opens the image full-screen on a tap. No-op when there is no file. This
+  /// is the already-revealed image, so it never touches the blur/record flow.
+  void _openFullScreenImage() {
     final url = widget.file;
     if (url == null || url.isEmpty) return;
     final route = MaterialPageRoute<void>(
-      builder: (_) => FullScreenImageViewer(url: url, closesIn: closesIn),
+      builder: (_) => FullScreenImageViewer(url: url),
     );
     _fullScreen = route;
     Navigator.of(context).push(route);
   }
 
-  /// Opens this bubble's video full-screen: by itself for a one-time video,
-  /// as [_openFullScreenImage] does for a one-time photo. It shows this
-  /// bubble's own player, so playback carries on; [_closeOneTime] closes it
-  /// when the watch ends. No-op when there is no player.
+  /// Starts, at the tap, everything opening will need, beside the server
+  /// call instead of after it (docs/PLAN-instant-open-2026-12-09.md):
+  ///
+  /// * the camera is switched on, so the reaction starts recording with the
+  ///   first look instead of half a second into it;
+  /// * a photo is fetched and decoded as the screen will draw it, so it is
+  ///   there in the first frame;
+  /// * one-time media gets its full-screen stage now, dark until the view is
+  ///   recorded.
+  ///
+  /// Nothing is shown and nothing is recorded here: both still wait for
+  /// `mark-viewed` to succeed. [_abandonOpen] undoes it when that fails.
+  void _prepareOpen() {
+    setState(() => _opening = true);
+    reactionRecorder.warmUp();
+    final url = widget.file;
+    if (widget.fileType == 'image' && url != null && url.isNotEmpty) {
+      final photo = _photo = InboxCustomNetworkImage.providerOf(context, url);
+      unawaited(precacheImage(photo, context, onError: (_, _) {}));
+    }
+    if (widget.oneTime) _openOneTimeStage();
+  }
+
+  /// Undoes [_prepareOpen] after a failed `mark-viewed`: the camera is
+  /// switched off, the stage closes, and a one-time photo fetched for the
+  /// open is dropped. The media stays sealed and can be tapped again.
+  void _abandonOpen() {
+    unawaited(reactionRecorder.coolDown());
+    if (!mounted) return;
+    _closeFullScreen();
+    if (widget.oneTime && _photo != null) _dropPhoto();
+    setState(() => _opening = false);
+  }
+
+  /// Pushes the full-screen stage of one-time media: seen once, large, and
+  /// only while its reaction records. The photo, or this bubble's own video
+  /// player, appears on it when [_revealed] turns true; [_closeOneTime]
+  /// closes it.
+  void _openOneTimeStage() {
+    final url = widget.file ?? '';
+    final manager = _flickManager;
+    final route = oneTimeStageRoute(
+      revealed: _revealed,
+      media:
+          (_) =>
+              widget.fileType == 'video' && manager != null
+                  ? FullScreenVideoViewer(flickManager: manager)
+                  : FullScreenImageViewer(url: url),
+    );
+    _fullScreen = route;
+    Navigator.of(context).push(route);
+  }
+
+  /// Opens this bubble's video full-screen, from the reaction bubble's
+  /// button. It shows this bubble's own player, so playback carries on.
+  /// No-op when there is no player.
   void _openFullScreenVideo() {
     final manager = _flickManager;
     if (manager == null) return;
@@ -1485,7 +1569,9 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// in place of sealed media, and the heart of the patent-protected reaction
   /// flow.
   ///
-  /// On tap (only while [_isBlurred]):
+  /// On tap (only while [_isBlurred], and one tap at a time):
+  /// 0. Starts what the open will need ([_prepareOpen]); shows and records
+  ///    nothing yet.
   /// 1. Calls the `mark-viewed` API — `viewInboxImage` for one-to-one chats
   ///    or `viewGroupFile` for groups — keyed by [ReceiverMessageWidget.messageId].
   /// 2. On success, clears [_isBlurred] (blur → unblur transition) and calls
@@ -1502,7 +1588,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   Widget _buildBlurPlaceholder() {
     return InkWell(
       onTap: () async {
-        if (!_isBlurred) {
+        if (!_isBlurred || _opening) {
           return;
         }
 
@@ -1546,7 +1632,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
           });
           return;
         }
-        if (!mounted || !_isBlurred) return;
+        if (!mounted || !_isBlurred || _opening) return;
 
         // Open-timeline origin (analytics only): the tap is t=0 for the
         // tap → mark-viewed → painted → record sequence.
@@ -1574,14 +1660,23 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                 ? viewGroupFileRx.viewGroupFile(id: messageId)
                 : viewInboxImageRx.viewInboxImage(id: messageId);
 
-        markViewed.waitingForSuccess().then((value) async {
+        // The camera, the photo and (one-time) the full-screen stage get
+        // ready while the server answers. There is no loading box over the
+        // chat any more: it cost two animations around every open.
+        _prepareOpen();
+
+        markViewed.then((value) async {
           if (!value) {
             // mark-viewed failed: the media stays blurred and the placeholder
             // is still tappable, so the user can retry. Log it so the failure
             // is observable instead of a silent no-op.
             log("Reaction flow: mark-viewed failed; media stays blurred");
+            _abandonOpen();
             return;
           }
+          // The chat was left while the server answered: nothing to show and
+          // nobody to film ([dispose] switched the camera off).
+          if (!mounted) return;
 
           // One-time media: block screenshots before it is drawn.
           if (widget.oneTime) _guardOneTime();
@@ -1589,9 +1684,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
           // Drop the blur overlay as soon as the view is recorded, and notify
           // the parent to update its state.
           setState(() {
+            _opening = false;
             _isBlurred = false;
             _openedHere = true;
           });
+          _revealed.value = true;
           widget.onUnblur();
           if (widget.oneTime) {
             trackOneTimeStep(Events.oneTimeOpened, scope: _scope);
@@ -1640,12 +1737,23 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       },
       // Only the drawing lives in SealedMediaCard: an opaque card that never
       // shows any of the media. The tap above is untouched by it.
-      child: SealedMediaCard(
-        mediaKind: widget.fileType ?? widget.messageType,
-        oneTime: widget.oneTime,
-        firstName: widget.firstName,
-        showName: widget.isGroup && widget.startsRun,
-        time: widget.time,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Dimmed at once, so the tap is seen to have landed.
+          AnimatedOpacity(
+            opacity: _opening ? 0.6 : 1,
+            duration: const Duration(milliseconds: 80),
+            child: SealedMediaCard(
+              mediaKind: widget.fileType ?? widget.messageType,
+              oneTime: widget.oneTime,
+              firstName: widget.firstName,
+              showName: widget.isGroup && widget.startsRun,
+              time: widget.time,
+            ),
+          ),
+          if (_opening) const LateSpinner(key: Key('sealed-opening')),
+        ],
       ),
     );
   }

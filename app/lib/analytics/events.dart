@@ -261,6 +261,11 @@ final class Props {
   static const String screen = 'screen';
   static const String previousScreen = 'previous_screen';
   static const String recordMs = 'record_ms';
+
+  /// How long the camera took from being asked to record to actually
+  /// recording (ms). With the camera switched on at the tap this is the
+  /// recording start alone; the time the viewer looks at the media unfilmed.
+  static const String recordStartDelayMs = 'record_start_delay_ms';
   static const String failureReason = 'failure_reason';
 
   /// What started the silent recording: `painted` / `timeout` (paint-anchored
@@ -464,6 +469,7 @@ const Map<String, Set<String>> eventAllowlist = {
   Events.reactionRecorded: {
     Props.scope,
     Props.recordMs,
+    Props.recordStartDelayMs,
     Props.recordTriggerReason,
     Props.result,
     Props.failureReason,

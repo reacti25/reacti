@@ -467,6 +467,38 @@ class ChatControllerTest extends TestCase
     }
 
     /**
+     * The viewer's app holds the media closed until mark-viewed answers, so
+     * the "seen" signal to the sender must not be part of that wait: the view
+     * is saved and returned first, the signal goes out once the answer has
+     * been sent (the request's terminate step).
+     */
+    #[Test]
+    public function mark_viewed_sends_the_seen_signal_only_after_it_has_answered(): void
+    {
+        Event::fake([MessageReadEvent::class]);
+        $alice = User::factory()->create();
+        $bob = User::factory()->create(['read_receipts' => true]);
+        $room = Room::factory()->between($alice, $bob)->create();
+        $chat = Chat::factory()->create([
+            'sender_id' => $alice->id, 'receiver_id' => $bob->id, 'room_id' => $room->id,
+            'is_blurred' => true, 'is_viewed' => false,
+        ]);
+
+        $viewed = app(ChatService::class)->markAsViewed($chat->id, $bob->id);
+
+        // The answer is ready: the view is saved, nothing was sent yet.
+        $this->assertSame(1, (int) $viewed->is_viewed);
+        Event::assertNotDispatched(MessageReadEvent::class);
+
+        $this->app->terminate();
+
+        Event::assertDispatched(
+            MessageReadEvent::class,
+            fn (MessageReadEvent $event): bool => (int) $event->messageId === $chat->id
+        );
+    }
+
+    /**
      * HARD CONSTRAINT: read receipts off must withhold the "seen" broadcast but
      * leave mark-viewed itself — the trigger for the patent silent recording —
      * running exactly as today (is_viewed set, is_blurred cleared).
