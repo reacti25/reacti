@@ -97,10 +97,19 @@ void main() {
       tester: tester,
       timeout: const Duration(minutes: 2),
     );
-    final progress = tester.widget<LinearProgressIndicator>(
-      find.byKey(const Key('watch-together-progress')),
+    // The bar follows on the screen's own clock, a moment after the players
+    // start: wait for it, do not read it the instant they move.
+    await waitFor(
+      () async =>
+          tester
+              .widget<LinearProgressIndicator>(
+                find.byKey(const Key('watch-together-progress')),
+              )
+              .value! >
+          0,
+      what: 'the progress bar to move',
+      tester: tester,
     );
-    expect(progress.value, greaterThan(0));
 
     // Watching it here is watching it: bravo's "watched" mark fills.
     await waitFor(
