@@ -65,7 +65,19 @@ void main() {
 
     // Both halves are on screen...
     final pair = find.byKey(const Key('watch-together-pair'));
-    await pumpUntilFound(tester, pair);
+    // "Couldn't play this" is a failure of its own: say so at once. The
+    // lab's screenshot can come too late to show what was on screen.
+    await waitFor(
+      () async {
+        final refused = find.byKey(const Key('watch-together-retry'));
+        if (refused.evaluate().isNotEmpty) {
+          fail('Watch together could not play the two files');
+        }
+        return pair.evaluate().isNotEmpty;
+      },
+      what: 'the media and the reaction side by side',
+      tester: tester,
+    );
     expect(find.byKey(const Key('watch-together-media')), findsOneWidget);
     expect(find.byKey(const Key('watch-together-reaction')), findsOneWidget);
 

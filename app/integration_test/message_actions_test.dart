@@ -84,6 +84,9 @@ void main() {
       ),
       'typo fixed',
     );
+    // The edit bar and the keyboard are still sliding up: a tap mid-way
+    // misses the button, and the edit is never sent.
+    await tester.pump(const Duration(seconds: 1));
     await tester.tap(find.byIcon(Icons.check_circle));
     await waitFor(
       () async => (await bravoSees()).any((m) => m['text'] == 'typo fixed'),
