@@ -47,12 +47,13 @@ Future<void> chatScreens(WidgetTester tester) async {
   await tester.tap(find.text('Smoke Bravo'));
   await pumpUntilFound(tester, find.byType(InboxScreen));
   await shoot(tester, 'chat');
-  await tester.tap(
-    find.descendant(
-      of: find.byType(InboxScreen),
-      matching: find.byIcon(Icons.more_vert),
-    ),
+  // The chat opens before its messages are in; its menu comes with them.
+  final menu = find.descendant(
+    of: find.byType(InboxScreen),
+    matching: find.byIcon(Icons.more_vert),
   );
+  await pumpUntilFound(tester, menu);
+  await tester.tap(menu);
   await pumpUntilFound(tester, find.text('Report'));
   await tester.pump(const Duration(seconds: 1));
   await visit(tester, find.text('Report'), 'report-user');

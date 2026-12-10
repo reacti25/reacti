@@ -111,13 +111,14 @@ Future<void> blockAndUnblock(WidgetTester tester, E2eUser alpha) async {
   await pumpUntilFound(tester, find.text(foxtrotName));
   await tester.tap(find.text(foxtrotName));
   await pumpUntilFound(tester, find.byType(InboxScreen));
-  await tester.pump(const Duration(seconds: 1));
-  await tester.tap(
-    find.descendant(
-      of: find.byType(InboxScreen),
-      matching: find.byIcon(Icons.more_vert),
-    ),
+  // The chat opens before its messages are in; its menu comes with them.
+  final menu = find.descendant(
+    of: find.byType(InboxScreen),
+    matching: find.byIcon(Icons.more_vert),
   );
+  await pumpUntilFound(tester, menu);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(menu);
   await tapWhenShown(tester, 'Block');
   // The "are you sure?" dialog.
   final confirm = find.byKey(const Key('confirm-action'));

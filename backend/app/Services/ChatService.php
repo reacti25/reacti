@@ -23,6 +23,8 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
+use function Illuminate\Support\defer;
+
 /**
  * Business logic for 1:1 (direct) chat messaging.
  *
@@ -71,6 +73,9 @@ class ChatService
      *
      * Also fans out Firebase push notifications to the receiver's registered
      * devices (best-effort; failures are logged not thrown by the Helper).
+     *
+     * The broadcasts and the push go out after the answer to the sender, so
+     * the sender never waits for them.
      *
      * The caller is responsible for confirming the receiver exists and is
      * not the sender before invoking this method.
@@ -150,107 +155,113 @@ class ChatService
             'replyTo.parentReply:id,text,file',
         ]);
 
-        // The message is already persisted above; a realtime fan-out failure
-        // must never fail the send (an uncaught throw would 500 the request and
-        // make the sender's client drop its optimistic message — see
-        // GroupMessageService::sendMessage for the full rationale). Log and go on.
-        try {
-            broadcast(new MessageSendEvent($chat))->toOthers();
-        } catch (\Throwable $e) {
-            Log::error('MessageSendEvent broadcast failed', [
-                'message_id' => $chat->id,
-                'room_id' => $chat->room_id,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        // For reaction-type messages (the patent flow's silent video reply),
-        // also fire a dedicated MessageReactionEvent. This lets a sender's
-        // client surface a "your message got a reaction" indicator without
-        // re-parsing every MessageSendEvent. The reaction count is the total
-        // reactions chained back to the original message via reply_to_id.
-        if ($messageType === 'reaction' && $chat->reply_to_id) {
-            $reactionCount = Chat::where('reply_to_id', $chat->reply_to_id)
-                ->where('message_type', 'reaction')
-                ->count();
-
+        // Answer the sender first, tell everyone else right after: the two
+        // realtime sends and the push took about 1.5 s of a 1.7 s send in
+        // production, and the sender's message showed as "sending" all that
+        // time. This runs once the answer has gone out (Laravel's defer).
+        defer(function () use ($chat, $messageType, $sender_id, $receiver_id, $oneTime, $file, $text, $room) {
+            // The message is already persisted above; a realtime fan-out failure
+            // must never fail the send (an uncaught throw would 500 the request and
+            // make the sender's client drop its optimistic message — see
+            // GroupMessageService::sendMessage for the full rationale). Log and go on.
             try {
-                broadcast(new MessageReactionEvent(
-                    chatId: $chat->id,
-                    roomId: $chat->room_id,
-                    userId: $sender_id,
-                    // A one-time reaction has no public path to announce.
-                    reaction: $oneTime ? null : $chat->file,
-                    reactionCounts: $reactionCount,
-                ))->toOthers();
+                broadcast(new MessageSendEvent($chat))->toOthers();
             } catch (\Throwable $e) {
-                Log::error('MessageReactionEvent broadcast failed', [
+                Log::error('MessageSendEvent broadcast failed', [
                     'message_id' => $chat->id,
                     'room_id' => $chat->room_id,
                     'error' => $e->getMessage(),
                 ]);
             }
-        }
 
-        // ========== NOTIFICATION PART ==========
-        $receiver = User::find($receiver_id);
-        if ($receiver && $receiver->firebaseTokens) {
-            $sender = Auth::guard('api')->user();
-            $senderName = trim($sender->first_name.' '.$sender->last_name);
-            $isReaction = $messageType === 'reaction';
+            // For reaction-type messages (the patent flow's silent video reply),
+            // also fire a dedicated MessageReactionEvent. This lets a sender's
+            // client surface a "your message got a reaction" indicator without
+            // re-parsing every MessageSendEvent. The reaction count is the total
+            // reactions chained back to the original message via reply_to_id.
+            if ($messageType === 'reaction' && $chat->reply_to_id) {
+                $reactionCount = Chat::where('reply_to_id', $chat->reply_to_id)
+                    ->where('message_type', 'reaction')
+                    ->count();
 
-            // Message preview create. A reaction names the moment; nothing
-            // ever mentions a camera or a recording, and no face is shown.
-            $messagePreview = '';
-            if ($isReaction) {
-                $messagePreview = $sender->first_name."'s reaction is back";
-            } elseif ($file) {
-                // File type detect
-                $extension = pathinfo($file, PATHINFO_EXTENSION);
-                $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-                $videoExtensions = ['mp4', 'mov', 'avi', 'mkv'];
-
-                if (in_array(strtolower($extension), $imageExtensions)) {
-                    $messagePreview = '📷 Photo';
-                } elseif (in_array(strtolower($extension), $videoExtensions)) {
-                    $messagePreview = '🎥 Video';
-                } else {
-                    $messagePreview = '📎 File';
+                try {
+                    broadcast(new MessageReactionEvent(
+                        chatId: $chat->id,
+                        roomId: $chat->room_id,
+                        userId: $sender_id,
+                        // A one-time reaction has no public path to announce.
+                        reaction: $oneTime ? null : $chat->file,
+                        reactionCounts: $reactionCount,
+                    ))->toOthers();
+                } catch (\Throwable $e) {
+                    Log::error('MessageReactionEvent broadcast failed', [
+                        'message_id' => $chat->id,
+                        'room_id' => $chat->room_id,
+                        'error' => $e->getMessage(),
+                    ]);
                 }
-            } else {
-                $messagePreview = Str::limit($text, 50);
             }
 
-            $senderAvatar = Auth::guard('api')->user()->avatar ?? config('settings.logo');
-            $notifyData = [
-                'title' => $senderName,
-                'body' => $messagePreview,
-                'icon' => $senderAvatar,
-                // Deep-link routing (all strings, per FCM). On tap the receiver
-                // opens the 1:1 chat with the SENDER, so the peer id is the sender.
-                'data' => [
-                    'type' => 'chat_1to1',
-                    'id' => (string) $sender_id,
-                    'roomId' => (string) $room->id,
-                    'name' => (string) $senderName,
-                    'image' => (string) $senderAvatar,
-                    // Tapping opens the chat at this exact message.
-                    'messageId' => (string) $chat->id,
-                ],
-            ];
+            // ========== NOTIFICATION PART ==========
+            $receiver = User::find($receiver_id);
+            if ($receiver && $receiver->firebaseTokens) {
+                $sender = Auth::guard('api')->user();
+                $senderName = trim($sender->first_name.' '.$sender->last_name);
+                $isReaction = $messageType === 'reaction';
 
-            $badge = $this->unseenConversationCountForUser($receiver_id);
-            // Their switches, preview and a mute of this chat (keyed by the
-            // sender, as the receiver sees it) decide whether it goes out.
-            $this->notifier->notify(
-                $receiver,
-                $isReaction ? 'reactions' : 'messages',
-                $notifyData,
-                'single',
-                (int) $sender_id,
-                badge: $badge,
-            );
-        }
+                // Message preview create. A reaction names the moment; nothing
+                // ever mentions a camera or a recording, and no face is shown.
+                $messagePreview = '';
+                if ($isReaction) {
+                    $messagePreview = $sender->first_name."'s reaction is back";
+                } elseif ($file) {
+                    // File type detect
+                    $extension = pathinfo($file, PATHINFO_EXTENSION);
+                    $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+                    $videoExtensions = ['mp4', 'mov', 'avi', 'mkv'];
+
+                    if (in_array(strtolower($extension), $imageExtensions)) {
+                        $messagePreview = '📷 Photo';
+                    } elseif (in_array(strtolower($extension), $videoExtensions)) {
+                        $messagePreview = '🎥 Video';
+                    } else {
+                        $messagePreview = '📎 File';
+                    }
+                } else {
+                    $messagePreview = Str::limit($text, 50);
+                }
+
+                $senderAvatar = Auth::guard('api')->user()->avatar ?? config('settings.logo');
+                $notifyData = [
+                    'title' => $senderName,
+                    'body' => $messagePreview,
+                    'icon' => $senderAvatar,
+                    // Deep-link routing (all strings, per FCM). On tap the receiver
+                    // opens the 1:1 chat with the SENDER, so the peer id is the sender.
+                    'data' => [
+                        'type' => 'chat_1to1',
+                        'id' => (string) $sender_id,
+                        'roomId' => (string) $room->id,
+                        'name' => (string) $senderName,
+                        'image' => (string) $senderAvatar,
+                        // Tapping opens the chat at this exact message.
+                        'messageId' => (string) $chat->id,
+                    ],
+                ];
+
+                $badge = $this->unseenConversationCountForUser($receiver_id);
+                // Their switches, preview and a mute of this chat (keyed by the
+                // sender, as the receiver sees it) decide whether it goes out.
+                $this->notifier->notify(
+                    $receiver,
+                    $isReaction ? 'reactions' : 'messages',
+                    $notifyData,
+                    'single',
+                    (int) $sender_id,
+                    badge: $badge,
+                );
+            }
+        }, always: true);
 
         return $chat;
     }
@@ -433,7 +444,7 @@ class ChatService
         // ms for every other call). The sender sees "seen" the same instant
         // later; the viewer no longer waits for it.
         if ($this->readReceiptsEnabled($user_id)) {
-            app()->terminating(function () use ($chat, $user_id) {
+            defer(function () use ($chat, $user_id) {
                 try {
                     // Carry the specific message id so the sender greens only THIS
                     // reaction's dot (per-message), not every reaction in the room.
@@ -445,7 +456,7 @@ class ChatService
                         'error' => $e->getMessage(),
                     ]);
                 }
-            });
+            }, always: true);
         }
 
         return $chat;

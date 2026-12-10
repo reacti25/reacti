@@ -467,6 +467,29 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     return data.deliveredToAll ? "Delivered" : "Sent";
   }
 
+  /// The page shown from memory while the fresh one loads, if any.
+  GroupInboxResponse? _remembered;
+
+  /// The list a new server answer is merged into.
+  ///
+  /// While the screen still shows the remembered page, that page is only a
+  /// stand-in: whatever the server no longer has of it (an erased one-time
+  /// exchange, a deleted message) must go, even the newest message, which
+  /// [mergeGroupThread] would otherwise keep as "arrived during the fetch".
+  List<Message> _withoutRemembered() {
+    final remembered = _remembered;
+    if (remembered == null || !identical(_lastAppliedResponse, remembered)) {
+      return cList;
+    }
+    final ids = {
+      for (final m in remembered.data?.messages ?? const <Message>[]) m.id,
+    };
+    return [
+      for (final m in cList)
+        if (!ids.contains(m.id)) m,
+    ];
+  }
+
   /// Scrolls to [GroupInboxScreen.openAtMessageId] once, after the first load.
   bool _openedAtMessage = false;
   void _maybeOpenAtMessage() {
@@ -739,6 +762,13 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     userToken = AuthTokenStore.instance.token ?? '';
     connect();
     _messageController.addListener(_onComposerChanged);
+    // What the chat list counts as unread, or the message a notification
+    // points at, is newer than the remembered page: the unread line and the
+    // jump are placed once, on the first page shown, so show the skeleton.
+    if (widget.unreadOnOpen > 0 || widget.openAtMessageId != null) {
+      getGroupInboxRx.forget(widget.roomId);
+    }
+    _remembered = getGroupInboxRx.open(widget.roomId);
     // Cursor lazy-load: fetch only the newest page on open; older pages load as
     // the user scrolls up (see _loadOlder). Falls back to the full thread on
     // older backends that ignore `limit`.
@@ -765,6 +795,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     _typers.dispose();
     _realtime.dispose();
     cList.clear();
+    // Renew what is remembered of this group, so the next open shows it as
+    // it was left (the messages sent meanwhile included), not as first loaded.
+    unawaited(
+      getGroupInboxRx.getGroupInboxMessage(id: widget.roomId, limit: _pageSize),
+    );
     super.dispose();
   }
 
@@ -1318,7 +1353,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
       body: StreamBuilder(
         stream: getGroupInboxRx.getGroupInboxStream,
         builder: (context, asyncSnapshot) {
-          if (asyncSnapshot.connectionState == ConnectionState.waiting) {
+          final GroupInboxResponse? loaded = asyncSnapshot.data;
+          if (asyncSnapshot.connectionState == ConnectionState.waiting ||
+              (loaded?.data == null && !asyncSnapshot.hasError)) {
+            // Nothing remembered of this group yet (see ThreadMemory.open).
             return const MessageThreadSkeleton();
           } else if (asyncSnapshot.hasData) {
             GroupInboxResponse response = asyncSnapshot.data;
@@ -1332,6 +1370,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
             // entries added via setState aren't clobbered.
             if (!identical(response, _lastAppliedResponse) &&
                 response.data?.messages != null) {
+              final current = _withoutRemembered();
               _lastAppliedResponse = response;
               _markUnreadStartOnce = true;
               _maybeOpenAtMessage();
@@ -1348,7 +1387,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                   isCursor
                       ? List<Message>.from(response.data!.messages!)
                       : List<Message>.from(response.data!.messages!.reversed);
-              cList = mergeGroupThread(cList, ordered);
+              cList = mergeGroupThread(current, ordered);
               _oldestLoadedId = cList.isNotEmpty ? cList.last.id : null;
               _hasMoreOlder = response.data!.pagination?.hasMore ?? false;
               _isAdmin = response.data!.isAdmin ?? false;

@@ -22,6 +22,8 @@ use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Throwable;
 
+use function Illuminate\Support\defer;
+
 /**
  * Business logic for group chat messaging.
  *
@@ -139,56 +141,62 @@ class GroupMessageService
             'messageStatus' => fn ($q) => $q->where('user_id', $authUser->id),
         ]);
 
-        // BROADCAST TO GROUP MEMBERS
-        // The message is already persisted above, so a realtime fan-out failure
-        // (Pusher down/misconfigured, transport error) must NOT fail the send:
-        // an uncaught throw here 500s the request, and the sender's client then
-        // drops its optimistic bubble — the message vanishes for the sender even
-        // though it was saved and others may have received it. Log and move on.
-        try {
-            broadcast(new GroupMessageSendEvent($message))->toOthers();
-        } catch (Throwable $e) {
-            Log::error('GroupMessageSendEvent broadcast failed', [
-                'message_id' => $message->id,
-                'group_id' => $group_id,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        // FIREBASE NOTIFICATION (all members except sender), best-effort.
-        $messagePreview = '';
-        $repliedTo = $message->reply_to_message_id
-            ? GroupMessage::whereKey($message->reply_to_message_id)->value('sender_id')
-            : null;
-
-        if ($messageType === 'reaction') {
-            // WhatsApp's rule: only the author of the message hears about a
-            // reaction to it. Members whose photo is still sealed hear nothing.
-            $messagePreview = $authUser->first_name."'s reaction is back";
-        } elseif ($file) {
-            $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-            $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            $videoExtensions = ['mp4', 'mov', 'avi', 'mkv'];
-
-            if (in_array($ext, $imageExtensions)) {
-                $messagePreview = '📷 Photo';
-            } elseif (in_array($ext, $videoExtensions)) {
-                $messagePreview = '🎥 Video';
-            } else {
-                $messagePreview = '📎 File';
+        // Answer the sender first, tell everyone else right after: the
+        // realtime sends and the pushes took most of a 2.2 s group send in
+        // production, and the sender's message showed as "sending" all that
+        // time. This runs once the answer has gone out (Laravel's defer).
+        defer(function () use ($message, $group_id, $group, $authUser, $messageType, $file, $request) {
+            // BROADCAST TO GROUP MEMBERS
+            // The message is already persisted above, so a realtime fan-out failure
+            // (Pusher down/misconfigured, transport error) must NOT fail the send:
+            // an uncaught throw here 500s the request, and the sender's client then
+            // drops its optimistic bubble — the message vanishes for the sender even
+            // though it was saved and others may have received it. Log and move on.
+            try {
+                broadcast(new GroupMessageSendEvent($message))->toOthers();
+            } catch (Throwable $e) {
+                Log::error('GroupMessageSendEvent broadcast failed', [
+                    'message_id' => $message->id,
+                    'group_id' => $group_id,
+                    'error' => $e->getMessage(),
+                ]);
             }
-        } else {
-            $messagePreview = Str::limit($request->text ?? '', 50);
-        }
 
-        $this->pushToGroupMembers(
-            $group,
-            $authUser,
-            $messagePreview,
-            $message->id,
-            $repliedTo !== null ? (int) $repliedTo : null,
-            onlyRepliedTo: $messageType === 'reaction',
-        );
+            // FIREBASE NOTIFICATION (all members except sender), best-effort.
+            $messagePreview = '';
+            $repliedTo = $message->reply_to_message_id
+                ? GroupMessage::whereKey($message->reply_to_message_id)->value('sender_id')
+                : null;
+
+            if ($messageType === 'reaction') {
+                // WhatsApp's rule: only the author of the message hears about a
+                // reaction to it. Members whose photo is still sealed hear nothing.
+                $messagePreview = $authUser->first_name."'s reaction is back";
+            } elseif ($file) {
+                $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+                $videoExtensions = ['mp4', 'mov', 'avi', 'mkv'];
+
+                if (in_array($ext, $imageExtensions)) {
+                    $messagePreview = '📷 Photo';
+                } elseif (in_array($ext, $videoExtensions)) {
+                    $messagePreview = '🎥 Video';
+                } else {
+                    $messagePreview = '📎 File';
+                }
+            } else {
+                $messagePreview = Str::limit($request->text ?? '', 50);
+            }
+
+            $this->pushToGroupMembers(
+                $group,
+                $authUser,
+                $messagePreview,
+                $message->id,
+                $repliedTo !== null ? (int) $repliedTo : null,
+                onlyRepliedTo: $messageType === 'reaction',
+            );
+        }, always: true);
 
         return $message;
     }
@@ -890,7 +898,7 @@ class GroupMessageService
             // call answers, and must not wait for the sender's signal (see
             // ChatService::markAsViewed).
             if ($notify) {
-                app()->terminating(function () use ($message, $message_id, $userId) {
+                defer(function () use ($message, $message_id, $userId) {
                     try {
                         broadcast(new GroupMessageViewedEvent(
                             $message->id,
@@ -904,7 +912,7 @@ class GroupMessageService
                             'error' => $e->getMessage(),
                         ]);
                     }
-                });
+                }, always: true);
             }
         }
 

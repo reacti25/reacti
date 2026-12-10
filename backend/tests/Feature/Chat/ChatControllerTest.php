@@ -3,6 +3,7 @@
 namespace Tests\Feature\Chat;
 
 use App\Events\MessageReadEvent;
+use App\Events\MessageSendEvent;
 use App\Models\Chat;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -13,11 +14,14 @@ use App\Models\Room;
 use App\Models\User;
 use App\Services\ChatService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+
+use function Illuminate\Support\defer;
 
 /**
  * Endpoint coverage for the v1 ChatController. The send/mark-viewed
@@ -470,7 +474,7 @@ class ChatControllerTest extends TestCase
      * The viewer's app holds the media closed until mark-viewed answers, so
      * the "seen" signal to the sender must not be part of that wait: the view
      * is saved and returned first, the signal goes out once the answer has
-     * been sent (the request's terminate step).
+     * been sent (Laravel's defer).
      */
     #[Test]
     public function mark_viewed_sends_the_seen_signal_only_after_it_has_answered(): void
@@ -490,12 +494,36 @@ class ChatControllerTest extends TestCase
         $this->assertSame(1, (int) $viewed->is_viewed);
         Event::assertNotDispatched(MessageReadEvent::class);
 
-        $this->app->terminate();
+        defer()->invoke();
 
         Event::assertDispatched(
             MessageReadEvent::class,
             fn (MessageReadEvent $event): bool => (int) $event->messageId === $chat->id
         );
+    }
+
+    /**
+     * A send answers before it tells anyone: the message is saved and returned
+     * first, the realtime signal and the push go out once the answer has been
+     * sent (Laravel's defer), so the sender never waits for them.
+     */
+    #[Test]
+    public function send_tells_the_friend_only_after_it_has_answered(): void
+    {
+        Event::fake([MessageSendEvent::class]);
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+        $this->actingAs($alice, 'api');
+
+        $chat = app(ChatService::class)->send(new Request(['text' => 'hi']), $bob->id, $alice->id);
+
+        // The answer is ready: the message is saved, nothing was sent yet.
+        $this->assertDatabaseHas('chats', ['id' => $chat->id, 'text' => 'hi']);
+        Event::assertNotDispatched(MessageSendEvent::class);
+
+        defer()->invoke();
+
+        Event::assertDispatched(MessageSendEvent::class);
     }
 
     /**
