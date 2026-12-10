@@ -61,7 +61,7 @@ jobs:
       matrix:
         include:
           - shard: chat
-            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts
+            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts watch_together
           - shard: people
             journeys: notification_tap profile_settings friends contacts social groups group_media_send group_one_time
           - shard: device
@@ -161,7 +161,7 @@ jobs:
       matrix:
         include:
           - shard: chat
-            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts
+            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts watch_together
           - shard: people
             journeys: notification_tap profile_settings friends contacts social groups group_media_send group_one_time
           - shard: device
