@@ -33,6 +33,7 @@ class _FakeSendMessageRx extends SendMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     files.add(file);
     messages.add(message);
@@ -56,6 +57,7 @@ class _FakeSendGroupMessageRx extends SendGroupMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     callCount++;
     return true;

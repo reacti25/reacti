@@ -212,6 +212,11 @@ class Chat {
   /// Server-side message classification.
   String? messageType;
 
+  /// On a reaction: where the media was, in milliseconds, when its recording
+  /// began (negative: the camera started before the media was on screen).
+  /// Null when the recording app did not measure it; see [PairTimeline].
+  int? mediaOffsetMs;
+
   /// Whether the sender has edited this message (drives the "edited" label).
   bool? isEdited;
 
@@ -304,6 +309,7 @@ class Chat {
     this.isBlurred,
     this.isViewed,
     this.messageType,
+    this.mediaOffsetMs,
     this.isEdited,
     this.isForwarded,
     this.oneTime,
@@ -340,6 +346,7 @@ class Chat {
     dynamic isBlurred,
     dynamic isViewed,
     String? messageType,
+    int? mediaOffsetMs,
     bool? isEdited,
     bool? isForwarded,
     bool? oneTime,
@@ -373,6 +380,7 @@ class Chat {
     isBlurred: isBlurred ?? this.isBlurred,
     isViewed: isViewed ?? this.isViewed,
     messageType: messageType ?? this.messageType,
+    mediaOffsetMs: mediaOffsetMs ?? this.mediaOffsetMs,
     isEdited: isEdited ?? this.isEdited,
     isForwarded: isForwarded ?? this.isForwarded,
     oneTime: oneTime ?? this.oneTime,
@@ -416,6 +424,7 @@ class Chat {
     isBlurred: json["is_blurred"],
     isViewed: json["is_viewed"],
     messageType: json["message_type"],
+    mediaOffsetMs: (json["media_offset_ms"] as num?)?.toInt(),
     isEdited: json["is_edited"],
     isForwarded: json["is_forwarded"],
     oneTime: json["is_one_time"] == true,
@@ -456,6 +465,7 @@ class Chat {
     "is_blurred": isBlurred,
     "is_viewed": isViewed,
     "message_type": messageType,
+    "media_offset_ms": mediaOffsetMs,
     "is_edited": isEdited,
     "is_forwarded": isForwarded,
     "is_one_time": oneTime,
