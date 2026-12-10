@@ -19,6 +19,7 @@ use Illuminate\Support\Carbon;
  *
  * @property bool $one_time One-time media, or a reaction to it (see GroupOneTimeMediaService).
  * @property Carbon|null $one_time_screenshot_at When a member took a screenshot of it (iPhone only).
+ * @property int|null $media_offset_ms On a reaction: where the media was, in milliseconds, when its recording began.
  * @property Carbon|null $one_time_erased_at When its one-time exchange was erased; the row is the trace.
  * @property int|null $one_time_reacted How many members reacted, kept for the trace.
  * @property int|null $one_time_recipients How many members it was sent to, kept for the trace.
@@ -45,6 +46,7 @@ class GroupMessage extends Model
         'one_time_erased_at',
         'one_time_reacted',
         'one_time_recipients',
+        'media_offset_ms',
     ];
 
     /**
@@ -59,6 +61,7 @@ class GroupMessage extends Model
         'one_time' => 'boolean',
         'one_time_screenshot_at' => 'datetime',
         'one_time_erased_at' => 'datetime',
+        'media_offset_ms' => 'integer',
     ];
 
     /**

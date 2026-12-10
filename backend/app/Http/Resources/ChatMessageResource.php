@@ -94,6 +94,10 @@ class ChatMessageResource extends JsonResource
             // backwards-compat suite.
             'is_viewed' => (int) $this->is_viewed,
             'message_type' => $this->message_type,
+            // Additive: where the media was when this reaction's recording
+            // began ("watch together"). Null when not measured; old apps
+            // ignore it.
+            'media_offset_ms' => $this->media_offset_ms,
             // Per-viewer flags attached by the controller; default false.
             'is_my_text' => $this->is_my_text ?? false,
             'should_show_blur' => $this->should_show_blur ?? false,
