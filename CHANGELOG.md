@@ -4,6 +4,69 @@ All notable user-facing and operational changes to Reacti (app + backend),
 newest first. Versions follow the app's `pubspec.yaml` marketing version.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.10.0] - Prepared 2026-12-10
+
+**Theme: friends, notifications and the reaction moment, in a new look.**
+App release for iPhone (App Store) and Android (Play closed test). Build
+**1.10.0+26**. Everything in it is in staging TestFlight build **1244**
+(2026-12-10); the steps before it were looked at on builds 1233 to 1243. On
+Android all of it has run in the testing lab's emulator only, never on a real
+phone.
+
+**Order: server first, as with 1.9.0.** The new app calls endpoints the
+production server does not have yet (online and last seen, emoji, mute, the
+friend profile, @name changes). The server stays safe for the apps already
+out (1.8.3 and 1.9.0): response shapes they read are unchanged (the
+Backwards Compatibility check), and five new database changes only add.
+
+> **App Privacy declaration:** to be checked by Achia before the App Store
+> submission. New in this version: "online" and "last seen" (when the app was
+> last open, shown to friends, can be switched off). Usage Data is already
+> declared for analytics; this adds the purpose "App Functionality".
+
+### Added
+- **A new look:** calm black with lime, a light mode that reads well, a
+  WhatsApp-style chat screen, a finer sealed card (#617, #618, #619, #620,
+  #622).
+- **Friend profile:** tap a friend to see the two of you: friends since,
+  groups in common, Message, Mute, Block or report (#623, #629, #630).
+- **Notifications and seen like WhatsApp:** delivered and read ticks, "Read
+  by" and "Delivered to" in groups, the unread line, mark as unread, mute for
+  8 hours, 1 week or always, a Notifications page, pushes that name what
+  happened, pushes for friend requests, accepted requests and being added to
+  a group, online, last seen and typing (#626).
+- **The reaction moment:** a reaction you received plays by itself, muted, in
+  a loop; a tap plays it with sound, and only that counts as watched. Emoji
+  reactions on messages (#627).
+- **Grow the circle:** an invite survives the install, your own @name (one
+  change in 14 days), My QR code, a calmer first run (#628).
+- **Sealed media opens at the tap:** the one-timer's full screen opens at
+  once and stays dark until the server confirms, the camera is ready, and the
+  countdown circle is gone (#632).
+- **Chats open at the tap,** a chat already visited shows its messages at
+  once, photos lose the slow fade (#633).
+
+### Changed
+- **Only friends can message each other.** The server refuses a send between
+  people who are not friends, and a chat with someone who is no longer a
+  friend becomes read-only (#624).
+- A group's Media tab no longer lists sealed media the viewer has not opened
+  (#624).
+- A group reaction notifies only the author of the message (#626).
+- The server answers a send, and a mark-viewed, before it notifies the other
+  side (#632, #633).
+
+### Removed
+- The "How Reacti uses your camera" page in Settings (#631).
+
+### Operations
+- Five database changes, all additive: presence on users, chat settings and
+  notification preferences, message emojis, username changes, and the mute
+  time as a date-time.
+- No new server settings.
+- Android release bundles upload to the Play closed test by themselves when
+  run from main (#616); first real use is this release.
+
 ## [1.9.0] - Prepared 2026-12-01
 
 **Theme: one-time media.** A photo or video that can be opened once and is
