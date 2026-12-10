@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-10T08:09:05Z",
+  "generatedAt": "2026-12-10T08:33:49Z",
   "runs": [
     {
-      "id": 48501889348,
+      "id": 48505738365,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-10T08:33:33Z",
+      "updatedAt": "2026-12-10T08:33:39Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48505738365",
+      "durationSec": 6
+    },
+    {
+      "id": 48504477425,
+      "name": "iOS Staging to TestFlight",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
+      "displayTitle": "iOS Staging to TestFlight",
+      "createdAt": "2026-12-10T08:25:32Z",
+      "updatedAt": "2026-12-10T08:25:36Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48504477425",
+      "durationSec": 4
+    },
+    {
+      "id": 48501919296,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "f6f5952c033dec829ccd4c56311e91d316db6331",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-10T08:09:08Z",
+      "updatedAt": "2026-12-10T08:09:30Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48501919296",
+      "durationSec": 22
+    },
+    {
+      "id": 48501889348,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-10T08:08:56Z",
-      "updatedAt": "2026-12-10T08:08:59Z",
+      "updatedAt": "2026-12-10T08:09:09Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48501889348",
-      "durationSec": 3
+      "durationSec": 13
     },
     {
       "id": 48501715755,
@@ -95,15 +134,15 @@
     {
       "id": 48501544098,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
       "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
       "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:06:59Z",
+      "updatedAt": "2026-12-10T08:33:29Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48501544098",
-      "durationSec": 18
+      "durationSec": 1608
     },
     {
       "id": 48501544081,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-09T17:59:17Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48368311990",
       "durationSec": 1
-    },
-    {
-      "id": 48354414263,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "b5dc1b0f7765efa267a4dd88579026c315918549",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-09T16:51:51Z",
-      "updatedAt": "2026-12-09T16:52:26Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48354414263",
-      "durationSec": 35
-    },
-    {
-      "id": 48354372312,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-09T16:51:40Z",
-      "updatedAt": "2026-12-09T16:51:52Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48354372312",
-      "durationSec": 12
-    },
-    {
-      "id": 48347974071,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "f62ec64ff1ad1e0aad02b93129784fc7ff48b103",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-09T16:21:27Z",
-      "updatedAt": "2026-12-09T16:22:02Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48347974071",
-      "durationSec": 35
     }
   ]
 }
