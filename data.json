@@ -1,6 +1,32 @@
 {
-  "generatedAt": "2026-12-10T13:13:48Z",
+  "generatedAt": "2026-12-10T13:19:00Z",
   "runs": [
+    {
+      "id": 48554882454,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "6f6de0e3758f59863d1afccb8fa3a8d3ef12df19",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-10T13:18:53Z",
+      "updatedAt": "2026-12-10T13:18:56Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48554882454",
+      "durationSec": 3
+    },
+    {
+      "id": 48553958466,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "64b1c675da9658786f4e1db17b9f377c0a4e208d",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-10T13:13:52Z",
+      "updatedAt": "2026-12-10T13:14:18Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48553958466",
+      "durationSec": 26
+    },
     {
       "id": 48553932644,
       "name": "Testing lab retry",
@@ -17,15 +43,15 @@
     {
       "id": 48553929061,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "6f6de0e3758f59863d1afccb8fa3a8d3ef12df19",
       "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-10T13:13:41Z",
-      "updatedAt": "2026-12-10T13:13:44Z",
+      "updatedAt": "2026-12-10T13:13:52Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48553929061",
-      "durationSec": 3
+      "durationSec": 11
     },
     {
       "id": 48553589208,
@@ -95,15 +121,15 @@
     {
       "id": 48553589010,
       "name": "Testing lab",
-      "status": "in_progress",
+      "status": "queued",
       "conclusion": "",
       "headBranch": "feat/watch-together",
       "headSha": "077c25b68b1fe37cf7b58d298527f2d73266786d",
       "displayTitle": "feat(chat): watch together, the media beside its reaction (step 1, switched off)",
       "createdAt": "2026-12-10T13:11:52Z",
-      "updatedAt": "2026-12-10T13:13:42Z",
+      "updatedAt": "2026-12-10T13:13:55Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48553589010",
-      "durationSec": 110
+      "durationSec": 123
     },
     {
       "id": 48551846178,
@@ -459,15 +485,15 @@
     {
       "id": 48550113841,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "feat/watch-together",
       "headSha": "d88ec58fe66ef3483f68471905e6a4992f5ae2d4",
       "displayTitle": "feat(chat): watch together, the media beside its reaction (step 1, switched off)",
       "createdAt": "2026-12-10T12:52:21Z",
-      "updatedAt": "2026-12-10T13:06:46Z",
+      "updatedAt": "2026-12-10T13:18:50Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48550113841",
-      "durationSec": 865
+      "durationSec": 1589
     },
     {
       "id": 48550113781,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-10T08:08:09Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48501715755",
       "durationSec": 22
-    },
-    {
-      "id": 48501587966,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "c1db56374d9b6c026248a7027609ac431c818598",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-10T08:06:58Z",
-      "updatedAt": "2026-12-10T08:07:23Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48501587966",
-      "durationSec": 25
-    },
-    {
-      "id": 48501544251,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
-      "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
-      "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:07:00Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48501544251",
-      "durationSec": 19
     }
   ]
 }
