@@ -105,10 +105,17 @@ run_journey() {
   adb uninstall "$pkg" > /dev/null 2>&1 || true
   grant_after_install &
   local granter=$!
+  # Start the phone's own log empty, so a failed journey's copy holds only it.
+  adb logcat -c > /dev/null 2>&1 || true
   (cd app && flutter test "$1" -d emulator-5554 --reporter expanded \
     "${E2E_DEFINES[@]}") | serve_host_requests
   local status=${PIPESTATUS[0]}
   kill "$granter" 2> /dev/null || true
+  # Why a video would not play or the camera would not start is only in the
+  # phone's log: keep it beside the screenshots when a journey fails.
+  if [ "$status" -ne 0 ]; then
+    adb logcat -d -t 6000 > "lab-shots/$(basename "$1" _test.dart)-logcat.txt" 2> /dev/null || true
+  fi
   return "$status"
 }
 
