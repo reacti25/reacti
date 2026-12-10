@@ -1,83 +1,122 @@
 {
-  "generatedAt": "2026-12-10T08:06:55Z",
+  "generatedAt": "2026-12-10T08:09:05Z",
   "runs": [
     {
-      "id": 48501544251,
+      "id": 48501889348,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-10T08:08:56Z",
+      "updatedAt": "2026-12-10T08:08:59Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48501889348",
+      "durationSec": 3
+    },
+    {
+      "id": 48501715755,
+      "name": "Post-deploy Smoke Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-10T08:07:47Z",
+      "updatedAt": "2026-12-10T08:08:09Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48501715755",
+      "durationSec": 22
+    },
+    {
+      "id": 48501587966,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "c1db56374d9b6c026248a7027609ac431c818598",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-10T08:06:58Z",
+      "updatedAt": "2026-12-10T08:07:23Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48501587966",
+      "durationSec": 25
+    },
+    {
+      "id": 48501544251,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
       "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
       "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:06:45Z",
+      "updatedAt": "2026-12-10T08:07:00Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48501544251",
-      "durationSec": 4
+      "durationSec": 19
     },
     {
       "id": 48501544177,
       "name": "Backwards Compatibility",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
       "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
       "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:06:44Z",
+      "updatedAt": "2026-12-10T08:06:57Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48501544177",
-      "durationSec": 3
+      "durationSec": 16
     },
     {
       "id": 48501544162,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
       "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
       "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:06:44Z",
+      "updatedAt": "2026-12-10T08:08:53Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48501544162",
-      "durationSec": 3
+      "durationSec": 132
     },
     {
       "id": 48501544103,
       "name": "Testing lab",
-      "status": "queued",
-      "conclusion": "",
-      "headBranch": "develop",
-      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
-      "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
-      "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:06:48Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48501544103",
-      "durationSec": 7
-    },
-    {
-      "id": 48501544098,
-      "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
-      "headBranch": "develop",
-      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
-      "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
-      "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:06:41Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48501544098",
-      "durationSec": 0
-    },
-    {
-      "id": 48501544081,
-      "name": "Staging Deploy",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
       "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
       "createdAt": "2026-12-10T08:06:41Z",
-      "updatedAt": "2026-12-10T08:06:44Z",
+      "updatedAt": "2026-12-10T08:06:54Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48501544103",
+      "durationSec": 13
+    },
+    {
+      "id": 48501544098,
+      "name": "Flutter CI",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
+      "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
+      "createdAt": "2026-12-10T08:06:41Z",
+      "updatedAt": "2026-12-10T08:06:59Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48501544098",
+      "durationSec": 18
+    },
+    {
+      "id": 48501544081,
+      "name": "Staging Deploy",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "ebc38858f72367d7d3cba123c0d4b4c82100a9d8",
+      "displayTitle": "feat(chat): chats open at the tap, remembered pages, sends answer fir…",
+      "createdAt": "2026-12-10T08:06:41Z",
+      "updatedAt": "2026-12-10T08:07:44Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48501544081",
-      "durationSec": 3
+      "durationSec": 63
     },
     {
       "id": 48460825229,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-09T16:22:02Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48347974071",
       "durationSec": 35
-    },
-    {
-      "id": 48347920541,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "a7f243aec24c9a998ee67c8a2a0338c9eaad3c66",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-09T16:21:11Z",
-      "updatedAt": "2026-12-09T16:21:25Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48347920541",
-      "durationSec": 14
-    },
-    {
-      "id": 48347519685,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/instant-open",
-      "headSha": "e0771c9a002ab2dd58c8118bee3030a24cdfd7e5",
-      "displayTitle": "feat(chat): sealed media opens at the tap, camera ready, no countdown",
-      "createdAt": "2026-12-09T16:19:19Z",
-      "updatedAt": "2026-12-09T16:20:06Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48347519685",
-      "durationSec": 47
-    },
-    {
-      "id": 48347519627,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/instant-open",
-      "headSha": "e0771c9a002ab2dd58c8118bee3030a24cdfd7e5",
-      "displayTitle": "feat(chat): sealed media opens at the tap, camera ready, no countdown",
-      "createdAt": "2026-12-09T16:19:19Z",
-      "updatedAt": "2026-12-09T16:51:35Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48347519627",
-      "durationSec": 1936
     }
   ]
 }
