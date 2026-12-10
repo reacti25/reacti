@@ -6,7 +6,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/constants/app_constants.dart';
-import 'package:reacti_app/features/chat/logic/reaction_media_offset.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/watch_together_screen.dart';
 import 'package:reacti_app/helpers/di.dart';
@@ -108,7 +107,6 @@ void main() {
     await appData.write(kKeyUserId, 5);
     FeatureFlags.debugInstance = FeatureFlags.withSource(_FlagSource(true));
     realPlatform = installFakeVideoPlayerPlatform();
-    measuredReactionOffsets.clear();
   });
 
   tearDown(() {
@@ -150,13 +148,6 @@ void main() {
       expect(pair.mediaLabel, isNull);
       expect(pair.mediaIsVideo, isFalse);
       expect(pair.viewerIsReactor, isTrue);
-    });
-
-    test('my own fresh reaction uses the offset measured on this phone', () {
-      measuredReactionOffsets[7] = -120;
-
-      expect(_pairFor(mine: true)!.offsetMs, -120);
-      expect(_pairFor(mine: false)!.offsetMs, isNull);
     });
 
     test('it is hidden while the flag is off', () {

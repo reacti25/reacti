@@ -753,9 +753,6 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     unawaited(closed);
 
     final mediaOffsetMs = _measuredMediaOffsetMs(isVideo: isVideo);
-    if (mediaOffsetMs != null) {
-      measuredReactionOffsets[messageId] = mediaOffsetMs;
-    }
 
     // Temporary id for the optimistic local reaction entry.
     final tempId = DateTime.now().millisecondsSinceEpoch;

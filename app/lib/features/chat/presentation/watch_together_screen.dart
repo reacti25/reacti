@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:video_player/video_player.dart';
@@ -13,7 +14,6 @@ import '../../../helpers/feature_flags.dart';
 import '../../../helpers/video_controller_cache.dart';
 import '../../../theme/app_theme.dart';
 import '../logic/pair_timeline.dart';
-import '../logic/reaction_media_offset.dart';
 import 'media_seal.dart';
 
 /// One media and the reaction to it, as "Watch together" needs them.
@@ -70,7 +70,9 @@ class WatchTogetherPair {
   /// `watch_together` flag is on, the message is a reaction that is neither
   /// one-time, still [sealed] for the viewer nor still uploading ([isLocal]),
   /// and both files are on the server and open to the viewer: an original
-  /// that was deleted, erased or is still sealed has no usable file.
+  /// that was deleted, erased or is still sealed has no usable file. The
+  /// viewer's own fresh reaction is a local file until the chat reloads from
+  /// the server, a moment after the upload; the button appears then.
   ///
   /// [mine] says the viewer recorded this reaction; [reactorName] is the
   /// friend's first name otherwise.
@@ -102,9 +104,7 @@ class WatchTogetherPair {
       reactionLabel: mine ? 'You' : (name.isEmpty ? 'Reaction' : name),
       mediaLabel:
           original.senderId == appData.read(kKeyUserId) ? 'You sent' : null,
-      // My own fresh reaction is a local copy without the server's number.
-      offsetMs:
-          mediaOffsetMs ?? (mine ? measuredReactionOffsets[original.id] : null),
+      offsetMs: mediaOffsetMs,
       isGroup: isGroup,
       viewerIsReactor: mine,
     );
@@ -160,10 +160,13 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   /// How often the two players are compared.
   static const Duration _syncEvery = Duration(milliseconds: 250);
 
-  /// Both players may sound at once (Android pauses one of two otherwise).
-  static final VideoPlayerOptions _together = VideoPlayerOptions(
-    mixWithOthers: true,
-  );
+  /// Lets both players run at once on Android, which otherwise pauses one of
+  /// two. iPhone needs nothing, and its audio settings, which the silent
+  /// recording depends on, are left alone.
+  static final VideoPlayerOptions? _together =
+      defaultTargetPlatform == TargetPlatform.android
+          ? VideoPlayerOptions(mixWithOthers: true)
+          : null;
 
   late VideoPlayerController _reaction;
   VideoPlayerController? _media;

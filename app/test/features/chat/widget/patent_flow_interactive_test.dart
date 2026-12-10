@@ -37,7 +37,6 @@ import 'package:reacti_app/features/chat/data/pending_reactions.dart';
 import 'package:reacti_app/features/chat/data/reaction_recorder/recorder.dart';
 import 'package:reacti_app/features/chat/data/rx_send_message/rx.dart';
 import 'package:reacti_app/features/chat/data/rx_view_inbox_image/rx.dart';
-import 'package:reacti_app/features/chat/logic/reaction_media_offset.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/helpers/call_status.dart';
@@ -392,7 +391,6 @@ void main() {
     expect(fakeSend.lastType, 'reaction');
     expect(fakeSend.lastMediaOffsetMs, isNotNull);
     expect(fakeSend.lastMediaOffsetMs, lessThanOrEqualTo(0));
-    expect(measuredReactionOffsets[7], fakeSend.lastMediaOffsetMs);
   });
 
   testWidgets('a recorder that cannot tell when it started sends no offset', (

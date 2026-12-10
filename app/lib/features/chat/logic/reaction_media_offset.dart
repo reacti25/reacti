@@ -100,12 +100,3 @@ class VideoReadingProbe {
   /// Stops watching. Safe to call more than once.
   void dispose() => _controller.removeListener(_onTick);
 }
-
-/// Offsets this run of the app measured, by the id of the media reacted to.
-///
-/// The viewer's own fresh reaction is shown from a local copy that has no
-/// server fields yet, so "watch together" looks its offset up here.
-///
-/// ponytail: memory only, gone on restart; by then the chat has been loaded
-/// from the server, which returns the number.
-final Map<int, int> measuredReactionOffsets = {};
