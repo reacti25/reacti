@@ -46,6 +46,13 @@ final class Events {
   /// The viewer opened "Watch together" on a reaction (metadata only).
   static const String watchTogetherOpened = 'watch_together_opened';
 
+  /// The clip of a media beside its reaction was made, or could not be
+  /// (metadata only: how long it took and why it failed, never the clip).
+  static const String clipMade = 'clip_made';
+
+  /// A clip went out: into a Reacti chat, the phone's share list, or Photos.
+  static const String clipShared = 'clip_shared';
+
   // One-time ("view once") media: the three steps the apps see. The server
   // closes the funnel with its own `one_time_erased`.
   static const String oneTimeSent = 'one_time_sent';
@@ -185,6 +192,8 @@ final class Events {
     reactionSent,
     reactionViewed,
     watchTogetherOpened,
+    clipMade,
+    clipShared,
     oneTimeSent,
     oneTimeOpened,
     oneTimeReactionWatched,
@@ -256,6 +265,16 @@ final class Props {
 
   /// Whether the reaction carried its measured `media_offset_ms`.
   static const String exactTiming = 'exact_timing';
+
+  /// Where a clip went: `reacti`, `system` (the phone's share list) or `save`.
+  static const String shareTarget = 'share_target';
+
+  /// Whether a clip shared to another app carried the invite line.
+  static const String inviteLine = 'invite_line';
+
+  /// Which app the phone's share list handed the clip to, as iPhone names
+  /// it (an app identifier, never a person or a chat).
+  static const String shareApp = 'share_app';
   static const String deliveryMs = 'delivery_ms';
   static const String coldStartMs = 'cold_start_ms';
   static const String isColdStart = 'is_cold_start';
@@ -513,6 +532,19 @@ const Map<String, Set<String>> eventAllowlist = {
     Props.mediaKind,
     Props.viewerRole,
     Props.exactTiming,
+  },
+  Events.clipMade: {
+    Props.scope,
+    Props.mediaKind,
+    Props.elapsedMs,
+    Props.result,
+    Props.failureReason,
+  },
+  Events.clipShared: {
+    Props.scope,
+    Props.shareTarget,
+    Props.inviteLine,
+    Props.shareApp,
   },
   Events.mediaTimeline: {
     Props.scope,

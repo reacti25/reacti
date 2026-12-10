@@ -12,6 +12,9 @@ import UIKit
   private var secureField: UITextField?
   private weak var appLayerHome: CALayer?
 
+  /// Makes the shared clip of a media and its reaction (ClipMaker.swift).
+  private var clipMaker: ClipMaker?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -28,6 +31,9 @@ import UIKit
           guard call.method == "isInCall" else { return result(FlutterMethodNotImplemented) }
           result(self?.callObserver.calls.contains { !$0.hasEnded } ?? false)
         }
+    }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReactiClipMaker") {
+      clipMaker = ClipMaker(messenger: registrar.messenger())
     }
     // One-time media (lib/helpers/secure_screen.dart): kept out of screenshots
     // and screen recordings while open (setSecure), and every screenshot is

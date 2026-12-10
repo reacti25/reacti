@@ -42,6 +42,8 @@
 	<string>Sync your contacts to find and message active users in the app</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>This app requires access to your microphone to record audio while capturing video reactions.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Save a clip of a photo or video and the reaction to it to your Photos</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Access photos to set profile pictures, group images, and send media through chat</string>
 	<key>UIApplicationSceneManifest</key>
