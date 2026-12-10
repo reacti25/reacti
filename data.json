@@ -1,44 +1,70 @@
 {
-  "generatedAt": "2026-12-10T15:59:52Z",
+  "generatedAt": "2026-12-10T16:01:30Z",
   "runs": [
+    {
+      "id": 48587424604,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "6f6de0e3758f59863d1afccb8fa3a8d3ef12df19",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-10T16:01:20Z",
+      "updatedAt": "2026-12-10T16:01:24Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48587424604",
+      "durationSec": 4
+    },
+    {
+      "id": 48587113052,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "99a4de8c84cdd9196475fc729308fe31ff9ff59b",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-10T15:59:55Z",
+      "updatedAt": "2026-12-10T16:00:29Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/48587113052",
+      "durationSec": 34
+    },
     {
       "id": 48587063256,
       "name": "Backend Deploy",
-      "status": "waiting",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "main",
       "headSha": "037faae9be79626e0b2a25535bc63a783ddc9ba9",
       "displayTitle": "Merge pull request #636 from reacti25/develop",
       "createdAt": "2026-12-10T15:59:41Z",
-      "updatedAt": "2026-12-10T15:59:44Z",
+      "updatedAt": "2026-12-10T16:01:23Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48587063256",
-      "durationSec": 3
+      "durationSec": 102
     },
     {
       "id": 48587062639,
       "name": "Backend CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "main",
       "headSha": "037faae9be79626e0b2a25535bc63a783ddc9ba9",
       "displayTitle": "Merge pull request #636 from reacti25/develop",
       "createdAt": "2026-12-10T15:59:41Z",
-      "updatedAt": "2026-12-10T15:59:41Z",
+      "updatedAt": "2026-12-10T16:01:15Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48587062639",
-      "durationSec": 0
+      "durationSec": 94
     },
     {
       "id": 48587062393,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "main",
       "headSha": "037faae9be79626e0b2a25535bc63a783ddc9ba9",
       "displayTitle": "Merge pull request #636 from reacti25/develop",
       "createdAt": "2026-12-10T15:59:41Z",
-      "updatedAt": "2026-12-10T15:59:46Z",
+      "updatedAt": "2026-12-10T15:59:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48587062393",
-      "durationSec": 5
+      "durationSec": 17
     },
     {
       "id": 48587062381,
@@ -56,15 +82,15 @@
     {
       "id": 48587062375,
       "name": "Testing lab",
-      "status": "in_progress",
+      "status": "queued",
       "conclusion": "",
       "headBranch": "main",
       "headSha": "037faae9be79626e0b2a25535bc63a783ddc9ba9",
       "displayTitle": "Merge pull request #636 from reacti25/develop",
       "createdAt": "2026-12-10T15:59:41Z",
-      "updatedAt": "2026-12-10T15:59:45Z",
+      "updatedAt": "2026-12-10T15:59:57Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48587062375",
-      "durationSec": 4
+      "durationSec": 16
     },
     {
       "id": 48586969463,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-10T13:19:05Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48554882454",
       "durationSec": 12
-    },
-    {
-      "id": 48553958466,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "64b1c675da9658786f4e1db17b9f377c0a4e208d",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-10T13:13:52Z",
-      "updatedAt": "2026-12-10T13:14:18Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48553958466",
-      "durationSec": 26
-    },
-    {
-      "id": 48553932644,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "6f6de0e3758f59863d1afccb8fa3a8d3ef12df19",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-10T13:13:43Z",
-      "updatedAt": "2026-12-10T13:13:45Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48553932644",
-      "durationSec": 2
     }
   ]
 }
