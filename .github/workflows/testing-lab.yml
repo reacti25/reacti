@@ -78,6 +78,10 @@ jobs:
         with:
           php-version: '8.3'
           extensions: bcmath, ctype, curl, dom, fileinfo, intl, json, mbstring, pdo, pdo_sqlite, gd, exif, openssl, tokenizer, xml
+          # PHP's own default refuses an upload over 2 MB; the real server
+          # takes media up to 50 MB (the send requests' own limit), and a
+          # shared clip is a few MB.
+          ini-values: upload_max_filesize=64M, post_max_size=64M
           coverage: none
           tools: composer:v2
 
@@ -175,6 +179,10 @@ jobs:
         with:
           php-version: '8.3'
           extensions: bcmath, ctype, curl, dom, fileinfo, intl, json, mbstring, pdo, pdo_sqlite, gd, exif, openssl, tokenizer, xml
+          # PHP's own default refuses an upload over 2 MB; the real server
+          # takes media up to 50 MB (the send requests' own limit), and a
+          # shared clip is a few MB.
+          ini-values: upload_max_filesize=64M, post_max_size=64M
           coverage: none
           tools: composer:v2
 
@@ -252,6 +260,14 @@ jobs:
         if: always()
         run: xcrun simctl io "${{ steps.sim.outputs.udid }}" screenshot lab-ios.png || true
 
+      # When the app dies in the middle of a journey ("did not complete"), the
+      # only place that says why is the Mac's crash report for it.
+      - name: Collect the app's crash reports
+        if: always()
+        run: |
+          mkdir -p lab-crashes
+          cp ~/Library/Logs/DiagnosticReports/Runner*.ips lab-crashes/ 2> /dev/null || true
+
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -259,6 +275,7 @@ jobs:
           path: |
             lab-ios.png
             lab-shots/
+            lab-crashes/
             e2e-*.log
             backend/storage/logs/*.log
           if-no-files-found: warn
