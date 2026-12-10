@@ -24,6 +24,7 @@ use Illuminate\Support\Collection;
  * @property bool $one_time Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped Chat model.
+ * @property int|null $media_offset_ms Proxied from the wrapped Chat model.
  *
  * @method string|null mediaUrl() Proxied from the wrapped Chat model.
  */

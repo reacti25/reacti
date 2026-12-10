@@ -37,6 +37,7 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped GroupMessage model.
  * @property int|null $one_time_reacted Proxied from the wrapped GroupMessage model.
  * @property int|null $one_time_recipients Proxied from the wrapped GroupMessage model.
+ * @property int|null $media_offset_ms Proxied from the wrapped GroupMessage model.
  */
 class MessageResource extends JsonResource
 {

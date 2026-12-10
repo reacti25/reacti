@@ -17,11 +17,20 @@ How it goes live (staging first, golden rule 5):
 
 To confirm before publishing:
 
-- [ ] The old realtime server at Amazon: is it switched off yet? If yes,
-      delete the Amazon line in section 6.
+- [ ] The Amazon line in section 6 stays for now. It is not about our own
+      servers (all on Hostinger; our move to Amazon has not happened). It is
+      the first developers' server (`climbiq-goonclimbers.com`, hosted at
+      Amazon in the United States), which app versions before 1.8.1 still
+      listen to for live messages. Delete the line once production stops
+      sending there (`BROADCAST_FANOUT` without `reverb_legacy`). When our own
+      move to Amazon happens, section 6 is updated again.
+- [x] Contact email: `reacti.ai25@gmail.com` is the right one (Achia,
+      2026-12-10).
 - [ ] The web page footer shows `support@reacti-app.com`
-      (`backend/resources/views/privacy-policy.blade.php`), but the policy says
-      `reacti.ai25@gmail.com`. Which one is right? Both places must match.
+      (`backend/resources/views/privacy-policy.blade.php`). Achia said to leave
+      it, in case it was meant as the support address. Checked 2026-12-10: the
+      domain `reacti-app.com` does not exist, so mail to it cannot arrive.
+      Proposed: show `reacti.ai25@gmail.com` there too. Waits for her yes.
 - [ ] Watch together and the shared clip are turned on for everyone only after
       this text is live (plan decision 6).
 
