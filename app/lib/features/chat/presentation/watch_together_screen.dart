@@ -134,13 +134,18 @@ class WatchTogetherScreen extends StatefulWidget {
   final WatchTogetherPair pair;
 
   /// Opens the screen for [pair] over the chat.
-  static Future<void> open(BuildContext context, WatchTogetherPair pair) =>
-      Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          fullscreenDialog: true,
-          builder: (_) => WatchTogetherScreen(pair: pair),
-        ),
-      );
+  static Future<void> open(BuildContext context, WatchTogetherPair pair) {
+    // The chat lets one video play at a time; this screen plays its own two.
+    // Paused here, on the tap, and not while the screen builds: a pause tells
+    // the chat's players to redraw, which Flutter refuses in mid-build.
+    VideoControllerCache.pauseAllOtherVideos('');
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => WatchTogetherScreen(pair: pair),
+      ),
+    );
+  }
 
   @override
   State<WatchTogetherScreen> createState() => _WatchTogetherScreenState();
@@ -190,8 +195,6 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   @override
   void initState() {
     super.initState();
-    // The chat lets one video play at a time; this screen plays its own two.
-    VideoControllerCache.pauseAllOtherVideos('');
     _trackOpened();
     _load();
   }

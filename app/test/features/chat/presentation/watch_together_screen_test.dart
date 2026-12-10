@@ -10,6 +10,7 @@ import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/watch_together_screen.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/feature_flags.dart';
+import 'package:reacti_app/helpers/video_controller_cache.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import '../../../support/fake_video_player_platform.dart';
@@ -216,6 +217,61 @@ void main() {
       expect(platform.mixSettings, [true, true, false]);
 
       await _close(tester);
+    });
+
+    testWidgets('opening pauses a chat video that is playing, without '
+        'redrawing the chat in mid-build', (tester) async {
+      const chatVideo = 'https://reacti.test/chat-video.mp4';
+      final chatPlayer =
+          VideoControllerCache.getFlickManager(
+            chatVideo,
+          ).flickVideoManager!.videoPlayerController!;
+
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder:
+              (_, _) => MaterialApp(
+                home: Builder(
+                  builder:
+                      (context) => Column(
+                        children: [
+                          // Stands in for the chat's bubble: it redraws
+                          // whenever its player changes.
+                          ListenableBuilder(
+                            listenable: chatPlayer,
+                            builder: (_, _) => const SizedBox.shrink(),
+                          ),
+                          TextButton(
+                            onPressed:
+                                () => WatchTogetherScreen.open(
+                                  context,
+                                  _pairFor()!,
+                                ),
+                            child: const Text('open'),
+                          ),
+                        ],
+                      ),
+                ),
+              ),
+        ),
+      );
+      await tester.pump();
+      await chatPlayer.play();
+      expect(chatPlayer.value.isPlaying, isTrue);
+
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(chatPlayer.value.isPlaying, isFalse);
+
+      await _close(tester);
+      // The chat's player keeps a few seconds' timer of its own: close it
+      // and let that run out before the test ends.
+      VideoControllerCache.clear();
+      await tester.pump(const Duration(seconds: 6));
     });
 
     testWidgets('wide media sits above the face', (tester) async {
