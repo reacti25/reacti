@@ -89,6 +89,10 @@ Route::get('/i/{code}', function (string $code, InviteService $invites) {
     // the page needs no analytics script, no cookie and no consent banner for
     // people who have not even installed the app.
     $invites->recordFunnelStep($code, 'opened');
+    // A link that went out under a shared clip says so (`?s=clip`).
+    if (request()->query('s') === 'clip') {
+        $invites->recordFunnelStep($code, 'clip_opened');
+    }
 
     // Android visitors get the Play button once a Play link is configured;
     // until then everyone gets the App Store, as before.

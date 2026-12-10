@@ -62,12 +62,15 @@ class InviteService
      * a bad code is a typo or a probe, not an error worth reporting.
      *
      * @param  string  $code  The invite code from the URL.
-     * @param  string  $step  One of `opened`, `demo_completed`, `store_clicked`.
+     * @param  string  $step  One of `opened`, `clip_opened` (the open came
+     *                        from a shared clip's link), `demo_completed`,
+     *                        `store_clicked`.
      */
     public function recordFunnelStep(string $code, string $step): void
     {
         $column = match ($step) {
             'opened' => 'opened_count',
+            'clip_opened' => 'clip_opened_count',
             'demo_completed' => 'demo_completed_count',
             'store_clicked' => 'store_clicked_count',
             default => null,
