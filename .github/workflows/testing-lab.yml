@@ -155,17 +155,19 @@ jobs:
     runs-on: xcode-27
     timeout-minutes: 120
     # As Android, without call_guard and invite_link (no calls or associated
-    # domains on a simulator).
+    # domains on a simulator). watch_together sits in the device shard here:
+    # every journey costs a build of some minutes on a Mac, the chat shard is
+    # already the longest, and the device shard has the two journeys fewer.
     strategy:
       fail-fast: false
       matrix:
         include:
           - shard: chat
-            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts watch_together
+            journeys: signup patent_loop one_time_media one_time_screenshot chat_journey message_actions media_send read_receipts
           - shard: people
             journeys: notification_tap profile_settings friends contacts social groups group_media_send group_one_time
           - shard: device
-            journeys: screens first_run account camera_refused offline app_lock
+            journeys: screens first_run account camera_refused watch_together offline app_lock
     steps:
       - uses: actions/checkout@v4
 
