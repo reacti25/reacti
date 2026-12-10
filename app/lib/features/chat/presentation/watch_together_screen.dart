@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:video_player/video_player.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import '../../../analytics/analytics_locator.dart';
 import '../../../analytics/events.dart';
@@ -263,6 +264,13 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     } catch (_) {
       if (mounted) setState(() => _failed = true);
       return;
+    } finally {
+      // On Android that option is one setting for the whole app, applied to
+      // every player made after it: put it back, or the chat's later videos
+      // would play over other apps' sound.
+      if (_together != null) {
+        await VideoPlayerPlatform.instance.setMixWithOthers(false);
+      }
     }
     if (!mounted) return;
     _timeline = PairTimeline(

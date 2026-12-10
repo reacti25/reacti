@@ -34,6 +34,13 @@ class _SizedVideoPlatform extends FakeVideoPlayerPlatform {
 
   final Size size;
 
+  /// Every value the app-wide "mix with others" setting was given, in order.
+  final List<bool> mixSettings = [];
+
+  @override
+  Future<void> setMixWithOthers(bool mixWithOthers) async =>
+      mixSettings.add(mixWithOthers);
+
   @override
   Stream<VideoEvent> videoEventsFor(int playerId) => Stream<VideoEvent>.value(
     VideoEvent(
@@ -194,6 +201,19 @@ void main() {
       expect(media.dy, face.dy);
       expect(find.text('You sent'), findsOneWidget);
       expect(find.text('Maya'), findsOneWidget);
+
+      await _close(tester);
+    });
+
+    testWidgets('on Android both players may run at once, and the app-wide '
+        'setting is put back for the chat', (tester) async {
+      // The test host counts as Android.
+      final platform = _SizedVideoPlatform(const Size(9, 16));
+      VideoPlayerPlatform.instance = platform;
+
+      await _open(tester, _pairFor()!);
+
+      expect(platform.mixSettings, [true, true, false]);
 
       await _close(tester);
     });
