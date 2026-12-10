@@ -3,10 +3,13 @@
 namespace App\Services;
 
 use App\Http\Controllers\Api\User\UserController;
+use App\Models\Friend;
+use App\Models\Group;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -15,9 +18,9 @@ use Illuminate\Support\Facades\DB;
  *
  * Extracted from {@see UserController} so the
  * controller only validates input and shapes responses. These methods have
- * no expected business-rule failures of their own — the "User not found"
- * case in {@see self::userDetais()} is returned to the controller as a null
- * lookup so the controller can reproduce its pre-existing HTTP-200 envelope.
+ * no expected business-rule failures of their own; a missing or blocked
+ * profile in {@see self::profileFor()} comes back as null and the
+ * controller answers 404.
  */
 class UserService
 {
@@ -38,17 +41,57 @@ class UserService
     public const MAX_USERNAME_RESULTS = 20;
 
     /**
-     * Look up a single user's public profile by id.
-     *
-     * Returns `null` when the user does not exist; the controller maps
-     * that to its (quirky) HTTP-200 "User not found." response.
-     *
-     * @param  int  $id  The user id to fetch.
-     * @return User|null The user, or null when no row matches.
+     * @param  BlockService  $blocks  Answers "has either side blocked the other".
      */
-    public function userDetais($id): ?User
+    public function __construct(
+        private readonly BlockService $blocks,
+        private readonly ChatSettingsService $chatSettings,
+    ) {}
+
+    /**
+     * What the friend profile says about the two of you: since when you are
+     * friends (null when Reacti does not know, or you are not), the groups
+     * you share, and whether you muted the chat.
+     *
+     * @return array{friends_since: string|null, common_groups: array<int, array{id: int, name: string}>, muted: bool}
+     */
+    public function between(User $viewer, User $other): array
     {
-        return User::find($id);
+        $since = Friend::where('user_id', $viewer->id)->where('friend_id', $other->id)->value('became_friends_at')
+            ?? Friend::where('user_id', $other->id)->where('friend_id', $viewer->id)->value('became_friends_at');
+        $groups = Group::whereHas('members', fn ($q) => $q->where('user_id', $viewer->id))
+            ->whereHas('members', fn ($q) => $q->where('user_id', $other->id))
+            ->orderBy('name')
+            ->get(['id', 'name'])
+            ->map(fn ($g) => ['id' => (int) $g->id, 'name' => (string) $g->name])
+            ->all();
+
+        return [
+            'friends_since' => $since ? Carbon::parse($since)->toIso8601String() : null,
+            'common_groups' => $groups,
+            'muted' => $this->chatSettings->isMuted($viewer->id, 'single', $other->id),
+        ];
+    }
+
+    /**
+     * Look up the user whose profile $viewer wants to see.
+     *
+     * A block in either direction hides the profile as if the user did not
+     * exist, the way WhatsApp stops showing your photo and About to someone
+     * you blocked.
+     *
+     * @param  User  $viewer  The signed-in user asking.
+     * @param  int  $id  The user id to fetch.
+     * @return User|null The user, or null when missing or blocked.
+     */
+    public function profileFor(User $viewer, int $id): ?User
+    {
+        $user = User::find($id);
+        if (! $user || $this->blocks->blockExistsBetween($viewer->id, $user->id)) {
+            return null;
+        }
+
+        return $user;
     }
 
     /**

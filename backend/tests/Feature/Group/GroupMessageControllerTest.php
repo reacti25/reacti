@@ -3,15 +3,21 @@
 namespace Tests\Feature\Group;
 
 use App\Events\GroupMessageReadEvent;
+use App\Events\GroupMessageSendEvent;
 use App\Events\GroupMessageViewedEvent;
+use App\Events\GroupOneTimeChangedEvent;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\User;
+use App\Services\GroupMessageService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+
+use function Illuminate\Support\defer;
 
 /**
  * Endpoint coverage for GroupMessageController. The full group
@@ -328,12 +334,60 @@ class GroupMessageControllerTest extends TestCase
             ->postJson("/api/auth/group/mark-viewed/{$reaction->id}")->assertOk();
         Event::assertDispatched(GroupMessageViewedEvent::class);
 
-        // Media sender viewing, receipts off → withheld.
+        // Media sender viewing, receipts off → still told: read receipts are
+        // always on in groups (WhatsApp's rule).
         Event::fake([GroupMessageViewedEvent::class]);
         $member->update(['read_receipts' => false]);
         $this->actingAs($member, 'api')
             ->postJson("/api/auth/group/mark-viewed/{$reaction->id}")->assertOk();
+        Event::assertDispatched(GroupMessageViewedEvent::class);
+    }
+
+    /**
+     * As in a 1:1 chat: the viewer's app waits for mark-viewed to answer, so
+     * the signal to the sender goes out after the answer, not inside it.
+     */
+    #[Test]
+    public function mark_viewed_sends_the_viewed_signal_only_after_it_has_answered(): void
+    {
+        [$admin, $member, $group] = $this->makeGroupWithMember();
+        $media = GroupMessage::factory()->create([
+            'group_id' => $group->id,
+            'sender_id' => $admin->id,
+            'text' => 'media',
+        ]);
+        Event::fake([GroupMessageViewedEvent::class]);
+
+        $status = app(GroupMessageService::class)->markAsViewed($media->id, $member->id);
+
+        $this->assertTrue((bool) $status->is_viewed);
         Event::assertNotDispatched(GroupMessageViewedEvent::class);
+
+        defer()->invoke();
+
+        Event::assertDispatched(GroupMessageViewedEvent::class);
+    }
+
+    /**
+     * A group send answers before it tells anyone: the message is saved and
+     * returned first, the realtime signal and the pushes go out once the
+     * answer has been sent (Laravel's defer).
+     */
+    #[Test]
+    public function send_tells_the_group_only_after_it_has_answered(): void
+    {
+        [$admin, , $group] = $this->makeGroupWithMember();
+        Event::fake([GroupMessageSendEvent::class]);
+
+        $message = app(GroupMessageService::class)
+            ->sendMessage(new Request(['text' => 'hi']), $group->id, $group, $admin);
+
+        $this->assertDatabaseHas('group_messages', ['id' => $message->id, 'text' => 'hi']);
+        Event::assertNotDispatched(GroupMessageSendEvent::class);
+
+        defer()->invoke();
+
+        Event::assertDispatched(GroupMessageSendEvent::class);
     }
 
     /**
@@ -636,6 +690,25 @@ class GroupMessageControllerTest extends TestCase
     }
 
     /**
+     * A delete is gone for everyone at once: every member's open chat is
+     * told to reload.
+     */
+    #[Test]
+    public function delete_messages_tells_every_member_at_once(): void
+    {
+        Event::fake([GroupOneTimeChangedEvent::class]);
+        [$admin, $member, $group] = $this->makeGroupWithMember();
+        $msg = GroupMessage::factory()->create(['group_id' => $group->id, 'sender_id' => $member->id]);
+
+        $this->actingAs($member, 'api')->deleteJson(
+            "/api/auth/group/{$group->id}/delete-messages",
+            ['message_ids' => [$msg->id]],
+        )->assertOk();
+
+        Event::assertDispatched(GroupOneTimeChangedEvent::class, fn ($e) => $e->groupId === $group->id);
+    }
+
+    /**
      * A member's request that mixes their own message with someone else's
      * deletes only their own; the other message stays for the group.
      */
@@ -749,7 +822,9 @@ class GroupMessageControllerTest extends TestCase
             'file' => null,
         ]);
 
-        $resp = $this->actingAs($member, 'api')->getJson(
+        // The sender's own gallery: someone else's unopened photo would be
+        // hidden (see GroupMediaTabSealedTest).
+        $resp = $this->actingAs($admin, 'api')->getJson(
             "/api/auth/group/{$group->id}/messages/media"
         );
         $resp->assertOk();

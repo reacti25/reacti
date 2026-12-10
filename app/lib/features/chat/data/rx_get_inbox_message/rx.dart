@@ -10,6 +10,7 @@ import '../../../../helpers/di.dart';
 import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../networks/rx_base.dart';
+import '../../../../networks/thread_memory.dart';
 import '../../../../networks/stream_cleaner.dart';
 import '../../model/inbox_response.dart';
 import 'api.dart';
@@ -19,7 +20,8 @@ import 'api.dart';
 /// Extends [RxResponseInt] so the chat inbox screen can observe the
 /// loaded [InboxResponse] through a stream. Also caches the block
 /// status and room id from the most recent load for quick access.
-class GetInboxMessageRx extends RxResponseInt<InboxResponse> {
+class GetInboxMessageRx extends RxResponseInt<InboxResponse>
+    with ThreadMemory<InboxResponse> {
   /// Whether the other participant has blocked this conversation.
   ///
   /// Cached from the last successful [getInboxMessage] call; `null`
@@ -57,7 +59,9 @@ class GetInboxMessageRx extends RxResponseInt<InboxResponse> {
   /// Pass [limit] (and optionally [before]) for cursor pagination — used for the
   /// initial newest page; older pages should use [fetchOlder] so they don't
   /// reset the stream-driven screen. Also caches [isBlocked] and [roomId] from
-  /// the response. Returns `true` on success; on failure delegates to
+  /// the response. The newest page is remembered (see [ThreadMemory]), and
+  /// an answer for a chat that is no longer on screen stays off the stream.
+  /// Returns `true` on success; on failure delegates to
   /// [handleErrorWithReturn] which returns `false`.
   Future<bool> getInboxMessage({
     required int id,
@@ -72,7 +76,8 @@ class GetInboxMessageRx extends RxResponseInt<InboxResponse> {
       );
       isBlocked = data.data?.isBlocked;
       roomId = data.data?.room?.id;
-      handleSuccessWithReturn(data);
+      if (before == null) remember(id, data);
+      if (isOnScreen(id)) handleSuccessWithReturn(data);
       return true;
     } catch (error) {
       return handleErrorWithReturn(error);

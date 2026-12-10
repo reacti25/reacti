@@ -6,11 +6,14 @@ use App\Http\Controllers\Api\Auth\AuthenticationController;
 use App\Http\Controllers\Api\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\Auth\UserProfileController;
 use App\Http\Controllers\Api\Chat\ChatController;
+use App\Http\Controllers\Api\Chat\ChatSettingsController;
+use App\Http\Controllers\Api\Chat\EmojiController;
 use App\Http\Controllers\Api\Chat\ForwardMessageController;
 use App\Http\Controllers\Api\Chat\Group\GroupCreateController;
 use App\Http\Controllers\Api\Chat\Group\GroupManageMemberController;
 use App\Http\Controllers\Api\Chat\Group\GroupMessageController;
 use App\Http\Controllers\Api\Chat\Group\GroupOneTimeController;
+use App\Http\Controllers\Api\Chat\PresenceController;
 use App\Http\Controllers\Api\FirebaseTokenController;
 use App\Http\Controllers\Api\Friend\FindFriendController;
 use App\Http\Controllers\Api\Friend\FriendRequestController;
@@ -98,6 +101,19 @@ Route::group(['middleware' => 'auth:api'], function () {
     Route::post('/update-username', [UserProfileController::class, 'updateUsername']); // working
     Route::post('/update-password', [UserProfileController::class, 'updatePassword']); // working
     Route::put('/read-receipts', [UserProfileController::class, 'updateReadReceipts']);
+
+    // Online, last seen and typing (WhatsApp rules, friends only).
+    Route::post('/presence', [PresenceController::class, 'report']);
+    Route::get('/presence/{user}', [PresenceController::class, 'show']);
+    Route::put('/presence-privacy', [PresenceController::class, 'updatePrivacy']);
+    Route::post('/auth/chat/typing/{user}', [PresenceController::class, 'typing']);
+    Route::post('/auth/group/{group}/typing', [PresenceController::class, 'groupTyping']);
+
+    // Mute / mark as unread per chat, and the Notifications page.
+    Route::put('/auth/chat/settings', [ChatSettingsController::class, 'update']);
+    Route::put('/auth/message/emoji', [EmojiController::class, 'update']);
+    Route::get('/notification-settings', [ChatSettingsController::class, 'showNotifications']);
+    Route::put('/notification-settings', [ChatSettingsController::class, 'updateNotifications']);
     Route::delete('/delete-profile', [UserProfileController::class, 'deleteProfile']); // working
 
     // find contact
@@ -131,8 +147,8 @@ Route::group(['middleware' => 'auth:api'], function () {
         Route::delete('/unfriend/{id}', [FriendsController::class, 'unfriend']);
     });
 
-    // Get user details
-    Route::get('/user-profile/{userId}', [UserController::class, 'userDetais']);
+    // Another user's public profile (name, username, photo, bio)
+    Route::get('/user-profile/{userId}', [UserController::class, 'publicProfile'])->whereNumber('userId');
 
     // User Report system
     Route::prefix('/report')->group(function () {
@@ -189,6 +205,7 @@ Route::group(['middleware' => 'auth:api'], function () {
         Route::get('/{group_id}/messages/media', [GroupMessageController::class, 'messageMedia']);
         Route::post('/{group_id}/read', [GroupMessageController::class, 'markAsRead']); // working
         Route::delete('/{group_id}/delete-messages', [GroupMessageController::class, 'deleteMessages']); // working
+        Route::get('/message/{message_id}/info', [GroupMessageController::class, 'messageInfo']); // Read by / Delivered to
         Route::post('/message/{message_id}/delete-for-me', [GroupMessageController::class, 'deleteForMe']); // hide a group message for the caller only
         // One-time media: the caller watched it to the end / took a screenshot.
         Route::post('/one-time/{message_id}/finish', [GroupOneTimeController::class, 'finish']);
@@ -201,7 +218,6 @@ Route::group(['middleware' => 'auth:api'], function () {
         Route::post('/{group_id}/remove-admin/{user_id}', [GroupManageMemberController::class, 'removeAdmin']); // working
         Route::post('/{group_id}/leave', [GroupManageMemberController::class, 'leaveGroup']); // working
         Route::delete('/{group_id}/delete', [GroupManageMemberController::class, 'deleteGroup']); // working
-        Route::get('/{group}/available-users', [GroupManageMemberController::class, 'availableUsers']);
     });
 
     // Privacy Policy and Terms & Conditions

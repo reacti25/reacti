@@ -31,6 +31,7 @@
 
 import 'dart:io';
 
+import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/chat/data/pending_reactions.dart';
 import 'package:reacti_app/features/chat/data/reaction_recorder/recorder.dart';
@@ -61,10 +62,14 @@ class _FakeViewInboxImageRx extends ViewInboxImageRx {
   int callCount = 0;
   int? lastId;
 
+  /// Shared call log, so a test can check mark-viewed ran before recording.
+  List<String>? log;
+
   @override
   Future<bool> viewInboxImage({required int id}) async {
     callCount++;
     lastId = id;
+    log?.add('mark-viewed');
     return true;
   }
 }
@@ -113,6 +118,9 @@ class _FakeReactionRecorder extends ReactionRecorder {
   /// file.
   String path = 'fake/reaction.mp4';
 
+  /// Shared call log, so a test can check recording ran after mark-viewed.
+  List<String>? log;
+
   @override
   Future<XFile?> record({
     Duration minDuration = const Duration(seconds: 4),
@@ -120,6 +128,7 @@ class _FakeReactionRecorder extends ReactionRecorder {
     Future<void>? stopEarly,
   }) async {
     callCount++;
+    log?.add('record');
     return XFile(path);
   }
 }
@@ -222,7 +231,7 @@ void main() {
       await tester.pump();
 
       // The receiver's only entry point into the patent flow.
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // Leg 1 — mark-viewed.
@@ -273,6 +282,165 @@ void main() {
     },
   );
 
+  // The refreshed sealed card (visual refresh, Phase B) is an opaque card with
+  // no image. This pins that redrawing it left the patent trigger intact:
+  // a tap on the card itself still runs mark-viewed first, then the silent
+  // recording, then the reaction upload.
+  testWidgets('tapping the opaque sealed card runs mark-viewed, then records', (
+    tester,
+  ) async {
+    final calls = <String>[];
+    fakeView.log = calls;
+    fakeRecorder.log = calls;
+
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 7,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // Before the tap: the card and its label, no word about the reaction,
+    // and no image.
+    final card = find.byKey(const Key('sealed-media-card'));
+    expect(card, findsOneWidget);
+    expect(find.text('Tap to open'), findsOneWidget);
+    expect(find.textContaining('Your reaction'), findsNothing);
+    expect(find.byType(Image), findsNothing);
+
+    await tester.tap(card);
+    await drainAsync(tester);
+
+    expect(calls, ['mark-viewed', 'record']);
+    expect(fakeView.lastId, 7);
+    expect(fakeSend.lastType, 'reaction');
+    expect(fakeSend.lastReplyToId, 7);
+    // Opened: the card is gone.
+    expect(card, findsNothing);
+  });
+
+  // The opening zoom is drawing only: the recording must already be running
+  // while the photo is still growing into place, and media that was open
+  // before must not animate at all.
+  testWidgets('the opening zoom does not hold back the recording', (
+    tester,
+  ) async {
+    ReceiverMessageWidget photo({required bool sealed}) =>
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: sealed,
+          messageId: 7,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        );
+    final zoom = find.byKey(const Key('opening-zoom'));
+
+    await tester.pumpWidget(_wrap(photo(sealed: true)));
+    await tester.pump();
+    expect(zoom, findsNothing);
+
+    await tester.tap(find.byKey(const Key('sealed-media-card')));
+    await drainAsync(tester);
+
+    // Recording and upload ran as always...
+    expect(fakeView.lastId, 7);
+    expect(fakeRecorder.callCount, 1);
+    expect(fakeSend.lastType, 'reaction');
+    // ...and the photo is on screen inside the zoom, which then ends.
+    expect(
+      find.descendant(of: zoom, matching: find.byType(InboxCustomNetworkImage)),
+      findsOneWidget,
+    );
+    double scale() =>
+        tester
+            .widget<Transform>(
+              find.descendant(of: zoom, matching: find.byType(Transform)).first,
+            )
+            .transform
+            .getMaxScaleOnAxis();
+    await tester.pump(ReceiverMessageWidget.openingZoom);
+    await tester.pump();
+    expect(scale(), 1);
+  });
+
+  // Reduce Motion (iPhone) / Remove animations (Android): the photo is simply
+  // there, and the silent recording runs exactly as it does with the zoom.
+  testWidgets('with Reduce Motion on, media opens without a zoom and the '
+      'recording still runs', (tester) async {
+    tester.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(tester.platformDispatcher.clearAccessibilityFeaturesTestValue);
+
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 7,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('sealed-media-card')));
+    await drainAsync(tester);
+
+    expect(fakeView.lastId, 7);
+    expect(fakeRecorder.callCount, 1);
+    expect(fakeSend.lastType, 'reaction');
+    expect(find.byType(InboxCustomNetworkImage), findsOneWidget);
+    expect(find.byKey(const Key('opening-zoom')), findsNothing);
+  });
+
+  testWidgets('media that was already open does not zoom', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: false,
+          messageId: 8,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    expect(find.byType(InboxCustomNetworkImage), findsOneWidget);
+    expect(find.byKey(const Key('opening-zoom')), findsNothing);
+  });
+
   testWidgets('a reaction upload cut off on the way is kept and sent again, '
       'as a reaction to the same message', (tester) async {
     const messageId = 7;
@@ -305,7 +473,7 @@ void main() {
       ),
     );
     await tester.pump();
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
     expect(fakeSend.callCount, 1);
 
@@ -358,7 +526,7 @@ void main() {
       reason: 'the first sealed tile of an install must carry the tip',
     );
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     expect(fakeView.callCount, 1, reason: 'mark-viewed must still fire');
@@ -465,7 +633,7 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // mark-viewed still fired (we did unblur the photo)
@@ -496,11 +664,11 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // After unblur, the placeholder is gone — there's nothing to tap.
-      expect(find.text('Click to view the media'), findsNothing);
+      expect(find.text('Tap to open'), findsNothing);
       expect(fakeView.callCount, 1);
       expect(fakeSend.callCount, 1);
     },
@@ -530,7 +698,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     // Nothing fired — no mark-viewed, no recording, no upload, no exception.
@@ -566,12 +734,12 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       expect(failing.callCount, 1);
       // Still blurred (placeholder present), and the rest of the chain skipped.
-      expect(find.text('Click to view the media'), findsOneWidget);
+      expect(find.text('Tap to open'), findsOneWidget);
       expect(fakeRecorder.callCount, 0);
       expect(fakeSend.callCount, 0);
     },
@@ -605,11 +773,11 @@ void main() {
       );
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       expect(fakeView.callCount, 0, reason: 'nothing may be marked viewed');
-      expect(find.text('Click to view the media'), findsOneWidget);
+      expect(find.text('Tap to open'), findsOneWidget);
       expect(fakeRecorder.callCount, 0);
       expect(fakeSend.callCount, 0);
       expect(find.text(kInCallOpenMessage), findsOneWidget);
@@ -617,6 +785,103 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(seconds: 1));
       }
+    },
+  );
+
+  testWidgets('from someone who is no longer a friend the media stays sealed: '
+      'no mark-viewed, no recording, no upload', (tester) async {
+    // Opening films the viewer and sends the clip to the sender. Once the
+    // two are not friends (or one blocked the other) that must not happen.
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 7,
+          userId: 42,
+          isGroup: false,
+          canOpenSealed: false,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+
+    await tester.tap(find.text('Tap to open'));
+    await drainAsync(tester);
+
+    expect(fakeView.callCount, 0, reason: 'nothing may be marked viewed');
+    expect(find.text('Tap to open'), findsOneWidget);
+    expect(fakeRecorder.callCount, 0);
+    expect(fakeSend.callCount, 0);
+    expect(find.text(kNotFriendsOpenMessage), findsOneWidget);
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+  });
+
+  testWidgets(
+    'only a tap opens sealed media: a swipe, a scroll or a long press never '
+    'marks it viewed or records',
+    (tester) async {
+      // Instagram's Instants (2026) sent photos when people swiped its screen
+      // away. Here opening films the viewer, so nothing but a deliberate tap
+      // may count as opening.
+      var longPressed = 0;
+      var replied = 0;
+      await tester.pumpWidget(
+        _wrap(
+          SizedBox(
+            height: 600,
+            child: ListView(
+              children: [
+                ReceiverMessageWidget(
+                  message: '',
+                  avatar: '',
+                  file: 'https://example.invalid/photo.jpg',
+                  fileType: 'image',
+                  isBlurred: true,
+                  messageId: 7,
+                  userId: 42,
+                  isGroup: false,
+                  onUnblur: () {},
+                  onReply: () => replied++,
+                  onLongPress: (_) => longPressed++,
+                ),
+                const SizedBox(height: 2000),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      final card = find.text('Tap to open');
+
+      await tester.longPress(card, warnIfMissed: false); // the message menu
+      await drainAsync(tester);
+      await tester.drag(card, const Offset(120, 0)); // swipe to reply
+      await drainAsync(tester);
+      await tester.drag(card, const Offset(0, -300)); // scroll the chat
+      await drainAsync(tester);
+
+      expect(fakeView.callCount, 0, reason: 'nothing may be marked viewed');
+      expect(fakeRecorder.callCount, 0);
+      expect(fakeSend.callCount, 0);
+      expect(
+        find.text('Tap to open', skipOffstage: false),
+        findsOneWidget,
+        reason: 'still sealed',
+      );
+      expect(
+        longPressed + replied,
+        greaterThan(0),
+        reason: 'the gestures landed',
+      );
     },
   );
 
@@ -646,7 +911,7 @@ void main() {
     );
     await tester.pump();
 
-    await tester.tap(find.text('Click to view the media'));
+    await tester.tap(find.text('Tap to open'));
     await drainAsync(tester);
 
     expect(fakeView.callCount, 1);

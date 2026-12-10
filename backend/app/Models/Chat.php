@@ -403,4 +403,16 @@ class Chat extends Model
     {
         return ! is_null($this->forwarded_from);
     }
+
+    /**
+     * WhatsApp-style emoji people put on this message.
+     *
+     * @return HasMany<MessageEmoji, $this>
+     */
+    public function emojis(): HasMany
+    {
+        return $this->hasMany(MessageEmoji::class, 'message_id')
+            ->where('message_type', 'single')
+            ->orderBy('id');
+    }
 }

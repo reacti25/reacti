@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'dart:async';
 
 import 'package:reacti_app/features/chat/presentation/widget/picked_media_review_screen.dart';
@@ -148,6 +149,9 @@ void main() async {
   // backgrounded, which is the only source of session length.
   SessionTracker.start();
 
+  // "online" while the app is open, "last seen" once it is left.
+  PresenceReporter.start();
+
   // Report UI jank over frame windows, tagged with the current screen.
   // Observation only and no-op until analytics is enabled.
   FrameJankReporter(
@@ -172,6 +176,7 @@ void main() async {
 
   // Listen for tapped invite Universal Links (reacti.io/i/{code}) → open the
   // connect screen. Fire-and-forget; failures never block the app.
+  unawaited(InviteDeepLinks.checkInstallOnce());
   unawaited(InviteDeepLinks.init());
 }
 

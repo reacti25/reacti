@@ -7,8 +7,6 @@ use App\Http\Controllers\Api\Chat\Group\GroupManageMemberController;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\User;
-use Illuminate\Support\Collection;
-use Illuminate\Support\Facades\DB;
 
 /**
  * Business logic for group membership and roles.
@@ -22,21 +20,31 @@ use Illuminate\Support\Facades\DB;
 class GroupMemberService
 {
     /**
+     * @param  FriendService  $friends  The friends-only rule for new members.
+     */
+    public function __construct(
+        private readonly FriendService $friends,
+        private readonly Notifier $notifier,
+    ) {}
+
+    /**
      * Add one or more members to a group.
      *
-     * Users already in the group are silently skipped; only the newly
-     * added user ids are returned. The caller is responsible for
+     * Only the admin's friends (no block either way) can be added; anyone
+     * else, and users already in the group, are silently skipped. Only the
+     * newly added user ids are returned. The caller is responsible for
      * confirming the group exists and that the auth user is an admin
      * before invoking this method.
      *
      * @param  Group  $group  The target group.
+     * @param  int  $adminId  The admin doing the adding.
      * @param  array  $memberIds  User ids to add as `member`.
      * @return array The ids of the members that were actually added.
      */
-    public function addMembers(Group $group, array $memberIds): array
+    public function addMembers(Group $group, int $adminId, array $memberIds): array
     {
         $addedMembers = [];
-        foreach ($memberIds as $memberId) {
+        foreach ($this->friends->messageableIds($adminId, $memberIds) as $memberId) {
             if (! $group->isMember($memberId)) {
                 GroupMember::create([
                     'group_id' => $group->id,
@@ -45,6 +53,11 @@ class GroupMemberService
                 ]);
                 $addedMembers[] = $memberId;
             }
+        }
+
+        $admin = User::find($adminId);
+        if ($admin && $addedMembers !== []) {
+            $this->notifier->addedToGroup($admin, $group, $addedMembers);
         }
 
         return $addedMembers;
@@ -125,36 +138,5 @@ class GroupMemberService
         // The group's messages and avatar are unreachable now, so their
         // files leave the server too.
         Helper::deleteFiles($media);
-    }
-
-    /**
-     * List users not yet in a group (candidates to add).
-     *
-     * Returns every user whose id is not already a member, ordered by
-     * first name — used to populate the "add members" picker.
-     *
-     * @param  int  $groupId  The group being added to.
-     * @return Collection Users mapped to id/name/avatar entries.
-     */
-    public function availableUsers($groupId): Collection
-    {
-        // All users already in the group
-        $existingUserIds = DB::table('group_members')
-            ->where('group_id', $groupId)
-            ->pluck('user_id');
-
-        // Users NOT in the group
-        $users = User::whereNotIn('id', $existingUserIds)
-            ->select('id', 'first_name', 'last_name', 'avatar')
-            ->orderBy('first_name')
-            ->get();
-
-        return $users->map(function ($user) {
-            return [
-                'id' => $user->id,
-                'name' => $user->first_name.' '.$user->last_name,
-                'avatar' => $user->avatar,
-            ];
-        });
     }
 }

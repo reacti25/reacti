@@ -27,13 +27,21 @@ use Illuminate\Support\Facades\Log;
 class GroupService
 {
     /**
+     * @param  FriendService  $friends  The friends-only rule for new members.
+     */
+    public function __construct(
+        private readonly FriendService $friends,
+        private readonly Notifier $notifier,
+    ) {}
+
+    /**
      * Create a new group with the auth user as admin.
      *
      * Uploads the optional avatar via {@see Helper::fileUpload()} before
      * the transaction. Inside the transaction the group, the creator's
      * `admin` membership, and each other member's `member` membership are
-     * written together (the creator id is filtered out of `members` so it
-     * is not added twice). On failure the transaction is rolled back, the
+     * written together. Only the creator's friends are added; any other id
+     * in `members` (the creator, a stranger, a blocked user) is skipped. On failure the transaction is rolled back, the
      * error logged, and the exception re-thrown for the controller's 500
      * handler.
      *
@@ -70,8 +78,9 @@ class GroupService
                 'role' => 'admin',
             ]);
 
-            // Add other members
-            $members = array_filter($request->members, fn ($id) => $id != $authUser->id);
+            // Add other members: only the creator's friends (no block either
+            // way); anyone else is skipped. The app only offers friends.
+            $members = $this->friends->messageableIds($authUser->id, $request->members);
             foreach ($members as $memberId) {
                 GroupMember::create([
                     'group_id' => $group->id,
@@ -81,6 +90,10 @@ class GroupService
             }
 
             DB::commit();
+
+            // "Dana added you to Weekend", after the commit so a push never
+            // announces a group that rolled back.
+            $this->notifier->addedToGroup($authUser, $group, $members);
 
             $group->load(['creator:id,first_name,last_name,avatar', 'members.user:id,first_name,last_name,avatar,last_activity_at']);
 

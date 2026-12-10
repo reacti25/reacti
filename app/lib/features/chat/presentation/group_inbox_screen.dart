@@ -1,3 +1,8 @@
+import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dart';
+import 'package:reacti_app/features/chat/presentation/widget/unread_divider.dart';
+import 'package:reacti_app/features/chat/data/presence_api.dart';
+import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -27,19 +32,25 @@ import '../../../common_widget/load_error_retry.dart';
 import '../../../helpers/di.dart';
 import '../../../networks/auth_token_store.dart';
 import '../../../networks/api_access.dart';
+import '../../group_details/model/group_details_response.dart'
+    show GroupDetailsResponse;
 import 'forward_picker_screen.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
 import 'widget/chat_app_bar_title.dart';
+import 'widget/chat_bubble_layout.dart';
+import 'widget/day_pill.dart';
 import 'widget/chat_reply_banner.dart';
 import 'widget/delete_choice_sheet.dart';
 import 'widget/group_reaction_cluster.dart';
+import 'widget/reactions_waiting_strip.dart';
 import 'widget/message_action_menu.dart';
 import 'widget/message_details_sheet.dart';
 import 'widget/message_edit_bar.dart';
 import 'widget/message_thread_skeleton.dart';
 import 'widget/one_time_notice.dart';
 import 'widget/scroll_to_bottom_button.dart';
+import 'widget/sealed_status_tracker.dart';
 import 'widget/send_message_widget.dart';
 
 /// Full-screen group conversation view.
@@ -59,12 +70,21 @@ class GroupInboxScreen extends StatefulWidget {
   /// Avatar image URL of the group.
   final String groupImage;
 
+  /// How many messages were unread when opened, for the "N unread
+  /// messages" line (from the chats list; 0 shows none).
+  final int unreadOnOpen;
+
+  /// The message a tapped notification points at; the chat scrolls to it.
+  final int? openAtMessageId;
+
   /// Creates the group inbox screen.
   const GroupInboxScreen({
     super.key,
     required this.roomId,
     required this.name,
     required this.groupImage,
+    this.unreadOnOpen = 0,
+    this.openAtMessageId,
   });
 
   /// Creates the mutable state managing the thread and realtime connection.
@@ -79,6 +99,17 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   /// Controller backing the composer's text field.
   final _messageController = TextEditingController();
 
+  /// "Dana is typing…" under the group name, in place of the members.
+  final _typers = PeerPresence();
+
+  /// Tells the other members we are typing, at most every few seconds.
+  late final _typingSignal = TypingSignal(
+    () => PresenceApi.typing(groupId: widget.roomId),
+  );
+
+  /// Forwards composer edits to [_typingSignal].
+  void _onComposerChanged() => _typingSignal.changed(_messageController.text);
+
   /// Scroll controller for the (reversed) message list.
   final ScrollController _scrollController = ScrollController();
 
@@ -91,12 +122,9 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   /// Local, mutable copy of the group messages, newest-first.
   List<Message> cList = [];
 
-  /// Whether the local user keeps read receipts on (default on); gates "seen"
-  /// rendering. Reciprocal — off means we don't render others' seen state.
-  bool get _readReceiptsEnabled {
-    final v = appData.read(kKeyReadReceipts);
-    return v is bool ? v : true;
-  }
+  /// Read receipts are always on in groups (WhatsApp's rule): the 1:1
+  /// setting never hides who read a group message.
+  static const _readReceiptsEnabled = true;
 
   // MediaPickerMixin hooks: group sends target the room id and are a group.
   @override
@@ -276,7 +304,15 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         onTap: () => _deleteMessageDialog(data, isMine: isMine),
       ),
     ];
-    showMessageActionMenu(context, tapPosition: position, actions: actions);
+    // WhatsApp's emoji row; never on one-time media (nothing of it stays).
+    final canEmoji = !isOneTime && data.id != null;
+    showMessageActionMenu(
+      context,
+      tapPosition: position,
+      actions: actions,
+      onEmoji: canEmoji ? (e) => _setEmoji(data.id!, e) : null,
+      myEmoji: _myEmojiOn(data.emojis),
+    );
   }
 
   /// Opens the recipient picker to forward [data] to other conversations.
@@ -412,6 +448,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           (_) => MessageDetailsSheet(
             sentAt: (data.createdAt ?? "").toString(),
             statusLabel: isMine ? _statusLabel(data) : null,
+            // WhatsApp's Read by / Delivered to, for your own messages.
+            people:
+                isMine && data.id != null
+                    ? fetchGroupMessageInfo(data.id!)
+                    : null,
           ),
     );
   }
@@ -422,7 +463,138 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   String _statusLabel(Message data) {
     final seen =
         data.messageType == 'reaction' ? data.seenByOthers : data.seenByAll;
-    return seen ? "Seen" : "Sent";
+    if (seen) return "Seen";
+    return data.deliveredToAll ? "Delivered" : "Sent";
+  }
+
+  /// The page shown from memory while the fresh one loads, if any.
+  GroupInboxResponse? _remembered;
+
+  /// The list a new server answer is merged into.
+  ///
+  /// While the screen still shows the remembered page, that page is only a
+  /// stand-in: whatever the server no longer has of it (an erased one-time
+  /// exchange, a deleted message) must go, even the newest message, which
+  /// [mergeGroupThread] would otherwise keep as "arrived during the fetch".
+  List<Message> _withoutRemembered() {
+    final remembered = _remembered;
+    if (remembered == null || !identical(_lastAppliedResponse, remembered)) {
+      return cList;
+    }
+    final ids = {
+      for (final m in remembered.data?.messages ?? const <Message>[]) m.id,
+    };
+    return [
+      for (final m in cList)
+        if (!ids.contains(m.id)) m,
+    ];
+  }
+
+  /// Scrolls to [GroupInboxScreen.openAtMessageId] once, after the first load.
+  bool _openedAtMessage = false;
+  void _maybeOpenAtMessage() {
+    final target = widget.openAtMessageId;
+    if (_openedAtMessage || target == null) return;
+    _openedAtMessage = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jumpToMessage(target);
+    });
+  }
+
+  /// Set when a server response folds in; the first one after opening
+  /// places the "N unread messages" line.
+  bool _markUnreadStartOnce = false;
+  bool _unreadStartPlaced = false;
+
+  /// The message the "N unread messages" line sits above, fixed on open.
+  int? _firstUnreadId;
+
+  /// My emoji on [emojis], if any.
+  String? _myEmojiOn(List<MessageEmoji> emojis) {
+    final me = appData.read(kKeyUserId);
+    for (final e in emojis) {
+      if (e.userId == me) return e.emoji;
+    }
+    return null;
+  }
+
+  /// Replaces the emoji on message [id] in [cList] (no-op if not loaded).
+  void _putEmojis(int id, List<MessageEmoji> emojis) {
+    final i = cList.indexWhere((m) => m.id == id);
+    if (i == -1 || !mounted) return;
+    setState(() => cList[i] = cList[i].copyWith(emojis: emojis));
+  }
+
+  /// Puts my [emoji] on message [id] (null takes it off): shown at once,
+  /// put back with a note if the server says no.
+  Future<void> _setEmoji(int id, String? emoji) async {
+    final i = cList.indexWhere((m) => m.id == id);
+    if (i == -1) return;
+    final before = cList[i].emojis;
+    final me = appData.read(kKeyUserId);
+    if (me is! int) return;
+    _putEmojis(id, withEmoji(before, me, 'You', emoji));
+    final saved = await saveEmoji(type: 'group', messageId: id, emoji: emoji);
+    if (!mounted) return;
+    if (saved == null) {
+      _putEmojis(id, before);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't react. Try again.")),
+      );
+      return;
+    }
+    _putEmojis(id, saved);
+  }
+
+  /// The chips under message [index], or [item] alone when it has none.
+  Widget _withEmojiChips(int index, Widget item) {
+    if (index >= cList.length || cList[index].emojis.isEmpty) return item;
+    final m = cList[index];
+    final mine = m.senderId == appData.read(kKeyUserId);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        item,
+        Transform.translate(
+          // Tucked under the bubble's edge, as WhatsApp does.
+          offset: Offset(0, -6.h),
+          child: EmojiChips(
+            emojis: m.emojis,
+            onTap:
+                () => showEmojiWho(
+                  context,
+                  emojis: m.emojis,
+                  myId: appData.read(kKeyUserId),
+                  onRemoveMine: () => _setEmoji(m.id!, null),
+                ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Puts WhatsApp's "N unread messages" line above the message at [index]
+  /// when it is where the unread part started (the list is newest-first and
+  /// drawn bottom-up, so "above" comes first in the column).
+  Widget _withUnreadLine(int index, Widget item) {
+    if (_markUnreadStartOnce && !_unreadStartPlaced) {
+      _unreadStartPlaced = true;
+      _firstUnreadId = firstUnreadId(
+        cList,
+        widget.unreadOnOpen,
+        fromOthers: (m) => m.senderId != appData.read(kKeyUserId),
+        idOf: (m) => m.id,
+      );
+    }
+    item = _withEmojiChips(index, item);
+    final id = index < cList.length ? cList[index].id : null;
+    if (id == null || id != _firstUnreadId) return item;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [UnreadDivider(count: widget.unreadOnOpen), item],
+    );
   }
 
   /// Toggles [_showScrollToBottom] and triggers older-page loading.
@@ -589,6 +761,14 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
 
     userToken = AuthTokenStore.instance.token ?? '';
     connect();
+    _messageController.addListener(_onComposerChanged);
+    // What the chat list counts as unread, or the message a notification
+    // points at, is newer than the remembered page: the unread line and the
+    // jump are placed once, on the first page shown, so show the skeleton.
+    if (widget.unreadOnOpen > 0 || widget.openAtMessageId != null) {
+      getGroupInboxRx.forget(widget.roomId);
+    }
+    _remembered = getGroupInboxRx.open(widget.roomId);
     // Cursor lazy-load: fetch only the newest page on open; older pages load as
     // the user scrolls up (see _loadOlder). Falls back to the full thread on
     // older backends that ignore `limit`.
@@ -597,6 +777,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     // Opening the group marks its messages read so the chat-list "Unseen"
     // count clears on return. Fire-and-forget — never blocks opening the group.
     GroupMarkReadApi.instance.markRead(widget.roomId);
+
+    // The member names for the title line. Fire-and-forget: a failure only
+    // leaves the title without its second line.
+    unawaited(groupDetailsRx.getGroupDetails(id: widget.roomId));
 
     _scrollController.addListener(_scrollListener);
   }
@@ -607,8 +791,15 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   void dispose() {
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
+    _messageController.removeListener(_onComposerChanged);
+    _typers.dispose();
     _realtime.dispose();
     cList.clear();
+    // Renew what is remembered of this group, so the next open shows it as
+    // it was left (the messages sent meanwhile included), not as first loaded.
+    unawaited(
+      getGroupInboxRx.getGroupInboxMessage(id: widget.roomId, limit: _pageSize),
+    );
     super.dispose();
   }
 
@@ -639,10 +830,36 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           channelName: "private-group-message.${appData.read(kKeyUserId)}",
           eventName: 'GroupOneTimeChangedEvent',
         ),
+        // Someone put or took off an emoji on a message here.
+        ChatChannelSubscription(
+          channelName: "private-group-message.${appData.read(kKeyUserId)}",
+          eventName: 'MessageEmojiEvent',
+        ),
+        // "Dana is typing…": sent to our own channel; filtered below.
+        ChatChannelSubscription(
+          channelName: "private-chat-receiver.${appData.read(kKeyUserId)}",
+          eventName: 'TypingEvent',
+        ),
       ],
       onEvent: (event) {
         // A one-timer in some group was erased or screenshotted: reload this
         // one if it is that group, which brings each member's own view back.
+        if (event.name.contains('Typing')) {
+          final t = json.decode(event.data);
+          if (t['groupId'] == widget.roomId) {
+            _typers.typing('${t['senderName'] ?? ''}'.trim());
+          }
+          return;
+        }
+        if (event.name.contains('MessageEmoji')) {
+          final e = json.decode(event.data);
+          if (e['type'] == 'group' &&
+              e['chatId'] == widget.roomId &&
+              e['messageId'] is int) {
+            _putEmojis(e['messageId'] as int, parseEmojis(e['emojis']));
+          }
+          return;
+        }
         if (event.name.contains('GroupOneTimeChanged')) {
           final groupId = json.decode(event.data)['groupId'];
           if (groupId == widget.roomId) _reloadThread();
@@ -803,6 +1020,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         // only for others' messages, never our own echoes.
         final myId = appData.read(kKeyUserId);
         if (newMessage.senderId != null && newMessage.senderId != myId) {
+          _typers.messageArrived();
           GroupMarkReadApi.instance.markRead(widget.roomId);
           // Subtle tick for a genuinely-new inbound message (not our own echo).
           FeedbackService.messageReceived();
@@ -811,11 +1029,59 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     );
   }
 
+  /// Where our own sent [data] media stands in the group (see
+  /// [SealedStatusTracker]), or null when it gets no tracker: text,
+  /// reactions, and media still uploading.
+  ///
+  /// "Opened" means at least one member opened it (the live viewed event
+  /// keeps that current), shown only while our read receipts are on.
+  /// "Reaction back" waits for every other member's reaction; until then
+  /// the word counts them ([groupSealStatus]).
+  ({SealStep step, String? label})? _sealStatusOf(Message data) {
+    if ((data.file ?? '').isEmpty ||
+        data.messageType == 'reaction' ||
+        data.isLocal == true) {
+      return null;
+    }
+    final myId = appData.read(kKeyUserId);
+    final reactors = {
+      for (final m in cList)
+        if (m.messageType == 'reaction' &&
+            m.replyTo?.id == data.id &&
+            m.sender?.id != myId)
+          m.sender?.id,
+    };
+    return groupSealStatus(
+      opened: data.seenByOthers && _readReceiptsEnabled,
+      reacted: reactors.length,
+      others: _otherMemberCount(),
+    );
+  }
+
+  /// How many members besides me, from the group details fetched on open;
+  /// 0 until they arrive (the stream replays the last group looked at, so
+  /// only this group's own details count).
+  int _otherMemberCount() {
+    final data = groupDetailsRx.getGroupDetailsStream.valueOrNull;
+    final group = data is GroupDetailsResponse ? data.data?.group : null;
+    if (group?.id != widget.roomId) return 0;
+    final myId = appData.read(kKeyUserId);
+    return (group?.members ?? const []).where((m) => m.user?.id != myId).length;
+  }
+
   /// Builds the bubble for [data]: ours on the right, others' on the left,
   /// with the full reaction / reply / menu wiring. Inside a cluster the
   /// reply quote is dropped ([inCluster]): the frame already shows which
   /// media the reaction answers.
-  Widget _buildBubble(Message data, {bool inCluster = false}) {
+  /// [closeToNext] draws it close to the next message, as part of a run
+  /// from one member; [startsRun] says it opens such a run (and so names
+  /// its sender).
+  Widget _buildBubble(
+    Message data, {
+    bool inCluster = false,
+    bool closeToNext = false,
+    bool startsRun = true,
+  }) {
     final isMine = data.sender?.id == appData.read(kKeyUserId);
     if (!isMine) {
       // Seal-integrity signal for received media (group);
@@ -829,17 +1095,23 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         file: data.file,
       );
     }
+    final seal = isMine ? _sealStatusOf(data) : null;
     return isMine
         ? SenderMessageWidget(
           key: _messageKeys.putIfAbsent(data.id ?? 0, () => GlobalKey()),
           message: data.text ?? "",
-          time: data.createdAt ?? "",
+          time: clockTime(
+            context,
+            data.sentAtUtc,
+            fallback: data.createdAt ?? "",
+          ),
           file: data.file ?? "",
           mediaType: data.mediaType,
           messageType: data.messageType,
           messageId: data.id ?? 0,
           isEdited: data.isEdited == true,
           isForwarded: data.isForwarded == true,
+          closeToNext: closeToNext,
           onLongPress: (position) {
             _showMessageMenu(context, position, data, isMine: true);
           },
@@ -854,7 +1126,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
               data.messageType == 'reaction'
                   ? data.seenByOthers
                   : data.seenByAll,
+          isDelivered: data.deliveredToAll,
           oneTimeLabel: _ownOneTimeLabel(data),
+          sealStep: seal?.step,
+          sealLabel: seal?.label,
           readReceiptsEnabled: _readReceiptsEnabled,
           isHighlighted: _highlightedMessageId == data.id,
           onReply: () => _replyToMessage(data),
@@ -867,7 +1142,11 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           avatar: data.sender?.avatar ?? "",
           firstName: data.sender?.firstName,
           lastName: data.sender?.lastName,
-          time: data.createdAt ?? "",
+          time: clockTime(
+            context,
+            data.sentAtUtc,
+            fallback: data.createdAt ?? "",
+          ),
           file: data.file,
           fileType: data.mediaType,
           messageType: data.messageType,
@@ -963,6 +1242,8 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           onReply: () => _replyToMessage(data),
           isEdited: data.isEdited == true,
           isForwarded: data.isForwarded == true,
+          closeToNext: closeToNext,
+          startsRun: startsRun,
           onLongPress: (position) {
             _showMessageMenu(context, position, data, isMine: false);
           },
@@ -1009,44 +1290,6 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   void _reloadThread() =>
       getGroupInboxRx.getGroupInboxMessage(id: widget.roomId, limit: _pageSize);
 
-  /// React-to-unlock strip (Feature 6): shown under a received original whose
-  /// other members' reactions are still hidden. The sealed media above is the
-  /// "Open and react" trigger — opening it (existing patent path) records the
-  /// viewer's reaction and, on the next fetch, unlocks everyone else's.
-  Widget _reactionLockStrip(int waiting) {
-    final label = '🔒 $waiting reaction${waiting == 1 ? '' : 's'} waiting';
-    final onSurface = Theme.of(context).colorScheme.onSurface;
-    return Container(
-      margin: EdgeInsets.only(top: 4.h, bottom: 8.h),
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
-      decoration: BoxDecoration(
-        color: onSurface.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(12.r),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 13.sp,
-              fontWeight: FontWeight.w600,
-              color: onSurface,
-            ),
-          ),
-          SizedBox(height: 2.h),
-          Text(
-            'Reacting to the original is the only way in.',
-            style: TextStyle(
-              fontSize: 11.sp,
-              color: onSurface.withValues(alpha: 0.6),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   /// Builds the group conversation screen: an app bar that opens group
   /// details, a stream-driven message list, the reply banner, the composer
   /// and a scroll-to-bottom button.
@@ -1068,10 +1311,41 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                   }
                 });
           },
-          child: ChatAppBarTitle(
-            name: widget.name,
-            imageUrl: widget.groupImage,
-            isGroup: true,
+          // The member names under the title come from the group details,
+          // fetched once on open. Until they arrive, or if that fails, the
+          // title shows the name alone.
+          child: StreamBuilder(
+            stream: groupDetailsRx.getGroupDetailsStream,
+            builder: (context, snapshot) {
+              final data = snapshot.data;
+              final group =
+                  data is GroupDetailsResponse ? data.data?.group : null;
+              // Someone typing replaces the member names, as in WhatsApp.
+              return ListenableBuilder(
+                listenable: _typers,
+                builder:
+                    (context, _) => ChatAppBarTitle(
+                      name: widget.name,
+                      imageUrl: widget.groupImage,
+                      isGroup: true,
+                      // The shared stream replays the last group looked at,
+                      // so only this group's own details count.
+                      subtitle:
+                          _typers.line ??
+                          (group?.id == widget.roomId
+                              ? groupMemberLine(
+                                (group?.members ?? const []).map(
+                                  (m) => (
+                                    id: m.user?.id,
+                                    firstName: m.user?.firstName,
+                                  ),
+                                ),
+                                myId: appData.read(kKeyUserId),
+                              )
+                              : null),
+                    ),
+              );
+            },
           ),
         ),
         centerTitle: true,
@@ -1079,7 +1353,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
       body: StreamBuilder(
         stream: getGroupInboxRx.getGroupInboxStream,
         builder: (context, asyncSnapshot) {
-          if (asyncSnapshot.connectionState == ConnectionState.waiting) {
+          final GroupInboxResponse? loaded = asyncSnapshot.data;
+          if (asyncSnapshot.connectionState == ConnectionState.waiting ||
+              (loaded?.data == null && !asyncSnapshot.hasError)) {
+            // Nothing remembered of this group yet (see ThreadMemory.open).
             return const MessageThreadSkeleton();
           } else if (asyncSnapshot.hasData) {
             GroupInboxResponse response = asyncSnapshot.data;
@@ -1093,7 +1370,10 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
             // entries added via setState aren't clobbered.
             if (!identical(response, _lastAppliedResponse) &&
                 response.data?.messages != null) {
+              final current = _withoutRemembered();
               _lastAppliedResponse = response;
+              _markUnreadStartOnce = true;
+              _maybeOpenAtMessage();
               // Cursor mode returns messages newest-first; full-thread mode
               // (and ancient backends) return oldest-first and must be
               // reversed. The backend sends has_more in BOTH modes, so detect
@@ -1107,7 +1387,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                   isCursor
                       ? List<Message>.from(response.data!.messages!)
                       : List<Message>.from(response.data!.messages!.reversed);
-              cList = mergeGroupThread(cList, ordered);
+              cList = mergeGroupThread(current, ordered);
               _oldestLoadedId = cList.isNotEmpty ? cList.last.id : null;
               _hasMoreOlder = response.data!.pagination?.hasMore ?? false;
               _isAdmin = response.data!.isAdmin ?? false;
@@ -1139,50 +1419,111 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                         // One extra trailing slot (top of the reversed list)
                         // for the "loading older messages" spinner.
                         itemCount: rows.length + (_loadingOlder ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index >= rows.length) {
-                            return Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12.h),
-                              child: Center(
-                                child: SizedBox(
-                                  height: 20.h,
-                                  width: 20.h,
-                                  child: const CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
+                        itemBuilder:
+                            (context, index) => _withUnreadLine(
+                              index,
+                              Builder(
+                                builder: (context) {
+                                  if (index >= rows.length) {
+                                    return Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 12.h,
+                                      ),
+                                      child: Center(
+                                        child: SizedBox(
+                                          height: 20.h,
+                                          width: 20.h,
+                                          child:
+                                              const CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  final row = rows[index];
+                                  final data = row.message;
+                                  // React-to-unlock (Feature 6): others' reactions to
+                                  // this original are hidden until the viewer reacts.
+                                  // The sealed media itself is the "Open and react"
+                                  // trigger (unchanged patent path); we only append a
+                                  // strip explaining the gate + the waiting count.
+                                  final reactionsLocked =
+                                      data.sender?.id !=
+                                          appData.read(kKeyUserId) &&
+                                      !data.viewerHasReacted &&
+                                      data.reactionsWaiting > 0;
+                                  // A pill names each new day; the row before this
+                                  // one sits one slot further up the reversed list.
+                                  Widget dated(Widget bubble) => withDayPill(
+                                    bubble,
+                                    current: data.sentAtUtc,
+                                    older:
+                                        index + 1 < rows.length
+                                            ? rows[index + 1].message.sentAtUtc
+                                            : null,
+                                  );
+                                  if (row.reactions.isEmpty &&
+                                      !reactionsLocked) {
+                                    // A plain message followed by another from the
+                                    // same member on the same day sits close to it
+                                    // (the next row is one slot down the reversed
+                                    // list). A framed cluster never joins a run.
+                                    final newer =
+                                        index > 0
+                                            ? rows[index - 1].message
+                                            : null;
+                                    // The row before it, when that is a plain
+                                    // message too: the same member there means this
+                                    // one carries on a run and needs no name.
+                                    final older =
+                                        index + 1 < rows.length &&
+                                                rows[index + 1]
+                                                    .reactions
+                                                    .isEmpty
+                                            ? rows[index + 1].message
+                                            : null;
+                                    return dated(
+                                      _buildBubble(
+                                        data,
+                                        startsRun:
+                                            !closesRun(
+                                              senderId: older?.sender?.id,
+                                              sentAt: older?.sentAtUtc,
+                                              newerSenderId: data.sender?.id,
+                                              newerSentAt: data.sentAtUtc,
+                                            ),
+                                        closeToNext: closesRun(
+                                          senderId: data.sender?.id,
+                                          sentAt: data.sentAtUtc,
+                                          newerSenderId: newer?.sender?.id,
+                                          newerSentAt: newer?.sentAtUtc,
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  // A media with reactions (or reactions waiting)
+                                  // renders as one framed cluster: the original on
+                                  // top, its reactions indented beneath.
+                                  return dated(
+                                    GroupReactionCluster(
+                                      original: _buildBubble(data),
+                                      reactions: [
+                                        for (final r in row.reactions)
+                                          _buildBubble(r, inCluster: true),
+                                      ],
+                                      footer:
+                                          reactionsLocked
+                                              ? ReactionsWaitingStrip(
+                                                waiting: data.reactionsWaiting,
+                                                mediaType: data.mediaType,
+                                              )
+                                              : null,
+                                    ),
+                                  );
+                                },
                               ),
-                            );
-                          }
-                          final row = rows[index];
-                          final data = row.message;
-                          // React-to-unlock (Feature 6): others' reactions to
-                          // this original are hidden until the viewer reacts.
-                          // The sealed media itself is the "Open and react"
-                          // trigger (unchanged patent path); we only append a
-                          // strip explaining the gate + the waiting count.
-                          final reactionsLocked =
-                              data.sender?.id != appData.read(kKeyUserId) &&
-                              !data.viewerHasReacted &&
-                              data.reactionsWaiting > 0;
-                          if (row.reactions.isEmpty && !reactionsLocked) {
-                            return _buildBubble(data);
-                          }
-                          // A media with reactions (or reactions waiting)
-                          // renders as one framed cluster: the original on
-                          // top, its reactions indented beneath.
-                          return GroupReactionCluster(
-                            original: _buildBubble(data),
-                            reactions: [
-                              for (final r in row.reactions)
-                                _buildBubble(r, inCluster: true),
-                            ],
-                            footer:
-                                reactionsLocked
-                                    ? _reactionLockStrip(data.reactionsWaiting)
-                                    : null,
-                          );
-                        },
+                            ),
                       ),
                     ),
 
@@ -1234,6 +1575,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                         onTapMedia: () {
                           showMediaPicker(context);
                         },
+                        onTapCamera: () => openCamera(context),
                         isGroup: true,
                         oneTime: oneTimeChoice,
                         onSend: (text, file, mediaType, tempId) {

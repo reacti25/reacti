@@ -44,25 +44,64 @@ void main() {
       expect(find.byType(GroupAvatar), findsNothing);
     });
 
-    testWidgets('tapping the avatar invokes onAvatarTap', (tester) async {
-      var taps = 0;
-      await pumpInApp(
-        tester,
-        ChatAppBarTitle(name: 'Jane', imageUrl: '', onAvatarTap: () => taps++),
-      );
-
-      await tester.tap(find.byType(GestureDetector));
-      await tester.pump();
-      expect(taps, 1);
-    });
-
-    testWidgets('no GestureDetector when onAvatarTap is null', (tester) async {
+    testWidgets('carries no tap of its own; the screen wraps it', (
+      tester,
+    ) async {
       await pumpInApp(
         tester,
         const ChatAppBarTitle(name: 'Jane', imageUrl: ''),
       );
 
       expect(find.byType(GestureDetector), findsNothing);
+    });
+  });
+
+  group('group member line', () {
+    testWidgets('the title shows a member line only when given one', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        const ChatAppBarTitle(name: 'The Dabies', imageUrl: '', isGroup: true),
+      );
+      expect(find.byKey(const Key('chat-title-subtitle')), findsNothing);
+
+      await pumpInApp(
+        tester,
+        const ChatAppBarTitle(
+          name: 'The Dabies',
+          imageUrl: '',
+          isGroup: true,
+          subtitle: 'Abi, Dana, You',
+        ),
+      );
+      expect(find.text('Abi, Dana, You'), findsOneWidget);
+    });
+
+    test('lists the others by first name, then "You"', () {
+      expect(
+        groupMemberLine([
+          (id: 1, firstName: 'Me'),
+          (id: 2, firstName: 'Abi'),
+          (id: 3, firstName: ' Dana '),
+        ], myId: 1),
+        'Abi, Dana, You',
+      );
+    });
+
+    test('skips members without a name', () {
+      expect(
+        groupMemberLine([
+          (id: 2, firstName: null),
+          (id: 3, firstName: '  '),
+          (id: 4, firstName: 'Noa'),
+        ], myId: 1),
+        'Noa',
+      );
+    });
+
+    test('nobody to list gives no line', () {
+      expect(groupMemberLine(const [], myId: 1), isNull);
     });
   });
 }

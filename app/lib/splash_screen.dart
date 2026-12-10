@@ -1,6 +1,7 @@
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/ui_helpers.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
@@ -28,12 +29,18 @@ class _SplashScreenState extends State<SplashScreen> {
         crossAxisAlignment: CrossAxisAlignment.center,
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          SvgPicture.asset(Assets.icons.appLogo),
+          SvgPicture.asset(
+            context.reacti.brightness == Brightness.light
+                ? Assets.icons.appLogoLight
+                : Assets.icons.appLogo,
+          ),
           UIHelper.verticalSpace(20.h),
           Center(
             child: Text(
               "Share moments. Capture real \nreactions.",
-              style: TextFontStyle.headline18w400CFFFFFFPoppins,
+              style: TextFontStyle.headline18w400CFFFFFFPoppins.copyWith(
+                color: context.reacti.textPrimary,
+              ),
               textAlign: TextAlign.center,
             ),
           ),

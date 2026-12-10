@@ -11,16 +11,6 @@
 
 import 'package:flutter/widgets.dart';
 
-class $AssetsFontsGen {
-  const $AssetsFontsGen();
-
-  /// File path: assets/fonts/Poppins_Regular.ttf
-  String get poppinsRegular => 'assets/fonts/Poppins_Regular.ttf';
-
-  /// List of all assets
-  List<String> get values => [poppinsRegular];
-}
-
 class $AssetsIconsGen {
   const $AssetsIconsGen();
 
@@ -47,12 +37,6 @@ class $AssetsIconsGen {
 
   /// File path: assets/icons/chat.svg
   String get chat => 'assets/icons/chat.svg';
-
-  /// File path: assets/icons/check.svg
-  String get check => 'assets/icons/check.svg';
-
-  /// File path: assets/icons/close.svg
-  String get close => 'assets/icons/close.svg';
 
   /// File path: assets/icons/friends.svg
   String get friends => 'assets/icons/friends.svg';
@@ -81,15 +65,6 @@ class $AssetsIconsGen {
   /// File path: assets/icons/profile.svg
   String get profile => 'assets/icons/profile.svg';
 
-  /// File path: assets/icons/profile_person_icon.svg
-  String get profilePersonIcon => 'assets/icons/profile_person_icon.svg';
-
-  /// File path: assets/icons/search_icon.svg
-  String get searchIcon => 'assets/icons/search_icon.svg';
-
-  /// File path: assets/icons/send_icon.svg
-  String get sendIcon => 'assets/icons/send_icon.svg';
-
   /// List of all assets
   List<String> get values => [
     addPeople,
@@ -100,8 +75,6 @@ class $AssetsIconsGen {
     blockIcon,
     cameraIcon,
     chat,
-    check,
-    close,
     friends,
     googleLogo,
     newContact,
@@ -111,9 +84,6 @@ class $AssetsIconsGen {
     passwordIcon,
     privacyIcon,
     profile,
-    profilePersonIcon,
-    searchIcon,
-    sendIcon,
   ];
 }
 
@@ -153,7 +123,6 @@ class $AssetsImagesGen {
 class Assets {
   const Assets._();
 
-  static const $AssetsFontsGen fonts = $AssetsFontsGen();
   static const $AssetsIconsGen icons = $AssetsIconsGen();
   static const $AssetsImagesGen images = $AssetsImagesGen();
 }

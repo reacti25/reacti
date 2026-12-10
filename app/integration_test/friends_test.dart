@@ -4,9 +4,9 @@
 // the testing lab (.github/workflows/testing-lab.yml).
 
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:reacti_app/common_widget/person_row.dart';
 import 'package:reacti_app/main.dart' as app;
 import 'package:reacti_app/networks/endpoints.dart' as endpoints;
 
@@ -14,7 +14,7 @@ import 'support/app_session.dart';
 import 'support/e2e_api.dart';
 import 'support/wait.dart';
 
-/// Requests tab: accepts smoke-c's request (the row's tick icon).
+/// Requests tab: accepts smoke-c's request (the row's lime Accept).
 Future<void> acceptRequest(WidgetTester tester, E2eUser charlie) async {
   // The login toast covers the tab bar for a few seconds.
   await letPopupsFinish(tester);
@@ -23,14 +23,9 @@ Future<void> acceptRequest(WidgetTester tester, E2eUser charlie) async {
   await pumpUntilFound(tester, find.text('smoke_c'));
   final row = find.ancestor(
     of: find.text('smoke_c'),
-    matching: find.byType(ListTile),
+    matching: find.byType(PersonRow),
   );
-  // Tick first, cross second; neither has a label. The icons load a moment
-  // after the row appears, with no size until then.
-  await tester.pump(const Duration(seconds: 1));
-  await tester.tap(
-    find.descendant(of: row, matching: find.byType(SvgPicture)).first,
-  );
+  await tester.tap(find.descendant(of: row, matching: find.text('Accept')));
   await waitFor(
     () async => (await charlie.fetch('/friends/list')).contains('Alpha'),
     what: 'smoke-c to have alpha as a friend',
@@ -49,8 +44,7 @@ Future<void> requestByUsername(WidgetTester tester, E2eUser delta) async {
     tester,
     find.text('Search for someone by their username'),
   );
-  // The Friends tab underneath has a search icon too: tap this screen's.
-  await tester.tap(find.byIcon(Icons.search).last);
+  // The search field is open as soon as the screen is.
   await pumpUntilFound(tester, find.byType(TextFormField));
   await tester.enterText(find.byType(TextFormField).last, 'smoke_d');
   await pumpUntilFound(tester, find.text('Send Request'));

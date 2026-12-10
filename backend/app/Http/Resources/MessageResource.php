@@ -6,11 +6,14 @@ use App\Models\GroupMember;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageRead;
 use App\Models\GroupMessageUserStatus;
+use App\Models\MessageEmoji;
+use App\Services\GroupMessageService;
 use App\Services\GroupOneTimeMediaService;
 use App\Services\OneTimeMediaService;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Collection;
 
 /**
  * API Resource for a single group message (`GroupMessage`).
@@ -28,6 +31,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $edited_at Proxied from the wrapped GroupMessage model.
  * @property int|null $forwarded_from Proxied from the wrapped GroupMessage model.
  * @property string|null $file Proxied from the wrapped GroupMessage model.
+ * @property Collection<int, MessageEmoji>|null $emojis Proxied from the wrapped GroupMessage model.
  * @property bool|null $one_time Proxied from the wrapped GroupMessage model.
  * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped GroupMessage model.
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped GroupMessage model.
@@ -128,6 +132,7 @@ class MessageResource extends JsonResource
         $message = $this->resource;
         $seen_by_others = false;
         $seen_by_all = false;
+        $delivered_to_all = false;
         if ((int) $message->sender_id === (int) $userId) {
             if ($this->message_type === 'reaction') {
                 // Reaction "watched" dot greens ONLY when the ORIGINAL media
@@ -161,6 +166,10 @@ class MessageResource extends JsonResource
                     ->distinct()
                     ->count('user_id');
                 $seen_by_all = $reads >= $otherMembers;
+                // Two grey ticks once every other member's phone has it (see
+                // GroupMessageService::messageInfo for the same rule).
+                $delivered_to_all = $seen_by_all
+                    || count(app(GroupMessageService::class)->deliveredOrReadIds($message)) >= $otherMembers;
             }
         }
 
@@ -194,6 +203,10 @@ class MessageResource extends JsonResource
             'seen_by_others' => $seen_by_others,
             // Additive: have ALL other members read it? (text double-check)
             'seen_by_all' => $seen_by_all,
+            // Additive: on every other member's phone (two grey ticks).
+            'delivered_to_all' => $delivered_to_all,
+            // Additive: WhatsApp-style emoji on this message (one per person).
+            'emojis' => MessageEmoji::present($this->emojis ?? []),
 
             'message_type' => $this->message_type ?? 'normal',
             // React-to-unlock (Feature 6): whether the viewer has unlocked this

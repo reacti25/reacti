@@ -180,3 +180,10 @@ jobs:
         # name or type. DatabaseSeeder runs UserSeeder + SettingSeeder
         # at the time of writing — see backend/database/seeders/.
         run: php artisan db:seed --force --ansi
+
+      - name: Save a far-future date (mute always)
+        # The PHP tests run on SQLite, which takes any date. A MySQL
+        # TIMESTAMP stops in 2038 and refused "mute always" on staging
+        # (2026-12-09), so save one here, on the real database type.
+        run: |
+          php artisan tinker --execute='$u = App\Models\User::query()->value("id"); app(App\Services\ChatSettingsService::class)->update($u, "single", $u, "always", null); echo "saved\n";'

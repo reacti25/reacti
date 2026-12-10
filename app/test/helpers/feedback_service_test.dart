@@ -39,10 +39,20 @@ void main() {
     expect(calls, isNotEmpty);
   });
 
+  test('a long-press lift and a confirmed choice each vibrate once', () async {
+    FeedbackService.setEnabled(true);
+    FeedbackService.longPressLift();
+    FeedbackService.confirmed();
+    await Future<void>.delayed(Duration.zero);
+    expect(calls, hasLength(2));
+  });
+
   test('stays silent when disabled', () async {
     FeedbackService.setEnabled(false);
     FeedbackService.messageSent();
     FeedbackService.messageReceived();
+    FeedbackService.longPressLift();
+    FeedbackService.confirmed();
     await Future<void>.delayed(Duration.zero);
     expect(calls, isEmpty);
   });

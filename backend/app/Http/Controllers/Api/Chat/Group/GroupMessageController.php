@@ -12,6 +12,8 @@ use App\Models\Group;
 use App\Models\GroupMessage;
 use App\Services\GroupMessageService;
 use App\Services\GroupOneTimeMediaService;
+use App\Traits\ApiResponse;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -32,6 +34,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class GroupMessageController extends Controller
 {
+    use ApiResponse;
+
     /**
      * @param  GroupMessageService  $groupMessageService  Group messaging business logic.
      */
@@ -182,6 +186,9 @@ class GroupMessageController extends Controller
             $pagination['per_page'] = $paginator->perPage();
         }
 
+        // One query for the whole page's emoji, not one per message.
+        (new EloquentCollection(collect($result['messages'])->all()))->load('emojis.user:id,first_name,last_name');
+
         return response()->json([
             'success' => true,
             'message' => 'Messages retrieved successfully',
@@ -221,7 +228,7 @@ class GroupMessageController extends Controller
             return response()->json(['success' => false, 'message' => 'You are not a member of this group', 'code' => 403], 403);
         }
 
-        $messages = $this->groupMessageService->messageMedia($group_id);
+        $messages = $this->groupMessageService->messageMedia($group_id, $authUser->id);
 
         return response()->json([
             'success' => true,
@@ -303,6 +310,24 @@ class GroupMessageController extends Controller
             'data' => ['status' => $status],
             'code' => 200,
         ]);
+    }
+
+    /**
+     * WhatsApp's Message info for your own group message: "Read by" with
+     * times and "Delivered to". Only the message's sender may ask.
+     *
+     * @param  int  $message_id  URL param: the group message.
+     * @return JsonResponse {read_by, delivered_to}, or 404 for a missing
+     *                      message or one the caller did not send.
+     */
+    public function messageInfo($message_id): JsonResponse
+    {
+        $message = GroupMessage::find($message_id);
+        if (! $message || (int) $message->sender_id !== (int) Auth::guard('api')->id()) {
+            return $this->error([], 'Message not found', 404);
+        }
+
+        return $this->success($this->groupMessageService->messageInfo($message), 'OK');
     }
 
     /**

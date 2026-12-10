@@ -6,6 +6,9 @@ import 'package:reacti_app/analytics/permission_analytics.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
+import 'package:reacti_app/helpers/push_primer.dart';
+import 'package:reacti_app/features/navigation/presentation/navigation_screen.dart';
+import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/notification_route.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -103,6 +106,12 @@ class NotificationService {
       Map<String, dynamic>.from(message.data),
     );
     if (target == null) return;
+    if (target.route == Routes.navigationScreen) {
+      // A friends push: back to the home tabs, on the right one.
+      NavigationService.navigatorKey.currentState?.popUntil((r) => r.isFirst);
+      NavigationScreen.goToTab?.call(target.args['tab'] as int);
+      return;
+    }
     NavigationService.navigateToWithArgs(target.route, target.args);
   }
 
@@ -194,6 +203,25 @@ class NotificationService {
     });
   }
 
+  /// The system notifications question (a no-op once decided).
+  Future<void> askPushPermission() async {
+    try {
+      final settings = await _firebaseMessaging.requestPermission(
+        alert: true,
+        badge: true,
+        sound: true,
+      );
+      // Push is the path that brings someone back, so a refusal here explains
+      // a retention drop that would otherwise look like disinterest.
+      trackPermissionResult(
+        Permissions.notifications,
+        _pushResultOf(settings.authorizationStatus),
+      );
+    } catch (e) {
+      log("Notification permission error: $e");
+    }
+  }
+
   /// Bootstraps the entire notification stack; safe to call repeatedly.
   ///
   /// Asks for push permission, sets up the local-notification channel and the
@@ -212,21 +240,8 @@ class NotificationService {
     // 4. STOP IF ALREADY RUNNING
     if (_isInitialized) return;
 
-    try {
-      final settings = await _firebaseMessaging.requestPermission(
-        alert: true,
-        badge: true,
-        sound: true,
-      );
-      // Push is the path that brings someone back, so a refusal here explains
-      // a retention drop that would otherwise look like disinterest.
-      trackPermissionResult(
-        Permissions.notifications,
-        _pushResultOf(settings.authorizationStatus),
-      );
-    } catch (e) {
-      log("Notification permission error: $e");
-    }
+    // A fresh install is asked after its first send instead ([PushPrimer]).
+    if (!PushPrimer.deferOnFreshInstall()) await askPushPermission();
 
     try {
       await initLocalNotification();

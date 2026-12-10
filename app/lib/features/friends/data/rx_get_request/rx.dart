@@ -55,6 +55,26 @@ class GetRequestRx extends RxResponseInt<GetRequestResponse> {
     }
   }
 
+  /// Fetches the incoming friend requests like [getRequest], but never shows
+  /// an error toast.
+  ///
+  /// For background fetches the user did not ask for, such as the Requests
+  /// tab badge loaded when the home screen starts: a failure there only hides
+  /// the badge, and a "Warning!" banner on launch would be noise. An expired
+  /// session (401) still sends the user to the login screen. Returns `true`
+  /// once the response has been pushed to the stream, `false` on any error
+  /// (which is still added to [dataFetcher], so listeners see it).
+  Future<bool> getRequestSilently() async {
+    try {
+      final data = await api.getRequest();
+      handleSuccessWithReturn(data);
+      return true;
+    } catch (error) {
+      _expireSessionOn401(error);
+      return _publishError(error);
+    }
+  }
+
   /// Handles a failed incoming-requests fetch.
   ///
   /// Overrides [RxResponseInt.handleErrorWithReturn]: a `401` clears local
@@ -63,16 +83,26 @@ class GetRequestRx extends RxResponseInt<GetRequestResponse> {
   /// [dataFetcher], and `false` is returned.
   @override
   handleErrorWithReturn(dynamic error) {
-    if (error is DioException) {
-      // A 401 means the session expired; wipe local state and force re-login.
-      if (error.response?.statusCode == 401) {
-        totalDataClean();
-        appData.write(kKeyIsLoggedIn, false);
-        NavigationService.navigateToReplacementUntil(Routes.loginScreen);
-      } else {
-        ToastUtil.showErrorMessage(apiErrorMessage(error));
-      }
+    if (!_expireSessionOn401(error) && error is DioException) {
+      ToastUtil.showErrorMessage(apiErrorMessage(error));
     }
+    return _publishError(error);
+  }
+
+  /// Signs the user out when [error] is a `401` (the session expired): wipes
+  /// local state and routes to the login screen. Returns whether it did.
+  bool _expireSessionOn401(Object? error) {
+    if (error is! DioException || error.response?.statusCode != 401) {
+      return false;
+    }
+    totalDataClean();
+    appData.write(kKeyIsLoggedIn, false);
+    NavigationService.navigateToReplacementUntil(Routes.loginScreen);
+    return true;
+  }
+
+  /// Logs [error], adds it to [dataFetcher] and returns `false`.
+  bool _publishError(Object error) {
     log(error.toString());
     dataFetcher.sink.addError(error);
     return false;

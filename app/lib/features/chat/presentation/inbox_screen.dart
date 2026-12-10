@@ -1,3 +1,8 @@
+import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dart';
+import 'package:reacti_app/features/chat/presentation/widget/unread_divider.dart';
+import 'package:reacti_app/features/chat/data/presence_api.dart';
+import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
+import 'dart:async';
 import 'dart:convert';
 import 'dart:developer';
 
@@ -5,7 +10,6 @@ import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/inbox_seen_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sender_message_widget.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
@@ -14,7 +18,7 @@ import 'package:reacti_app/helpers/media_prefetch.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/helpers/toast.dart';
 import 'package:reacti_app/networks/api_access.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -23,18 +27,22 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import '../../../analytics/media_seal_analytics.dart';
 import '../../../analytics/message_delivery_analytics.dart';
 import '../../../constants/app_constants.dart';
+import '../../../common_widget/confirm_dialog.dart';
 import '../../../common_widget/load_error_retry.dart';
 import '../../../helpers/di.dart';
 import '../../../helpers/video_controller_cache.dart';
 import '../../../networks/auth_token_store.dart';
 import '../logic/edit_window.dart';
 import '../logic/message_reconciler.dart';
+import '../logic/video_send_compressor.dart';
 import '../model/inbox_response.dart';
+import '../../profile/presentation/friend_profile_screen.dart';
 import 'forward_picker_screen.dart';
-import 'full_screen_image_viewer.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
 import 'widget/chat_app_bar_title.dart';
+import 'widget/chat_bubble_layout.dart';
+import 'widget/day_pill.dart';
 import 'widget/message_thread_skeleton.dart';
 import 'widget/chat_reply_banner.dart';
 import 'widget/delete_choice_sheet.dart';
@@ -45,6 +53,7 @@ import 'widget/message_edit_bar.dart';
 import 'widget/one_time_notice.dart';
 import 'widget/receiver_message_widget.dart';
 import 'widget/scroll_to_bottom_button.dart';
+import 'widget/sealed_status_tracker.dart';
 import 'widget/send_message_widget.dart';
 import 'widget/unblock_button.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
@@ -70,6 +79,13 @@ class InboxScreen extends StatefulWidget {
   /// Avatar image URL of the peer.
   final String image;
 
+  /// How many messages were unread when opened, for the "N unread
+  /// messages" line (from the chats list; 0 shows none).
+  final int unreadOnOpen;
+
+  /// The message a tapped notification points at; the chat scrolls to it.
+  final int? openAtMessageId;
+
   /// Creates the one-to-one inbox screen.
   const InboxScreen({
     super.key,
@@ -77,6 +93,8 @@ class InboxScreen extends StatefulWidget {
     required this.roomId,
     required this.name,
     required this.image,
+    this.unreadOnOpen = 0,
+    this.openAtMessageId,
   });
 
   /// Creates the mutable state managing the thread and realtime connection.
@@ -90,6 +108,17 @@ class _InboxScreenState extends State<InboxScreen>
     with MediaPickerMixin<InboxScreen> {
   /// Controller backing the composer's text field.
   final _messageController = TextEditingController();
+
+  /// The friend's online / last seen / typing line under their name.
+  final _peer = PeerPresence();
+
+  /// Tells the friend we are typing, at most every few seconds.
+  late final _typingSignal = TypingSignal(
+    () => PresenceApi.typing(userId: widget.id),
+  );
+
+  /// Forwards composer edits to [_typingSignal].
+  void _onComposerChanged() => _typingSignal.changed(_messageController.text);
 
   /// Scroll controller for the (reversed) message list.
   final _scrollController = ScrollController();
@@ -150,12 +179,98 @@ class _InboxScreenState extends State<InboxScreen>
         if (i != -1) cList[i] = cList[i].copyWith(isLocal: false);
       });
     } else {
-      // Drop the optimistic bubble and re-sync: a message the backend actually
-      // saved (before a best-effort broadcast failed) reappears; a truly failed
-      // one stays gone. Same rationale as the composer's onSuccess failure path.
-      setState(() => cList.removeWhere((c) => c.id == tempId));
-      getInboxMessageRx.getInboxMessage(id: widget.id);
+      _markSendFailed(tempId);
     }
+  }
+
+  /// Marks the optimistic message [tempId] as not sent, and re-syncs.
+  ///
+  /// The bubble stays, with "Not sent. Tap to retry." under it. It used to be
+  /// removed, and the typed text or picked photo was already cleared, so
+  /// nothing was left to try again.
+  ///
+  /// The re-sync is for the send that reports failure although the backend
+  /// saved the message (it saves the row before its best-effort broadcast and
+  /// push, and can still return an error afterwards): [mergeInboxThread] then
+  /// drops the failed bubble in favour of the saved copy, so the message
+  /// neither vanishes nor gets sent twice.
+  void _markSendFailed(int tempId) {
+    setState(() {
+      final i = cList.indexWhere((c) => c.id == tempId);
+      if (i != -1) {
+        cList[i] = cList[i].copyWith(sendFailed: true)..uploadProgress = null;
+      }
+    });
+    getInboxMessageRx.getInboxMessage(id: widget.id);
+  }
+
+  /// What a send of the optimistic message [tempId] led to: on [success] the
+  /// bubble becomes the saved message, otherwise it is marked not sent.
+  void _onSendFinished(int tempId, bool success) {
+    if (!success) return _markSendFailed(tempId);
+    setState(() {
+      final index = cList.indexWhere((chat) => chat.id == tempId);
+      if (index != -1) {
+        // Read in the same microtask the send completed in, so a later
+        // send cannot have overwritten it yet.
+        cList[index] = confirmSentChat(
+          cList[index],
+          serverId: sendMessageRx.lastCreatedId,
+          nowUtc: DateTime.now().toUtc(),
+        );
+      }
+    });
+  }
+
+  /// Sends the not-sent message [failed] again, in the same bubble.
+  ///
+  /// Normal messages only (text, photo, video). A reaction never comes this
+  /// way: its upload has its own retry queue.
+  Future<void> _retrySend(Chat failed) async {
+    final tempId = failed.id!;
+    setState(() {
+      final i = cList.indexWhere((c) => c.id == tempId);
+      if (i != -1) cList[i] = cList[i].copyWith(sendFailed: false);
+    });
+    final path = failed.localPath;
+    final file = await prepareMediaForSend(
+      path == null ? null : XFile(path),
+      failed.mediaType ?? 'text',
+    );
+    final success = await sendMessageRx.sendMessage(
+      id: widget.id,
+      message: failed.text ?? '',
+      file: file,
+      type: 'normal',
+      replyToId: failed.replyTo?.id,
+      oneTime: failed.oneTime == true,
+    );
+    if (!mounted) return;
+    _onSendFinished(tempId, success);
+    if (success) getAllChatRx.getAllChat();
+  }
+
+  /// The line under a message that was not sent; a tap sends it again.
+  Widget _buildNotSent(Chat failed) {
+    final red = context.reacti.error;
+    return InkWell(
+      key: Key('not-sent-${failed.id}'),
+      onTap: () => _retrySend(failed),
+      child: Padding(
+        padding: EdgeInsets.only(right: 12.w, bottom: 8.h, top: 2.h),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          spacing: 4.w,
+          children: [
+            Icon(Icons.error_outline_rounded, size: 14.sp, color: red),
+            Text(
+              'Not sent. Tap to retry.',
+              style: TextStyle(fontSize: 12.sp, color: red),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Drops the messages with these [ids] from the thread (nulls are ignored).
@@ -216,6 +331,27 @@ class _InboxScreenState extends State<InboxScreen>
     return data.isSeen ? 'Opened' : oneTimeLabel(data.mediaType);
   }
 
+  /// Where our own sent [data] media stands for the peer (see
+  /// [SealedStatusTracker]), or null when it gets no tracker: text,
+  /// reactions, and media still uploading.
+  ///
+  /// "Opened" is the message's viewed flag, which the live read event keeps
+  /// current, shown only while our read receipts are on (they are
+  /// reciprocal). "Reaction back" is a reaction in the thread replying to it.
+  SealStep? _sealStepOf(Chat data) {
+    if ((data.file ?? '').isEmpty ||
+        data.messageType == 'reaction' ||
+        data.isLocal == true) {
+      return null;
+    }
+    return sealStepFor(
+      opened: data.isSeen && _readReceiptsEnabled,
+      reacted: cList.any(
+        (m) => m.messageType == 'reaction' && m.replyTo?.id == data.id,
+      ),
+    );
+  }
+
   /// Updates our own sent messages when the peer's read event arrives.
   ///
   /// Room-level part (always): mark our sent messages "read" so text shows the
@@ -234,6 +370,20 @@ class _InboxScreenState extends State<InboxScreen>
       }
       if (viewedMessageId != null && m.id == viewedMessageId && !m.isSeen) {
         m.isViewed = true;
+        changed = true;
+      }
+    }
+    if (changed && mounted) setState(() {});
+  }
+
+  /// Moves our own sent messages to "delivered" when the friend's phone has
+  /// them. Never moves a read message back.
+  void _handleMessagesDelivered() {
+    final myId = appData.read(kKeyUserId);
+    var changed = false;
+    for (final m in cList) {
+      if (m.senderId == myId && m.status == 'sent') {
+        m.status = 'delivered';
         changed = true;
       }
     }
@@ -320,13 +470,150 @@ class _InboxScreenState extends State<InboxScreen>
 
     userToken = AuthTokenStore.instance.token ?? '';
     connect();
+    _peer.watch(widget.id);
+    _messageController.addListener(_onComposerChanged);
 
+    // What the chat list counts as unread, or the message a notification
+    // points at, is newer than the remembered page: the unread line and the
+    // jump are placed once, on the first page shown, so show the skeleton.
+    if (widget.unreadOnOpen > 0 || widget.openAtMessageId != null) {
+      getInboxMessageRx.forget(widget.id);
+    }
+    _remembered = getInboxMessageRx.open(widget.id);
     // Cursor lazy-load: fetch only the newest page on open; older pages load as
     // the user scrolls up (see _loadOlder). Falls back to the full thread on an
     // older backend that ignores `limit`.
     getInboxMessageRx.getInboxMessage(id: widget.id, limit: _pageSize);
 
     _scrollController.addListener(_scrollListener);
+  }
+
+  /// The page shown from memory while the fresh one loads, if any.
+  InboxResponse? _remembered;
+
+  /// The list a new server answer is merged into.
+  ///
+  /// While the screen still shows the remembered page, that page is only a
+  /// stand-in: whatever the server no longer has of it (an erased one-time
+  /// exchange, a deleted message) must go, even the newest message, which
+  /// [mergeInboxThread] would otherwise keep as "arrived during the fetch".
+  List<Chat> _withoutRemembered() {
+    final remembered = _remembered;
+    if (remembered == null || !identical(_lastAppliedResponse, remembered)) {
+      return cList;
+    }
+    final ids = {for (final c in remembered.data?.chat ?? const <Chat>[]) c.id};
+    return [
+      for (final c in cList)
+        if (!ids.contains(c.id)) c,
+    ];
+  }
+
+  /// Scrolls to [InboxScreen.openAtMessageId] once, after the first load.
+  bool _openedAtMessage = false;
+  void _maybeOpenAtMessage() {
+    final target = widget.openAtMessageId;
+    if (_openedAtMessage || target == null) return;
+    _openedAtMessage = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _jumpToMessage(target);
+    });
+  }
+
+  /// Set when a server response folds in; the first one after opening
+  /// places the "N unread messages" line.
+  bool _markUnreadStartOnce = false;
+  bool _unreadStartPlaced = false;
+
+  /// The message the "N unread messages" line sits above, fixed on open.
+  int? _firstUnreadId;
+
+  /// My emoji on [emojis], if any.
+  String? _myEmojiOn(List<MessageEmoji> emojis) {
+    final me = appData.read(kKeyUserId);
+    for (final e in emojis) {
+      if (e.userId == me) return e.emoji;
+    }
+    return null;
+  }
+
+  /// Replaces the emoji on message [id] in [cList] (no-op if not loaded).
+  void _putEmojis(int id, List<MessageEmoji> emojis) {
+    final i = cList.indexWhere((m) => m.id == id);
+    if (i == -1 || !mounted) return;
+    setState(() => cList[i] = cList[i].copyWith(emojis: emojis));
+  }
+
+  /// Puts my [emoji] on message [id] (null takes it off): shown at once,
+  /// put back with a note if the server says no.
+  Future<void> _setEmoji(int id, String? emoji) async {
+    final i = cList.indexWhere((m) => m.id == id);
+    if (i == -1) return;
+    final before = cList[i].emojis;
+    final me = appData.read(kKeyUserId);
+    if (me is! int) return;
+    _putEmojis(id, withEmoji(before, me, 'You', emoji));
+    final saved = await saveEmoji(type: 'single', messageId: id, emoji: emoji);
+    if (!mounted) return;
+    if (saved == null) {
+      _putEmojis(id, before);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text("Couldn't react. Try again.")),
+      );
+      return;
+    }
+    _putEmojis(id, saved);
+  }
+
+  /// The chips under message [index], or [item] alone when it has none.
+  Widget _withEmojiChips(int index, Widget item) {
+    if (index >= cList.length || cList[index].emojis.isEmpty) return item;
+    final m = cList[index];
+    final mine = m.sender?.id == appData.read(kKeyUserId);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment:
+          mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+      children: [
+        item,
+        Transform.translate(
+          // Tucked under the bubble's edge, as WhatsApp does.
+          offset: Offset(0, -6.h),
+          child: EmojiChips(
+            emojis: m.emojis,
+            onTap:
+                () => showEmojiWho(
+                  context,
+                  emojis: m.emojis,
+                  myId: appData.read(kKeyUserId),
+                  onRemoveMine: () => _setEmoji(m.id!, null),
+                ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// Puts WhatsApp's "N unread messages" line above the message at [index]
+  /// when it is where the unread part started (the list is newest-first and
+  /// drawn bottom-up, so "above" comes first in the column).
+  Widget _withUnreadLine(int index, Widget item) {
+    if (_markUnreadStartOnce && !_unreadStartPlaced) {
+      _unreadStartPlaced = true;
+      _firstUnreadId = firstUnreadId(
+        cList,
+        widget.unreadOnOpen,
+        fromOthers: (c) => c.sender?.id != appData.read(kKeyUserId),
+        idOf: (c) => c.id,
+      );
+    }
+    item = _withEmojiChips(index, item);
+    final id = index < cList.length ? cList[index].id : null;
+    if (id == null || id != _firstUnreadId) return item;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [UnreadDivider(count: widget.unreadOnOpen), item],
+    );
   }
 
   /// Toggles [_showScrollToBottom] and triggers older-page loading.
@@ -463,9 +750,16 @@ class _InboxScreenState extends State<InboxScreen>
   void dispose() {
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
+    _messageController.removeListener(_onComposerChanged);
     _messageController.dispose();
+    _peer.dispose();
     _realtime.dispose();
     cList.clear();
+    // Renew what is remembered of this chat, so the next open shows it as it
+    // was left (the messages sent meanwhile included), not as first loaded.
+    unawaited(
+      getInboxMessageRx.getInboxMessage(id: widget.id, limit: _pageSize),
+    );
     // VideoControllerCache.clear(); // Keep cache alive for performance
     super.dispose();
   }
@@ -489,16 +783,31 @@ class _InboxScreenState extends State<InboxScreen>
           channelName: "private-chat-room.${widget.roomId}",
           eventName: 'MessageReadEvent',
         ),
+        // The friend's phone received our messages: two grey ticks.
+        ChatChannelSubscription(
+          channelName: "private-chat-room.${widget.roomId}",
+          eventName: 'MessageDeliveredEvent',
+        ),
         // A message was removed for both people: a one-time exchange was
         // erased, or the peer chose "delete for everyone".
         ChatChannelSubscription(
           channelName: "private-chat-room.${widget.roomId}",
           eventName: 'MessageDeletedEvent',
         ),
+        // Someone put or took off an emoji on a message here.
+        ChatChannelSubscription(
+          channelName: "private-chat-room.${widget.roomId}",
+          eventName: 'MessageEmojiEvent',
+        ),
         // The peer's iPhone took a screenshot of our one-time message.
         ChatChannelSubscription(
           channelName: "private-chat-room.${widget.roomId}",
           eventName: 'OneTimeScreenshotEvent',
+        ),
+        // "typing…": sent to our own channel, from anyone; filtered below.
+        ChatChannelSubscription(
+          channelName: "private-chat-receiver.${appData.read(kKeyUserId)}",
+          eventName: 'TypingEvent',
         ),
       ],
       onEvent: (event) {
@@ -509,6 +818,17 @@ class _InboxScreenState extends State<InboxScreen>
           final data = json.decode(event.data);
           final viewedId = data['messageId'] ?? data['message_id'];
           _handleMessagesSeen(viewedId is int ? viewedId : null);
+          return;
+        }
+        if (event.name.contains('MessageDelivered')) {
+          _handleMessagesDelivered();
+          return;
+        }
+        if (event.name.contains('MessageEmoji')) {
+          final e = json.decode(event.data);
+          if (true && e['messageId'] is int) {
+            _putEmojis(e['messageId'] as int, parseEmojis(e['emojis']));
+          }
           return;
         }
         if (event.name.contains('MessageDeleted')) {
@@ -522,6 +842,13 @@ class _InboxScreenState extends State<InboxScreen>
         }
         if (event.name.contains('OneTimeScreenshot')) {
           _markScreenshotTaken(json.decode(event.data)['chatId']);
+          return;
+        }
+        if (event.name.contains('Typing')) {
+          final t = json.decode(event.data);
+          if (t['groupId'] == null && t['senderId'] == widget.id) {
+            _peer.typing();
+          }
           return;
         }
         final messageData = json.decode(event.data);
@@ -575,6 +902,7 @@ class _InboxScreenState extends State<InboxScreen>
         // only for the peer's messages, never our own echoes.
         final myId = appData.read(kKeyUserId);
         if (newMessage.senderId != null && newMessage.senderId != myId) {
+          _peer.messageArrived();
           InboxSeenApi.instance.markSeen(widget.id);
           // Subtle tick for a genuinely-new inbound message (not our own echo).
           FeedbackService.messageReceived();
@@ -590,44 +918,53 @@ class _InboxScreenState extends State<InboxScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: ChatAppBarTitle(
-          name: widget.name,
-          imageUrl: widget.image,
-          // Tap the friend's photo to enlarge it (WhatsApp-style); no-op when
-          // there's no avatar to show.
-          onAvatarTap:
-              widget.image.isEmpty
-                  ? null
-                  : () => Navigator.of(context).push(
-                    MaterialPageRoute(
-                      builder: (_) => FullScreenImageViewer(url: widget.image),
-                    ),
-                  ),
+        // Tap the name or photo to see their profile, as WhatsApp opens the
+        // contact info; the photo is enlarged from there.
+        title: GestureDetector(
+          key: const Key('inbox-title-open-profile'),
+          behavior: HitTestBehavior.opaque,
+          onTap:
+              () => FriendProfileScreen.open(
+                context,
+                userId: widget.id,
+                name: widget.name,
+                avatar: widget.image,
+                fromChat: true,
+              ),
+          child: ListenableBuilder(
+            listenable: _peer,
+            builder:
+                (context, _) => ChatAppBarTitle(
+                  name: widget.name,
+                  imageUrl: widget.image,
+                  subtitle: _peer.line,
+                ),
+          ),
         ),
         centerTitle: true,
         actions: [
-          if (getInboxMessageRx.isBlocked == false)
-            StreamBuilder(
-              stream: getInboxMessageRx.getInboxStream,
-              builder: (context, asyncSnapshot) {
-                if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-                  return SizedBox.shrink();
-                } else if (asyncSnapshot.hasData) {
-                  InboxResponse response = asyncSnapshot.data;
-                  return response.data?.isBlocked == true
-                      ? SizedBox.shrink()
-                      : BlockAndReportWidget(widget: widget);
-                } else {
-                  return SizedBox.shrink();
-                }
-              },
-            ),
+          // Shown once this chat's own page says it is not blocked. It used
+          // to read the block state cached from whichever load came last,
+          // which was this chat's only while the list loaded a chat before
+          // opening it.
+          StreamBuilder(
+            stream: getInboxMessageRx.getInboxStream,
+            builder: (context, asyncSnapshot) {
+              final InboxResponse? response = asyncSnapshot.data;
+              return response?.data?.isBlocked == false
+                  ? BlockAndReportWidget(widget: widget)
+                  : const SizedBox.shrink();
+            },
+          ),
         ],
       ),
       body: StreamBuilder(
         stream: getInboxMessageRx.getInboxStream,
         builder: (context, asyncSnapshot) {
-          if (asyncSnapshot.connectionState == ConnectionState.waiting) {
+          final InboxResponse? loaded = asyncSnapshot.data;
+          if (asyncSnapshot.connectionState == ConnectionState.waiting ||
+              (loaded?.data == null && !asyncSnapshot.hasError)) {
+            // Nothing remembered of this chat yet (see ThreadMemory.open).
             return const MessageThreadSkeleton();
           } else if (asyncSnapshot.hasData) {
             InboxResponse response = asyncSnapshot.data;
@@ -641,7 +978,10 @@ class _InboxScreenState extends State<InboxScreen>
             if (!identical(response, _lastAppliedResponse) &&
                 response.data?.chat != null) {
               final wasEmpty = cList.isEmpty;
+              final current = _withoutRemembered();
               _lastAppliedResponse = response;
+              _markUnreadStartOnce = true;
+              _maybeOpenAtMessage();
               // Cursor mode returns messages newest-first; full-thread mode (and
               // ancient backends) return oldest-first and must be reversed.
               // has_more is sent in BOTH modes, so detect cursor by the absence
@@ -652,7 +992,7 @@ class _InboxScreenState extends State<InboxScreen>
                       ? List<Chat>.from(response.data!.chat!)
                       : List<Chat>.from(response.data!.chat!.reversed);
               cList = [
-                for (final c in mergeInboxThread(cList, ordered))
+                for (final c in mergeInboxThread(current, ordered))
                   if (!_removedIds.contains(c.id))
                     _erasedIds.contains(c.id)
                         ? c.copyWith(oneTimeErased: true)
@@ -691,179 +1031,267 @@ class _InboxScreenState extends State<InboxScreen>
                         // One extra trailing slot (top of the reversed list) for
                         // the "loading older messages" spinner.
                         itemCount: cList.length + (_loadingOlder ? 1 : 0),
-                        itemBuilder: (context, index) {
-                          if (index >= cList.length) {
-                            return Padding(
-                              padding: EdgeInsets.symmetric(vertical: 12.h),
-                              child: Center(
-                                child: SizedBox(
-                                  height: 20.h,
-                                  width: 20.h,
-                                  child: const CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                ),
-                              ),
-                            );
-                          }
-                          final data = cList[index];
-                          final isMine =
-                              data.sender?.id == appData.read(kKeyUserId);
-                          if (!isMine) {
-                            // Seal-integrity signal for received media (1:1);
-                            // deduped by message id inside the tracker.
-                            trackMediaReceivedSealState(
-                              messageId: data.id,
-                              mediaType: data.mediaType,
-                              messageType: data.messageType,
-                              sealed: isMediaSealed(data.isBlurred),
-                              scope: 'private',
-                              file: data.file,
-                            );
-                          }
-                          return isMine
-                              ? SenderMessageWidget(
-                                key: _messageKeys.putIfAbsent(
-                                  data.id ?? 0,
-                                  () => GlobalKey(),
-                                ),
-                                isBlur: data.isBlurred,
-                                message: data.text ?? "",
-                                time: data.humanizeDate ?? "",
-                                file: data.file ?? "",
-                                mediaType: data.mediaType ?? "",
-                                // Without this the bubble can't tell a reaction
-                                // from plain media, so 1:1 reactions rendered as
-                                // media (no "Reaction" label, no watched dot).
-                                messageType: data.messageType,
-                                isBlocked: response.data?.isBlocked,
-                                messageId: data.id!,
-                                receiverId: widget.id,
-                                isLocal: data.isLocal == true,
-                                localPath: data.localPath,
-                                uploadProgress: data.uploadProgress,
-                                isHighlighted: _highlightedMessageId == data.id,
-                                // Text "seen" is the peer's read status; a
-                                // reaction's "watched" is its is_viewed flag.
-                                // (Media shows no tick.)
-                                isSeen:
-                                    data.messageType == 'reaction'
-                                        ? data.isSeen
-                                        : data.status == 'read',
-                                readReceiptsEnabled: _readReceiptsEnabled,
-                                isEdited: data.isEdited == true,
-                                isForwarded: data.isForwarded == true,
-                                oneTimeLabel: _ownOneTimeLabel(data),
-                                onLongPress: (position) {
-                                  _showMessageMenu(
-                                    context,
-                                    position,
-                                    data,
-                                    index,
-                                    isMine: true,
-                                  );
-                                },
-                                onReply: () => _replyToMessage(data),
-                                replyTo: data.replyTo,
-                                onTapReply: _jumpToMessage,
-                              )
-                              : ReceiverMessageWidget(
-                                key: _messageKeys.putIfAbsent(
-                                  data.id ?? 0,
-                                  () => GlobalKey(),
-                                ),
-                                message: data.text ?? "",
-                                // The sender is the friend on a received bubble;
-                                // receiver is the current user (the owner bug).
-                                avatar: data.sender?.avatar ?? "",
-                                firstName: data.sender?.firstName,
-                                lastName: data.sender?.lastName,
-                                time: data.humanizeDate ?? "",
-                                file: data.file,
-                                fileType: data.mediaType,
-                                // Needed so a received reaction is recognised as
-                                // one — it gates marking the reaction "watched"
-                                // (which greens the sender's dot).
-                                messageType: data.messageType,
-                                // Seal media for the receiver, tolerating both the
-                                // REST bool and realtime int forms of is_blurred.
-                                isBlurred: isMediaSealed(data.isBlurred),
-                                isHighlighted: _highlightedMessageId == data.id,
-                                messageId: data.id,
-                                userId: widget.id,
-                                // No optimistic insert here: in 1:1 the reactor is
-                                // on the room channel, so the realtime echo gets
-                                // reconciled in and stripped the reaction styling
-                                // (it rendered as plain media until a re-enter).
-                                // Instead, refetch on success so the correct
-                                // server copy (with its "Reaction" header + dot)
-                                // shows automatically. mergeInboxThread dedupes by
-                                // id, so the echo + refetch never double it.
-                                onReactionSuccess: (tempId, success, serverId) {
-                                  if (success) {
-                                    // Adopt the real server id into the
-                                    // optimistic reaction immediately so the
-                                    // live "watched" event (which carries the
-                                    // real id) can match it — otherwise a fast
-                                    // media-sender watch races the re-fetch
-                                    // below and the dot only greens on a later
-                                    // watch.
-                                    if (serverId != null) {
-                                      final index = cList.indexWhere(
-                                        (item) => item.id == tempId,
-                                      );
-                                      if (index != -1) {
-                                        setState(() {
-                                          cList[index] = cList[index].copyWith(
-                                            id: serverId,
-                                            isLocal: false,
-                                          );
-                                        });
-                                      }
-                                    }
-                                    getInboxMessageRx.getInboxMessage(
-                                      id: widget.id,
+                        itemBuilder:
+                            (context, index) => _withUnreadLine(
+                              index,
+                              Builder(
+                                builder: (context) {
+                                  if (index >= cList.length) {
+                                    return Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 12.h,
+                                      ),
+                                      child: Center(
+                                        child: SizedBox(
+                                          height: 20.h,
+                                          width: 20.h,
+                                          child:
+                                              const CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                        ),
+                                      ),
                                     );
                                   }
-                                },
-                                onUnblur: () {
-                                  setState(() {
-                                    final messageIndex = cList.indexWhere(
-                                      (item) => item.id == data.id,
+                                  final data = cList[index];
+                                  final isMine =
+                                      data.sender?.id ==
+                                      appData.read(kKeyUserId);
+                                  if (!isMine) {
+                                    // Seal-integrity signal for received media (1:1);
+                                    // deduped by message id inside the tracker.
+                                    trackMediaReceivedSealState(
+                                      messageId: data.id,
+                                      mediaType: data.mediaType,
+                                      messageType: data.messageType,
+                                      sealed: isMediaSealed(data.isBlurred),
+                                      scope: 'private',
+                                      file: data.file,
                                     );
-                                    if (messageIndex != -1) {
-                                      cList[messageIndex].isBlurred = 0;
-                                    }
-                                  });
-                                },
-                                onReply: () => _replyToMessage(data),
-                                isEdited: data.isEdited == true,
-                                isForwarded: data.isForwarded == true,
-                                oneTime: data.oneTime == true,
-                                oneTimeErased: data.oneTimeErased == true,
-                                // Watched to the end: drop the reaction and
-                                // leave the trace of the media it answered,
-                                // without waiting for the server's signal.
-                                onOneTimeFinished: () {
-                                  _removeMessages({data.id});
-                                  _markErased(data.replyTo?.id);
-                                },
-                                onLongPress: (position) {
-                                  _showMessageMenu(
-                                    context,
-                                    position,
-                                    data,
-                                    index,
-                                    isMine: false,
+                                  }
+                                  // The message after this one sits one slot further
+                                  // down the reversed list; a run from one person on
+                                  // one day is drawn close together.
+                                  final newer =
+                                      index > 0 ? cList[index - 1] : null;
+                                  final closeToNext = closesRun(
+                                    senderId: data.sender?.id,
+                                    sentAt: data.sentAtUtc,
+                                    newerSenderId: newer?.sender?.id,
+                                    newerSentAt: newer?.sentAtUtc,
+                                  );
+                                  final Widget bubble =
+                                      isMine
+                                          ? SenderMessageWidget(
+                                            key: _messageKeys.putIfAbsent(
+                                              data.id ?? 0,
+                                              () => GlobalKey(),
+                                            ),
+                                            isBlur: data.isBlurred,
+                                            message: data.text ?? "",
+                                            time: clockTime(
+                                              context,
+                                              data.sentAtUtc,
+                                              fallback:
+                                                  "${data.humanizeDate ?? ""}",
+                                            ),
+                                            file: data.file ?? "",
+                                            mediaType: data.mediaType ?? "",
+                                            // Without this the bubble can't tell a reaction
+                                            // from plain media, so 1:1 reactions rendered as
+                                            // media (no "Reaction" label, no watched dot).
+                                            messageType: data.messageType,
+                                            isBlocked: response.data?.isBlocked,
+                                            messageId: data.id!,
+                                            receiverId: widget.id,
+                                            isLocal: data.isLocal == true,
+                                            sendFailed: data.sendFailed == true,
+                                            localPath: data.localPath,
+                                            uploadProgress: data.uploadProgress,
+                                            isHighlighted:
+                                                _highlightedMessageId ==
+                                                data.id,
+                                            // Text "seen" is the peer's read status; a
+                                            // reaction's "watched" is its is_viewed flag.
+                                            // (Media shows no tick.)
+                                            isSeen:
+                                                data.messageType == 'reaction'
+                                                    ? data.isSeen
+                                                    : data.status == 'read',
+                                            isDelivered:
+                                                data.status == 'delivered',
+                                            readReceiptsEnabled:
+                                                _readReceiptsEnabled,
+                                            isEdited: data.isEdited == true,
+                                            isForwarded:
+                                                data.isForwarded == true,
+                                            closeToNext: closeToNext,
+                                            oneTimeLabel: _ownOneTimeLabel(
+                                              data,
+                                            ),
+                                            sealStep: _sealStepOf(data),
+                                            onLongPress: (position) {
+                                              _showMessageMenu(
+                                                context,
+                                                position,
+                                                data,
+                                                index,
+                                                isMine: true,
+                                              );
+                                            },
+                                            onReply:
+                                                () => _replyToMessage(data),
+                                            replyTo: data.replyTo,
+                                            onTapReply: _jumpToMessage,
+                                          )
+                                          : ReceiverMessageWidget(
+                                            key: _messageKeys.putIfAbsent(
+                                              data.id ?? 0,
+                                              () => GlobalKey(),
+                                            ),
+                                            message: data.text ?? "",
+                                            // The sender is the friend on a received bubble;
+                                            // receiver is the current user (the owner bug).
+                                            avatar: data.sender?.avatar ?? "",
+                                            firstName: data.sender?.firstName,
+                                            lastName: data.sender?.lastName,
+                                            time: clockTime(
+                                              context,
+                                              data.sentAtUtc,
+                                              fallback:
+                                                  "${data.humanizeDate ?? ""}",
+                                            ),
+                                            file: data.file,
+                                            fileType: data.mediaType,
+                                            // Needed so a received reaction is recognised as
+                                            // one — it gates marking the reaction "watched"
+                                            // (which greens the sender's dot).
+                                            messageType: data.messageType,
+                                            // Seal media for the receiver, tolerating both the
+                                            // REST bool and realtime int forms of is_blurred.
+                                            isBlurred: isMediaSealed(
+                                              data.isBlurred,
+                                            ),
+                                            // Opening films the viewer and sends it to
+                                            // the sender: never to an ex-friend or
+                                            // across a block (the server refuses too).
+                                            canOpenSealed:
+                                                response.data?.canSend != false,
+                                            isHighlighted:
+                                                _highlightedMessageId ==
+                                                data.id,
+                                            messageId: data.id,
+                                            userId: widget.id,
+                                            // No optimistic insert here: in 1:1 the reactor is
+                                            // on the room channel, so the realtime echo gets
+                                            // reconciled in and stripped the reaction styling
+                                            // (it rendered as plain media until a re-enter).
+                                            // Instead, refetch on success so the correct
+                                            // server copy (with its "Reaction" header + dot)
+                                            // shows automatically. mergeInboxThread dedupes by
+                                            // id, so the echo + refetch never double it.
+                                            onReactionSuccess: (
+                                              tempId,
+                                              success,
+                                              serverId,
+                                            ) {
+                                              if (success) {
+                                                // Adopt the real server id into the
+                                                // optimistic reaction immediately so the
+                                                // live "watched" event (which carries the
+                                                // real id) can match it — otherwise a fast
+                                                // media-sender watch races the re-fetch
+                                                // below and the dot only greens on a later
+                                                // watch.
+                                                if (serverId != null) {
+                                                  final index = cList
+                                                      .indexWhere(
+                                                        (item) =>
+                                                            item.id == tempId,
+                                                      );
+                                                  if (index != -1) {
+                                                    setState(() {
+                                                      cList[index] =
+                                                          cList[index].copyWith(
+                                                            id: serverId,
+                                                            isLocal: false,
+                                                          );
+                                                    });
+                                                  }
+                                                }
+                                                getInboxMessageRx
+                                                    .getInboxMessage(
+                                                      id: widget.id,
+                                                    );
+                                              }
+                                            },
+                                            onUnblur: () {
+                                              setState(() {
+                                                final messageIndex = cList
+                                                    .indexWhere(
+                                                      (item) =>
+                                                          item.id == data.id,
+                                                    );
+                                                if (messageIndex != -1) {
+                                                  cList[messageIndex]
+                                                      .isBlurred = 0;
+                                                }
+                                              });
+                                            },
+                                            onReply:
+                                                () => _replyToMessage(data),
+                                            isEdited: data.isEdited == true,
+                                            isForwarded:
+                                                data.isForwarded == true,
+                                            closeToNext: closeToNext,
+                                            oneTime: data.oneTime == true,
+                                            oneTimeErased:
+                                                data.oneTimeErased == true,
+                                            // Watched to the end: drop the reaction and
+                                            // leave the trace of the media it answered,
+                                            // without waiting for the server's signal.
+                                            onOneTimeFinished: () {
+                                              _removeMessages({data.id});
+                                              _markErased(data.replyTo?.id);
+                                            },
+                                            onLongPress: (position) {
+                                              _showMessageMenu(
+                                                context,
+                                                position,
+                                                data,
+                                                index,
+                                                isMine: false,
+                                              );
+                                            },
+                                            replyTo: data.replyTo,
+                                            onTapReply: _jumpToMessage,
+                                          );
+                                  // A pill names each new day; the message before
+                                  // this one sits one slot further up the reversed
+                                  // list.
+                                  return withDayPill(
+                                    data.sendFailed == true
+                                        ? Column(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            bubble,
+                                            _buildNotSent(data),
+                                          ],
+                                        )
+                                        : bubble,
+                                    current: data.sentAtUtc,
+                                    older:
+                                        index + 1 < cList.length
+                                            ? cList[index + 1].sentAtUtc
+                                            : null,
                                   );
                                 },
-                                replyTo: data.replyTo,
-                                onTapReply: _jumpToMessage,
-                              );
-                        },
+                              ),
+                            ),
                       ),
                     ),
-                    if (_replyMessage != null || _replyImage != null)
+                    if (response.data?.canSend == true &&
+                        (_replyMessage != null || _replyImage != null))
                       ChatReplyBanner(
                         chatName: widget.name,
                         replyMessage: _replyMessage,
@@ -879,14 +1307,14 @@ class _InboxScreenState extends State<InboxScreen>
                           });
                         },
                       ),
-                    if (response.data?.isBlocked == false &&
+                    if (response.data?.canSend == true &&
                         _editingMessage != null)
                       MessageEditBar(
                         initialText: _editingMessage!.text ?? "",
                         onCancel: _cancelEditing,
                         onSubmit: _submitEdit,
                       ),
-                    if (response.data?.isBlocked == false &&
+                    if (response.data?.canSend == true &&
                         _editingMessage == null)
                       SendMessageWidget(
                         messageController: _messageController,
@@ -944,43 +1372,12 @@ class _InboxScreenState extends State<InboxScreen>
                             _replyToData = null;
                           });
                         },
-                        onSuccess: (tempId, success) {
-                          if (success) {
-                            setState(() {
-                              final index = cList.indexWhere(
-                                (chat) => chat.id == tempId,
-                              );
-                              if (index != -1) {
-                                // Read in the same microtask the send
-                                // completed in, so a later send cannot
-                                // have overwritten it yet.
-                                cList[index] = confirmSentChat(
-                                  cList[index],
-                                  serverId: sendMessageRx.lastCreatedId,
-                                  nowUtc: DateTime.now().toUtc(),
-                                );
-                              }
-                            });
-                          } else {
-                            // The send call reported failure — but the backend
-                            // may have persisted the message anyway (it saves
-                            // the row before its best-effort broadcast/push and
-                            // can still return an error afterwards). Removing the
-                            // optimistic bubble alone made a saved message
-                            // "vanish" until the user left and re-opened the
-                            // chat. So drop the optimistic entry AND re-sync from
-                            // the server: a saved message reappears immediately,
-                            // a genuinely failed one stays gone.
-                            setState(() {
-                              cList.removeWhere((chat) => chat.id == tempId);
-                            });
-                            getInboxMessageRx.getInboxMessage(id: widget.id);
-                          }
-                        },
+                        onSuccess: _onSendFinished,
                         type: 'image',
                         onTapMedia: () {
                           showMediaPicker(context);
                         },
+                        onTapCamera: () => openCamera(context),
                         isGroup: false,
                         // image: ValueNotifier<List<AssetEntity>>([]),
                       ),
@@ -991,6 +1388,12 @@ class _InboxScreenState extends State<InboxScreen>
                     if (response.data?.isBlocked == true &&
                         response.data?.blockByMe != true)
                       const InboxBlockedNotice(),
+                    if (response.data?.isBlocked == false &&
+                        response.data?.canMessage == false)
+                      const InboxBlockedNotice(
+                        message:
+                            "You are no longer friends, so you can't send messages here.",
+                      ),
                   ],
                 ),
               ),
@@ -1021,7 +1424,7 @@ class _InboxScreenState extends State<InboxScreen>
   void _unblockUser() {
     blockUserRx.blockUser(id: widget.id).waitingForSuccess().then((success) {
       if (success) {
-        ToastUtil.showSuccessMessage("User unblocked successfully");
+        ToastUtil.showSuccessMessage('${widget.name} is unblocked');
         getInboxMessageRx.getInboxMessage(id: widget.id);
       }
     });
@@ -1044,7 +1447,11 @@ class _InboxScreenState extends State<InboxScreen>
         if (chat.mediaType == 'video') {
           videoUrls.add(chat.file!);
         } else if (chat.mediaType == 'image') {
-          precacheImage(CachedNetworkImageProvider(chat.file!), context);
+          // The entry the bubble draws from, so it appears with no fade.
+          precacheImage(
+            InboxCustomNetworkImage.providerOf(context, chat.file!),
+            context,
+          );
         }
       }
     }
@@ -1114,7 +1521,18 @@ class _InboxScreenState extends State<InboxScreen>
         onTap: () => _deleteMessageDialog(context, data, index, isMine: isMine),
       ),
     ];
-    showMessageActionMenu(context, tapPosition: position, actions: actions);
+    // WhatsApp's emoji row; never on one-time media (nothing of it stays).
+    final canEmoji =
+        !isOneTime &&
+        data.id != null &&
+        _lastAppliedResponse?.data?.canMessage != false;
+    showMessageActionMenu(
+      context,
+      tapPosition: position,
+      actions: actions,
+      onEmoji: canEmoji ? (e) => _setEmoji(data.id!, e) : null,
+      myEmoji: _myEmojiOn(data.emojis),
+    );
   }
 
   /// Opens the recipient picker to forward [data] to other conversations.
@@ -1310,18 +1728,28 @@ class BlockAndReportWidget extends StatelessWidget {
       icon: Icon(Icons.more_vert, color: context.reacti.iconPrimary),
       padding: EdgeInsets.zero,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16.r)),
-      onSelected: (value) {
+      onSelected: (value) async {
         if (value == 'block') {
-          blockUserRx.blockUser(id: widget.id).waitingForSuccess().then((
-            success,
-          ) {
-            if (success) {
-              ToastUtil.showSuccessMessage("User blocked successfully");
-              getInboxMessageRx.getInboxMessage(id: widget.id);
-            }
-          });
+          // Blocking cuts the other person off at once, so it asks first.
+          final confirmed = await confirmAction(
+            context,
+            title: 'Block ${widget.name}?',
+            message:
+                "They won't be able to message you. You can unblock them "
+                'from this chat.',
+            confirmLabel: 'Block',
+            destructive: true,
+          );
+          if (!confirmed) return;
+          final success =
+              await blockUserRx.blockUser(id: widget.id).waitingForSuccess();
+          if (success) {
+            ToastUtil.showSuccessMessage('${widget.name} is blocked');
+            getInboxMessageRx.getInboxMessage(id: widget.id);
+          }
         } else {
           NavigationService.navigateToWithArgs(Routes.reportUserRoute, {
+            'id': widget.id,
             'name': widget.name,
           });
         }
@@ -1335,9 +1763,9 @@ class BlockAndReportWidget extends StatelessWidget {
                 // const Icon(Icons.delete_outline),
                 // UIHelper.horizontalSpace(16.w),
                 Text(
-                  "Block This User",
+                  'Block',
                   style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: AppColors.c000000,
+                    color: context.reacti.textPrimary,
                   ),
                 ),
               ],
@@ -1350,9 +1778,9 @@ class BlockAndReportWidget extends StatelessWidget {
                 // const Icon(Icons.delete_outline),
                 // UIHelper.horizontalSpace(16.w),
                 Text(
-                  "Report This User",
+                  'Report',
                   style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: AppColors.c000000,
+                    color: context.reacti.textPrimary,
                   ),
                 ),
               ],

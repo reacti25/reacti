@@ -83,8 +83,9 @@ mixin MediaPickerMixin<T extends StatefulWidget> on State<T> {
   int insertOptimisticMedia(XFile file, String mediaType, String caption);
 
   /// Reconcile the optimistic message [tempId] once its upload finished:
-  /// `success` promotes it to sent; failure drops it and re-syncs from the
-  /// server (mirrors the composer's `onSuccess`).
+  /// `success` promotes it to sent; failure is the host's to settle (the
+  /// one-to-one chat keeps it as "Not sent", the group drops it and re-syncs
+  /// from the server).
   void reconcileOptimisticMedia(int tempId, bool success);
 
   /// Opens the two-option media sheet: **Gallery** and **Camera**.
@@ -96,7 +97,7 @@ mixin MediaPickerMixin<T extends StatefulWidget> on State<T> {
       }, icon: Icons.photo_library_rounded),
       MediaPickerOption('Camera', () {
         NavigationService.goBack;
-        _openCamera(context);
+        openCamera(context);
       }, icon: Icons.photo_camera_rounded),
     ]);
   }
@@ -242,7 +243,7 @@ mixin MediaPickerMixin<T extends StatefulWidget> on State<T> {
   ///
   /// Discarding a capture re-opens a fresh camera; "Use" stages it in the
   /// composer, and closing the camera returns to the chat.
-  Future<void> _openCamera(BuildContext context) async {
+  Future<void> openCamera(BuildContext context) async {
     while (true) {
       final result = await Navigator.of(context).push<CameraCaptureResult>(
         MaterialPageRoute(builder: (_) => const CameraCaptureScreen()),

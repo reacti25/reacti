@@ -3,7 +3,7 @@
 // worked by the host). Driven by the testing lab
 // (.github/workflows/testing-lab.yml).
 
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 import 'package:get_storage/get_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
@@ -16,6 +16,26 @@ import 'support/host.dart';
 import 'support/lifecycle.dart';
 import 'support/wait.dart';
 
+/// Sends the app to the background and waits until it is really there.
+///
+/// App Lock counts only `paused` as leaving. A busy emulator sometimes stops
+/// at `inactive` after one Home press (lab run 48217943318), so this presses
+/// Home again every 5s, for up to 30s, and waits in plain time: no frames
+/// are drawn while backgrounded, so pump would not help.
+Future<void> leaveApp() async {
+  for (var waited = 0; waited < 30; waited++) {
+    if (waited % 5 == 0) askHost('home');
+    await Future<void>.delayed(const Duration(seconds: 1));
+    if (WidgetsBinding.instance.lifecycleState == AppLifecycleState.paused) {
+      return;
+    }
+  }
+  fail(
+    'the app never went to the background (still '
+    '${WidgetsBinding.instance.lifecycleState})',
+  );
+}
+
 /// Leaves the app with App Lock on, comes back, and unlocks it.
 Future<void> lockAndUnlock(WidgetTester tester) async {
   logLifecycle(); // a lock that never comes shows whether the app ever left
@@ -24,9 +44,7 @@ Future<void> lockAndUnlock(WidgetTester tester) async {
   await storage.write(kKeyAppLockEnabled, true);
   await storage.write(kKeyAppLockDelay, 'immediately');
 
-  askHost('home');
-  // No frames while backgrounded: wait in plain time, not with pump.
-  await Future<void>.delayed(const Duration(seconds: 3));
+  await leaveApp();
   askHost('launch');
   await pumpUntilFound(tester, find.text('Reacti is locked'));
 

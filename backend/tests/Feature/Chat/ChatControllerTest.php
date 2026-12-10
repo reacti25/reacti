@@ -3,6 +3,7 @@
 namespace Tests\Feature\Chat;
 
 use App\Events\MessageReadEvent;
+use App\Events\MessageSendEvent;
 use App\Models\Chat;
 use App\Models\Group;
 use App\Models\GroupMember;
@@ -13,11 +14,14 @@ use App\Models\Room;
 use App\Models\User;
 use App\Services\ChatService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Storage;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
+
+use function Illuminate\Support\defer;
 
 /**
  * Endpoint coverage for the v1 ChatController. The send/mark-viewed
@@ -241,6 +245,15 @@ class ChatControllerTest extends TestCase
             'new reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null], '🫣 New reaction'],
             'reaction viewed' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null, 'is_viewed' => true], '🤭 Reaction viewed'],
             'text' => [['text' => 'hello there'], 'hello there'],
+            // A caption must not hide the media: a captioned sealed photo still
+            // previews as a photo, so the list never leaks what the caption
+            // says before the photo is opened.
+            'captioned new photo' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => 'look at this'], '📷 New photo'],
+            'captioned opened video' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => 'ha', 'is_viewed' => true], '🎬 Video'],
+            'captioned reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => 'lol'], '🫣 New reaction'],
+            // An attachment that is not a photo or video keeps its caption.
+            'captioned other file' => [['file' => 'x/notes.pdf', 'file_type' => 'file', 'text' => 'the notes'], 'the notes'],
+            'uncaptioned other file' => [['file' => 'x/notes.pdf', 'file_type' => 'file', 'text' => null], '📎 File attachment'],
         ];
     }
 
@@ -458,6 +471,62 @@ class ChatControllerTest extends TestCase
     }
 
     /**
+     * The viewer's app holds the media closed until mark-viewed answers, so
+     * the "seen" signal to the sender must not be part of that wait: the view
+     * is saved and returned first, the signal goes out once the answer has
+     * been sent (Laravel's defer).
+     */
+    #[Test]
+    public function mark_viewed_sends_the_seen_signal_only_after_it_has_answered(): void
+    {
+        Event::fake([MessageReadEvent::class]);
+        $alice = User::factory()->create();
+        $bob = User::factory()->create(['read_receipts' => true]);
+        $room = Room::factory()->between($alice, $bob)->create();
+        $chat = Chat::factory()->create([
+            'sender_id' => $alice->id, 'receiver_id' => $bob->id, 'room_id' => $room->id,
+            'is_blurred' => true, 'is_viewed' => false,
+        ]);
+
+        $viewed = app(ChatService::class)->markAsViewed($chat->id, $bob->id);
+
+        // The answer is ready: the view is saved, nothing was sent yet.
+        $this->assertSame(1, (int) $viewed->is_viewed);
+        Event::assertNotDispatched(MessageReadEvent::class);
+
+        defer()->invoke();
+
+        Event::assertDispatched(
+            MessageReadEvent::class,
+            fn (MessageReadEvent $event): bool => (int) $event->messageId === $chat->id
+        );
+    }
+
+    /**
+     * A send answers before it tells anyone: the message is saved and returned
+     * first, the realtime signal and the push go out once the answer has been
+     * sent (Laravel's defer), so the sender never waits for them.
+     */
+    #[Test]
+    public function send_tells_the_friend_only_after_it_has_answered(): void
+    {
+        Event::fake([MessageSendEvent::class]);
+        $alice = User::factory()->create();
+        $bob = User::factory()->create();
+        $this->actingAs($alice, 'api');
+
+        $chat = app(ChatService::class)->send(new Request(['text' => 'hi']), $bob->id, $alice->id);
+
+        // The answer is ready: the message is saved, nothing was sent yet.
+        $this->assertDatabaseHas('chats', ['id' => $chat->id, 'text' => 'hi']);
+        Event::assertNotDispatched(MessageSendEvent::class);
+
+        defer()->invoke();
+
+        Event::assertDispatched(MessageSendEvent::class);
+    }
+
+    /**
      * HARD CONSTRAINT: read receipts off must withhold the "seen" broadcast but
      * leave mark-viewed itself — the trigger for the patent silent recording —
      * running exactly as today (is_viewed set, is_blurred cleared).
@@ -558,7 +627,7 @@ class ChatControllerTest extends TestCase
         Event::assertNotDispatched(MessageReadEvent::class);
     }
 
-    /** Fetch is reciprocal too: the reader being off masks my read → sent. */
+    /** Fetch is reciprocal too: the reader being off masks my read → delivered. */
     #[Test]
     public function conversation_masks_read_status_when_reader_off(): void
     {
@@ -573,8 +642,10 @@ class ChatControllerTest extends TestCase
             ->getJson("/api/auth/chat/conversation/{$alice->id}")
             ->assertOk();
 
-        // Bob must not see the double-check: read is downgraded to sent.
-        $this->assertSame('sent', $res->json('data.chat.0.status'));
+        // Bob must not see that it was read: like WhatsApp it shows as
+        // delivered (two grey ticks), and the read time is withheld.
+        $this->assertSame('delivered', $res->json('data.chat.0.status'));
+        $this->assertNull($res->json('data.chat.0.read_at'));
     }
 
     /** The read-receipts endpoint persists the preference and echoes it. */

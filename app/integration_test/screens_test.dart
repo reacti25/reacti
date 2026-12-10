@@ -47,15 +47,16 @@ Future<void> chatScreens(WidgetTester tester) async {
   await tester.tap(find.text('Smoke Bravo'));
   await pumpUntilFound(tester, find.byType(InboxScreen));
   await shoot(tester, 'chat');
-  await tester.tap(
-    find.descendant(
-      of: find.byType(InboxScreen),
-      matching: find.byIcon(Icons.more_vert),
-    ),
+  // The chat opens before its messages are in; its menu comes with them.
+  final menu = find.descendant(
+    of: find.byType(InboxScreen),
+    matching: find.byIcon(Icons.more_vert),
   );
-  await pumpUntilFound(tester, find.text('Report This User'));
+  await pumpUntilFound(tester, menu);
+  await tester.tap(menu);
+  await pumpUntilFound(tester, find.text('Report'));
   await tester.pump(const Duration(seconds: 1));
-  await visit(tester, find.text('Report This User'), 'report-user');
+  await visit(tester, find.text('Report'), 'report-user');
   await back(tester); // the chat
   // The iPhone's slide-back is slow: a tap while it runs misses the row.
   await waitFor(
@@ -122,7 +123,8 @@ Future<void> profileScreens(WidgetTester tester) async {
     ('Blocked Users', 'blocked-users'),
     ('Permissions', 'permissions'),
     ('Appearance', 'appearance'),
-    ('Sound & Vibration', 'sound'),
+    ('Last Seen and Online', 'last-seen'),
+    ('Notifications', 'notifications'),
     ('Usage Data', 'usage-data'),
     ('Privacy Policy', 'privacy-policy'),
   ]) {

@@ -6,6 +6,7 @@
 // their logic can be unit-tested with a fake api instead of real HTTP.
 // Covers the error path and the success path, plus the singleton default.
 
+import 'package:dio/dio.dart';
 import 'package:reacti_app/features/friends/data/rx_get_request/api.dart';
 import 'package:reacti_app/features/friends/data/rx_get_request/rx.dart';
 import 'package:reacti_app/features/friends/model/get_request_response.dart';
@@ -102,6 +103,50 @@ void main() {
         expect(fetcher.value, same(response));
       },
     );
+
+    test(
+      'getRequestSilently() reports a server error on the stream without a toast',
+      () async {
+        // A 500 DioException is exactly what makes getRequest() toast. The
+        // toast needs ScreenUtil, which a plain test never initialises, so
+        // reaching it would throw here: completing at all proves it stayed
+        // silent.
+        final error = DioException(
+          requestOptions: RequestOptions(path: '/friends/requests'),
+          response: Response(
+            requestOptions: RequestOptions(path: '/friends/requests'),
+            statusCode: 500,
+          ),
+        );
+        final fake = _ThrowingGetRequestApi(error);
+        final fetcher = BehaviorSubject<GetRequestResponse>();
+        final rx = GetRequestRx(
+          api: fake,
+          empty: GetRequestResponse(),
+          dataFetcher: fetcher,
+        );
+
+        expectLater(fetcher.stream, emitsError(error));
+
+        final result = await rx.getRequestSilently();
+
+        expect(fake.callCount, 1);
+        expect(result, isFalse);
+      },
+    );
+
+    test('getRequestSilently() emits the response on success', () async {
+      final response = GetRequestResponse(success: true, code: 200);
+      final fetcher = BehaviorSubject<GetRequestResponse>();
+      final rx = GetRequestRx(
+        api: _SucceedingGetRequestApi(response),
+        empty: GetRequestResponse(),
+        dataFetcher: fetcher,
+      );
+
+      expect(await rx.getRequestSilently(), isTrue);
+      expect(fetcher.value, same(response));
+    });
 
     test('defaults the api to the shared singleton when none is injected', () {
       final rx = GetRequestRx(

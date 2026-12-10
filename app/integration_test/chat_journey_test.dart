@@ -58,8 +58,8 @@ void main() {
     );
     await pumpUntilFound(tester, find.text(smokeGroupName));
     await tester.tap(find.text(smokeGroupName));
-    await pumpUntilFound(tester, find.text('Click to view the media'));
-    await tester.tap(find.text('Click to view the media'));
+    await pumpUntilFound(tester, find.text('Tap to open'));
+    await tester.tap(find.text('Tap to open'));
     await waitForOpened(
       tester,
       messageId: sealedId,

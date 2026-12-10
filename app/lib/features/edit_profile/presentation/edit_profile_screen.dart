@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/common_widget/custom_form_field.dart';
+import 'package:reacti_app/features/edit_profile/presentation/widget/choose_username_dialog.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/profile/model/profile_response.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
@@ -72,6 +73,18 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
   }
 
   /// Disposes all text controllers to avoid memory leaks.
+  /// Opens "Choose your @name"; a saved name shows at once and the profile
+  /// reloads.
+  Future<void> _changeUsername() async {
+    final saved = await showChooseUsername(
+      context,
+      current: _userNameController.text,
+    );
+    if (saved == null || !mounted) return;
+    setState(() => _userNameController.text = saved);
+    getProfileRx.getProfile();
+  }
+
   @override
   void dispose() {
     _userNameController.dispose();
@@ -103,7 +116,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
         stream: getProfileRx.getProfileStream,
         builder: (context, asyncSnapshot) {
           if (asyncSnapshot.connectionState == ConnectionState.waiting) {
-            return CircularProgressIndicator();
+            return const Center(child: CircularProgressIndicator());
           } else if (asyncSnapshot.hasData) {
             ProfileResponse response = asyncSnapshot.data;
             final data = response.data;
@@ -131,11 +144,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   _imagePickerSection(data),
                   UIHelper.verticalSpace(20.h),
 
-                  Text(
-                    "Username",
-                    style: TextFontStyle.headline16w500CFFFFFFPoppins.copyWith(
-                      color: context.reacti.textPrimary,
-                    ),
+                  Row(
+                    children: [
+                      Text(
+                        "Username",
+                        style: TextFontStyle.headline16w500CFFFFFFPoppins
+                            .copyWith(color: context.reacti.textPrimary),
+                      ),
+                      const Spacer(),
+                      TextButton(
+                        key: const Key('change-username'),
+                        onPressed: _changeUsername,
+                        child: const Text('Change'),
+                      ),
+                    ],
                   ),
                   UIHelper.verticalSpace(8.h),
 
@@ -145,6 +167,20 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     controller: _userNameController,
                     isRead: true,
                   ),
+                  // A made-up name that does not fit (often "@1" from a
+                  // Hebrew name): a gentle nudge, never a block.
+                  if (!isGoodUsername(_userNameController.text))
+                    Padding(
+                      padding: EdgeInsets.only(top: 6.h),
+                      child: Text(
+                        'Choose your @name so friends can find you.',
+                        key: const Key('choose-username-nudge'),
+                        style: TextStyle(
+                          fontSize: 13.sp,
+                          color: context.reacti.textSecondary,
+                        ),
+                      ),
+                    ),
                   UIHelper.verticalSpace(20.h),
 
                   Text(
@@ -156,7 +192,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   UIHelper.verticalSpace(8.h),
 
                   CustomFormField(
-                    hintText: "Enter your full name",
+                    hintText: "Enter your first name",
                     fillColor: fieldFill,
                     controller: _fNameController,
                   ),
@@ -172,7 +208,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   UIHelper.verticalSpace(8.h),
 
                   CustomFormField(
-                    hintText: "Enter your full name",
+                    hintText: "Enter your last name",
                     fillColor: fieldFill,
                     controller: _lNameController,
                   ),
@@ -205,7 +241,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     hintText: "Enter your email",
                     fillColor: fieldFill,
                     controller: _emailController,
-                    inputType: TextInputType.phone,
+                    inputType: TextInputType.emailAddress,
                     isRead: true,
                   ),
                   UIHelper.verticalSpace(20.h),
@@ -241,9 +277,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           .waitingForSuccess()
                           .then((success) {
                             if (success) {
-                              ToastUtil.showSuccessMessage(
-                                "Profile updated successfully",
-                              );
+                              ToastUtil.showSuccessMessage("Profile saved");
                               getProfileRx.getProfile();
                               NavigationService.goBack;
                             }
@@ -279,7 +313,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
                   border: Border.all(
-                    color: AppColors.allPrimaryColor,
+                    color: context.reacti.brandAccent,
                     width: 2.sp,
                   ),
                 ),

@@ -22,7 +22,7 @@ import 'package:reacti_app/features/privacy/presentation/privacy_screen.dart';
 import 'package:reacti_app/features/profile/presentation/appearance_settings_screen.dart';
 import 'package:reacti_app/features/profile/presentation/read_receipts_settings_screen.dart';
 import 'package:reacti_app/features/profile/presentation/settings_screen.dart';
-import 'package:reacti_app/features/profile/presentation/sound_vibration_settings_screen.dart';
+import 'package:reacti_app/features/profile/presentation/notification_settings_screen.dart';
 import 'package:reacti_app/features/report/presentation/report_screen.dart';
 import 'package:reacti_app/features/search/presentation/search_screen.dart';
 import 'package:reacti_app/features/terms/presentation/terms_screen.dart';
@@ -55,13 +55,13 @@ void main() {
     Routes.privacyRoute: (PrivacyScreen, null),
     Routes.analyticsSettingsRoute: (AnalyticsSettingsScreen, null),
     Routes.readReceiptsRoute: (ReadReceiptsSettingsScreen, null),
-    Routes.soundVibrationRoute: (SoundVibrationSettingsScreen, null),
+    Routes.notificationSettingsRoute: (NotificationSettingsScreen, null),
     Routes.appearanceRoute: (AppearanceSettingsScreen, null),
     Routes.settingsRoute: (SettingsScreen, null),
     Routes.termsRoute: (TermsScreen, null),
     Routes.changePasswordRoute: (ChangePasswordScreen, null),
     Routes.createGroupRoute: (CreateGroupScreen, null),
-    Routes.reportUserRoute: (ReportScreen, {'name': 'n'}),
+    Routes.reportUserRoute: (ReportScreen, {'id': 7, 'name': 'n'}),
     Routes.blockRoute: (BlockScreen, null),
     Routes.verifyOtpRoute: (VerifyOtpScreen, {'email': 'a@b.c'}),
     Routes.resetPassScreen: (

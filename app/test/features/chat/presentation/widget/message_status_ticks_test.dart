@@ -5,7 +5,7 @@
 // MessageStatusTicks, plus the reaction grey→green dot.
 
 import 'package:reacti_app/features/chat/presentation/widget/message_status_ticks.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,10 +27,22 @@ void main() {
       );
     });
 
-    test('receipts off suppresses seen (reciprocal) → sent', () {
+    test('receipts off hides seen (reciprocal) → delivered, like WhatsApp', () {
       expect(
         tickStatusFor(isLocal: false, isSeen: true, readReceiptsEnabled: false),
-        MessageTickStatus.sent,
+        MessageTickStatus.delivered,
+      );
+    });
+
+    test("on the friend's phone but not read → delivered", () {
+      expect(
+        tickStatusFor(
+          isLocal: false,
+          isSeen: false,
+          isDelivered: true,
+          readReceiptsEnabled: true,
+        ),
+        MessageTickStatus.delivered,
       );
     });
 
@@ -70,33 +82,65 @@ void main() {
       expect(find.byIcon(Icons.done_all), findsOneWidget);
       expect(find.byIcon(Icons.check_rounded), findsNothing);
     });
+
+    testWidgets('delivered is two ticks in the unread colour, seen lights '
+        'them in the seen colour', (tester) async {
+      Color tickColour() =>
+          tester.widget<Icon>(find.byIcon(Icons.done_all)).color!;
+      await pumpInApp(
+        tester,
+        const MessageStatusTicks(
+          status: MessageTickStatus.delivered,
+          checkColor: Colors.grey,
+          seenColor: Color(0xFFDCFC53),
+        ),
+      );
+      expect(tickColour(), Colors.grey);
+
+      await pumpInApp(
+        tester,
+        const MessageStatusTicks(
+          status: MessageTickStatus.seen,
+          checkColor: Colors.grey,
+          seenColor: Color(0xFFDCFC53),
+        ),
+      );
+      expect(tickColour(), const Color(0xFFDCFC53));
+    });
   });
 
   group('ReactionSeenDot', () {
-    testWidgets('is grey when not seen, green when seen', (tester) async {
-      await pumpInApp(tester, const ReactionSeenDot(seen: false));
-      var dot = tester.widget<Container>(
-        find.descendant(
-          of: find.byType(ReactionSeenDot),
-          matching: find.byType(Container),
-        ),
+    BoxDecoration dotOf(WidgetTester tester) =>
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.byType(ReactionSeenDot),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration
+            as BoxDecoration;
+
+    testWidgets('is a hollow ring when not seen, a filled dot when seen, in '
+        'colours that read on a light page', (tester) async {
+      await pumpInApp(
+        tester,
+        const ReactionSeenDot(seen: false),
+        theme: AppTheme.light,
       );
+      expect(dotOf(tester).color, isNull);
       expect(
-        (dot.decoration as BoxDecoration).color,
-        isNot(AppColors.allPrimaryColor),
+        (dotOf(tester).border! as Border).top.color,
+        ReactiColors.light.textTertiary,
       );
 
-      await pumpInApp(tester, const ReactionSeenDot(seen: true));
-      dot = tester.widget<Container>(
-        find.descendant(
-          of: find.byType(ReactionSeenDot),
-          matching: find.byType(Container),
-        ),
+      await pumpInApp(
+        tester,
+        const ReactionSeenDot(seen: true),
+        theme: AppTheme.light,
       );
-      expect(
-        (dot.decoration as BoxDecoration).color,
-        AppColors.allPrimaryColor,
-      );
+      expect(dotOf(tester).color, ReactiColors.light.brandAccent);
+      expect(dotOf(tester).border, isNull);
     });
   });
 }

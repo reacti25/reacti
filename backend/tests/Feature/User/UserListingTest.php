@@ -4,18 +4,17 @@ namespace Tests\Feature\User;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
  * Two endpoints on UserController:
  *
- *   GET /user-profile/{id} — read any user's public profile
+ *   GET /user-profile/{id} — another user's public profile (name,
+ *                            username, photo, bio); 404 when missing
+ *                            or blocked either way
  *   GET /user-list         — paginated user search (excluding self)
- *
- * The profile endpoint returns `success: false` on miss but still
- * status 200; tests assert `data.id` is null on the miss path rather
- * than relying on HTTP status code.
  */
 class UserListingTest extends TestCase
 {
@@ -39,20 +38,65 @@ class UserListingTest extends TestCase
     }
 
     /**
-     * Querying a non-existent id should not leak any other user's data.
-     * The controller's miss path returns an error envelope without a
-     * `data` block — we assert `data.id` is null rather than asserting
-     * on the status code (which is 200, not 404, for this controller).
+     * The friend profile shows name, username, photo and bio. Email and
+     * phone are private: any signed-in user can call this endpoint.
      */
     #[Test]
-    public function user_profile_responds_for_unknown_user(): void
+    public function user_profile_shows_the_bio_but_never_email_or_phone(): void
     {
         $me = User::factory()->create();
-        // Controller returns an error envelope on miss (no data block); we
-        // only assert that the response does not present a real user.
-        $resp = $this->actingAs($me, 'api')->getJson('/api/user-profile/999999');
+        $target = User::factory()->create([
+            'bio' => 'Coffee first',
+            'phone' => '+972500000000',
+        ]);
+
+        $resp = $this->actingAs($me, 'api')->getJson("/api/user-profile/{$target->id}");
+
         $resp->assertOk();
+        $resp->assertJsonPath('data.bio', 'Coffee first');
+        $resp->assertJsonMissingPath('data.email');
+        $resp->assertJsonMissingPath('data.phone');
+        $resp->assertJsonMissingPath('data.read_receipts');
+    }
+
+    /** An unknown id is a real 404 with no user in it. */
+    #[Test]
+    public function user_profile_is_404_for_unknown_user(): void
+    {
+        $me = User::factory()->create();
+
+        $resp = $this->actingAs($me, 'api')->getJson('/api/user-profile/999999');
+
+        $resp->assertNotFound();
         $this->assertNull($resp->json('data.id'));
+    }
+
+    /**
+     * A block in either direction hides the profile, as WhatsApp hides
+     * your photo and About from someone you blocked.
+     */
+    #[Test]
+    public function user_profile_is_hidden_across_a_block_both_ways(): void
+    {
+        $me = User::factory()->create();
+        $blocker = User::factory()->create();
+        $blocked = User::factory()->create();
+        DB::table('user_blocks')->insert([
+            ['user_id' => $blocker->id, 'block_user_id' => $me->id],
+            ['user_id' => $me->id, 'block_user_id' => $blocked->id],
+        ]);
+
+        $this->actingAs($me, 'api')->getJson("/api/user-profile/{$blocker->id}")->assertNotFound();
+        $this->actingAs($me, 'api')->getJson("/api/user-profile/{$blocked->id}")->assertNotFound();
+    }
+
+    /** A non-numeric id never reaches the controller. */
+    #[Test]
+    public function user_profile_rejects_a_non_numeric_id(): void
+    {
+        $me = User::factory()->create();
+
+        $this->actingAs($me, 'api')->getJson('/api/user-profile/abc')->assertNotFound();
     }
 
     /** No auth → 401. */

@@ -1,29 +1,34 @@
 import 'package:reacti_app/gen/colors.gen.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-/// The three delivery states shown beside an outgoing text message.
-enum MessageTickStatus { sending, sent, seen }
+/// The delivery states shown beside an outgoing text message, as in
+/// WhatsApp: sent (one tick), delivered (two ticks), seen (two lit ticks).
+enum MessageTickStatus { sending, sent, delivered, seen, failed }
 
 /// Maps raw message flags to a [MessageTickStatus].
 ///
 /// An in-flight optimistic message ([isLocal]) is [MessageTickStatus.sending].
 /// Otherwise it is [MessageTickStatus.seen] only when the recipient has seen it
-/// AND the local user keeps read receipts on — receipts are reciprocal, so a
-/// user who turns them off stops seeing others' seen state too. Everything else
-/// is [MessageTickStatus.sent].
+/// AND the local user keeps read receipts on (receipts are reciprocal, so a
+/// user who turns them off stops seeing others' seen state too); a seen
+/// message then shows as delivered, as WhatsApp does. [isDelivered] (the
+/// friend's phone has it) gives two ticks; everything else is one.
 MessageTickStatus tickStatusFor({
   required bool isLocal,
   required bool isSeen,
   required bool readReceiptsEnabled,
+  bool isDelivered = false,
 }) {
   if (isLocal) return MessageTickStatus.sending;
   if (isSeen && readReceiptsEnabled) return MessageTickStatus.seen;
+  if (isSeen || isDelivered) return MessageTickStatus.delivered;
   return MessageTickStatus.sent;
 }
 
-/// Sent-message status indicator: spinner (sending) → one check (sent) → two
-/// checks (seen).
+/// Sent-message status indicator: spinner (sending) → one tick (sent) → two
+/// ticks (delivered) → two ticks in [seenColor] (seen).
 ///
 /// Centralised so the text-bubble call sites render the three states
 /// identically and the widget can be unit-tested in isolation. Media bubbles
@@ -35,6 +40,7 @@ class MessageStatusTicks extends StatelessWidget {
     super.key,
     required this.status,
     this.checkColor,
+    this.seenColor,
     this.spinnerColor,
     this.size,
   });
@@ -42,8 +48,12 @@ class MessageStatusTicks extends StatelessWidget {
   /// Which of the three states to render.
   final MessageTickStatus status;
 
-  /// Colour of the check mark(s); defaults to the app's sent/seen blue.
+  /// Colour of the tick(s) before the message is seen.
   final Color? checkColor;
+
+  /// Colour of the two ticks once seen; defaults to [checkColor]. The
+  /// chat bubble lights them lime, the brand's "read" colour.
+  final Color? seenColor;
 
   /// Colour of the in-flight spinner; defaults to [checkColor].
   final Color? spinnerColor;
@@ -66,11 +76,21 @@ class MessageStatusTicks extends StatelessWidget {
             strokeWidth: 1.5.w,
           ),
         );
+      case MessageTickStatus.failed:
+        // The send failed: a red mark instead of a spinner that never ends.
+        // ponytail: always the bright red, because the only bubble that shows
+        // it is dark in both modes; take a colour if a light one ever does.
+        return Icon(
+          Icons.error_outline_rounded,
+          size: s,
+          color: ReactiColors.dark.error,
+        );
       case MessageTickStatus.sent:
         return Icon(Icons.check_rounded, size: s, color: tint);
-      case MessageTickStatus.seen:
-        // Two checks for "seen", tinted consistently with the single check.
+      case MessageTickStatus.delivered:
         return Icon(Icons.done_all, size: s, color: tint);
+      case MessageTickStatus.seen:
+        return Icon(Icons.done_all, size: s, color: seenColor ?? tint);
     }
   }
 }
@@ -97,9 +117,15 @@ class ReactionSeenDot extends StatelessWidget {
     return Container(
       height: d,
       width: d,
+      // Watched is a filled dot, not yet watched a hollow ring: the two
+      // differ by shape as well as colour, and both read on a light page.
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: seen ? AppColors.allPrimaryColor : Colors.white38,
+        color: seen ? context.reacti.brandAccent : null,
+        border:
+            seen
+                ? null
+                : Border.all(color: context.reacti.textTertiary, width: 1.5),
       ),
     );
   }

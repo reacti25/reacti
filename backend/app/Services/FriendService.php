@@ -30,6 +30,56 @@ class FriendService
     ) {}
 
     /**
+     * The ids from $ids that $userId may message: friends, with no block
+     * either way.
+     *
+     * Reacti is friends-only: opening a sealed photo films the viewer and
+     * sends the clip to the sender, so the server must refuse a message,
+     * forward or group add from anyone who is not a friend. The app only
+     * offers friends, but before this nothing stopped a direct API call.
+     * Accepting a request writes a row in each direction, but older data and
+     * the staging seeder hold a single row, so either direction counts.
+     *
+     * @param  int  $userId  The acting user.
+     * @param  array<int|string>  $ids  Candidate user ids.
+     * @return array<int> The subset that are friends and not blocked.
+     */
+    public function messageableIds(int $userId, array $ids): array
+    {
+        $blocked = DB::table('user_blocks')->where('user_id', $userId)->pluck('block_user_id')
+            ->merge(DB::table('user_blocks')->where('block_user_id', $userId)->pluck('user_id'));
+
+        return DB::table('friends')->where('user_id', $userId)->whereIn('friend_id', $ids)->pluck('friend_id')
+            ->merge(DB::table('friends')->where('friend_id', $userId)->whereIn('user_id', $ids)->pluck('user_id'))
+            ->map(fn ($id) => (int) $id)
+            ->diff($blocked->map(fn ($id) => (int) $id))
+            ->unique()
+            ->values()
+            ->all();
+    }
+
+    /**
+     * Whether $a and $b share at least one friend (either direction counts).
+     * A friend request from someone with no friend in common arrives quietly.
+     */
+    public function hasMutualFriend(int $a, int $b): bool
+    {
+        $friendsOf = fn (int $id) => DB::table('friends')->where('user_id', $id)->pluck('friend_id')
+            ->merge(DB::table('friends')->where('friend_id', $id)->pluck('user_id'))
+            ->map(fn ($x) => (int) $x);
+
+        return $friendsOf($a)->intersect($friendsOf($b))->isNotEmpty();
+    }
+
+    /**
+     * Whether $userId may message $otherId (friends, no block either way).
+     */
+    public function canMessage(int $userId, int $otherId): bool
+    {
+        return $this->messageableIds($userId, [$otherId]) !== [];
+    }
+
+    /**
      * Match uploaded phone contacts against registered users.
      *
      * Each submitted number is normalized to a `+`-prefixed digits string

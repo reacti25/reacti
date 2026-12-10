@@ -55,6 +55,23 @@ class InboxCustomNetworkImage extends StatelessWidget {
     return (media.size.width * media.devicePixelRatio).round();
   }
 
+  /// The image at [url] exactly as this widget asks the image cache for it:
+  /// the cached download, decoded at [decodeWidthOf].
+  ///
+  /// Loading this ahead (or listening to it) reaches the very entry the
+  /// widget draws from, so a photo made ready before it is shown is drawn in
+  /// its first frame, with no fade and no second decode. The plain
+  /// [CachedNetworkImageProvider] is a different entry: full size, never the
+  /// one on screen.
+  static ImageProvider providerOf(BuildContext context, String url) =>
+      ResizeImage.resizeIfNeeded(
+        decodeWidthOf(context),
+        null,
+        CachedNetworkImageProvider(url),
+      );
+
+  static const Duration _fade = Duration(milliseconds: 120);
+
   @override
   Widget build(BuildContext context) {
     // memCacheWidth caps the in-memory decode only; the on-disk cache keeps
@@ -70,6 +87,11 @@ class InboxCustomNetworkImage extends StatelessWidget {
         height: height,
         fit: fit ?? BoxFit.cover,
         memCacheWidth: decodeWidth,
+        // A photo that was made ready ahead is drawn at once, with no fade.
+        // One that still has to be read gets a short fade; the package's
+        // defaults (half a second in, a full second out) read as a slow app.
+        fadeInDuration: _fade,
+        fadeOutDuration: _fade,
         placeholder:
             (context, url) =>
                 localPath != null && File(localPath!).existsSync()

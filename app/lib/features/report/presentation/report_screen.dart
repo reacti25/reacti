@@ -1,171 +1,188 @@
-import 'package:reacti_app/common_widget/custom_button.dart';
-import 'package:reacti_app/common_widget/custom_form_field.dart';
-import 'package:reacti_app/gen/colors.gen.dart';
-import 'package:reacti_app/helpers/ui_helpers.dart';
-import 'package:dropdown_button2/dropdown_button2.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:reacti_app/common_widget/custom_button.dart';
+import 'package:reacti_app/common_widget/custom_form_field.dart';
+import 'package:reacti_app/helpers/ui_helpers.dart';
+import 'package:reacti_app/theme/app_theme.dart';
 
-import '../../../constants/text_font_style.dart';
+import '../data/report_user_api.dart';
 
-/// Screen for reporting another user for abuse or policy violations.
+/// Screen for reporting another user.
 ///
-/// Lets the reporter pick a reason from a dropdown and add a free-text
-/// description before submitting the report.
+/// The reporter picks one reason, may add a few words, and sends. The screen
+/// then says thanks in place, or shows why the report did not go through and
+/// keeps what was entered so it can be sent again.
 class ReportScreen extends StatefulWidget {
-  /// Display name of the user being reported, shown in the app bar title.
+  /// Creates the report screen for the user [id], shown as [name].
+  ///
+  /// [api] defaults to the real [ReportUserApi]; tests pass a fake.
+  const ReportScreen({
+    super.key,
+    required this.id,
+    required this.name,
+    this.api = const ReportUserApi(),
+  });
+
+  /// Id of the user being reported.
+  final int id;
+
+  /// Display name of the user being reported.
   final String name;
 
-  /// Creates the report screen for the user named [name].
-  const ReportScreen({super.key, required this.name});
+  /// The data source the report is sent through.
+  final ReportUserApi api;
+
+  /// The reasons offered, in the order shown. The chosen one is sent to the
+  /// server as it is written here.
+  static const List<String> reasons = [
+    'Harassment or abuse',
+    'Spam',
+    'Pretending to be someone else',
+    'Inappropriate or harmful content',
+    'Something else',
+  ];
 
   @override
   State<ReportScreen> createState() => _ReportScreenState();
 }
 
-/// State for [ReportScreen]; manages the form fields and selected reason.
+/// State for [ReportScreen]: the chosen reason, the optional details and
+/// where the request stands.
 class _ReportScreenState extends State<ReportScreen> {
-  /// Controller backing the free-text "describe the issue" field.
-  final _reportTextController = TextEditingController();
+  /// Controller backing the optional "tell us more" field.
+  final _details = TextEditingController();
 
-  /// The selectable report reasons shown in the dropdown.
-  final List<String> reportReasonList = [
-    'Harassment or Abusive Behavior',
-    'Spam',
-    'Impersonation',
-    'Inappropriate or Harmful Content',
-    'Intellectual Property Violations',
-    'Policy or Rule Violations',
-    'Fake Name/Profile',
-  ];
+  /// The chosen reason, or `null` until one is picked.
+  String? _reason;
 
-  /// The reason currently selected in the dropdown, or `null` if none.
-  String? selectedValue;
+  /// Whether the report is on its way; the button is off meanwhile.
+  bool _sending = false;
 
-  /// Disposes the description text controller when the screen is removed.
+  /// Whether the server accepted the report; the screen then says thanks.
+  bool _sent = false;
+
+  /// Why the last attempt failed, or `null`.
+  String? _error;
+
   @override
   void dispose() {
-    _reportTextController.dispose();
+    _details.dispose();
     super.dispose();
   }
 
-  /// Builds the scaffold: a reason dropdown, a description field and a
-  /// submit button.
+  /// Sends the report and moves to the thanks state, or shows the failure.
+  Future<void> _send() async {
+    final reason = _reason;
+    if (reason == null || _sending) return;
+    setState(() {
+      _sending = true;
+      _error = null;
+    });
+    final error = await widget.api.report(
+      userId: widget.id,
+      reason: reason,
+      description: _details.text,
+    );
+    if (!mounted) return;
+    setState(() {
+      _sending = false;
+      _error = error;
+      _sent = error == null;
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'Report ${widget.name}',
-          style: TextFontStyle.headline16w500CFFFFFFPoppins,
-        ),
-      ),
+      appBar: AppBar(title: Text('Report ${widget.name}')),
       body: SingleChildScrollView(
-        physics: BouncingScrollPhysics(),
-        padding: EdgeInsets.symmetric(horizontal: 16.w),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            UIHelper.verticalSpace(14.h),
-
-            Text(
-              "Why are you reporting this user ?",
-              style: TextFontStyle.headline14w500CFFFFFFPoppins,
-            ),
-            UIHelper.verticalSpace(18.h),
-            DropdownButtonFormField2<String>(
-              isExpanded: true,
-              decoration: InputDecoration(
-                contentPadding: const EdgeInsets.symmetric(vertical: 16),
-                // filled: true,
-                // fillColor: AppColors.c161618,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: AppColors.cFFFFFF, width: 1.w),
-                ),
-                enabledBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(
-                    color: AppColors.cFFFFFF.withValues(alpha: 0.5),
-                    width: 1.w,
-                  ),
-                ),
-                focusedBorder: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(15),
-                  borderSide: BorderSide(color: AppColors.cFFFFFF, width: 1.w),
-                ),
-                // Add more decoration..
-              ),
-              hint: Text(
-                'Select a reason',
-                style: TextFontStyle.headline16w400CFFFFFFPoppins.copyWith(
-                  fontSize: 14.sp,
-                  color: AppColors.cFFFFFF.withValues(alpha: 0.5),
-                ),
-              ),
-              items:
-                  reportReasonList
-                      .map(
-                        (item) => DropdownItem<String>(
-                          value: item,
-                          height: 48.h,
-                          child: Text(
-                            item,
-                            style: TextFontStyle.headline16w500CFFFFFFPoppins,
-                          ),
-                        ),
-                      )
-                      .toList(),
-              validator: (value) {
-                if (value == null) {
-                  return 'Please select gender.';
-                }
-                return null;
-              },
-              onChanged: (value) {},
-              onSaved: (value) {
-                selectedValue = value.toString();
-              },
-              buttonStyleData: const FormFieldButtonStyleData(
-                padding: EdgeInsets.only(right: 8),
-              ),
-              iconStyleData: const IconStyleData(
-                icon: Icon(
-                  Icons.arrow_drop_down_rounded,
-                  color: AppColors.cFFFFFF,
-                ),
-                iconSize: 24,
-              ),
-              dropdownStyleData: DropdownStyleData(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(15.r),
-                  color: AppColors.c161618,
-                ),
-              ),
-              menuItemStyleData: const MenuItemStyleData(
-                padding: EdgeInsets.symmetric(horizontal: 16),
-              ),
-            ),
-            UIHelper.verticalSpace(18.h),
-            Text(
-              "Describe the issue",
-              style: TextFontStyle.headline14w500CFFFFFFPoppins,
-            ),
-            UIHelper.verticalSpace(12.h),
-            CustomFormField(
-              minLine: 4,
-              maxline: 7,
-              controller: _reportTextController,
-              hintText: 'Write here... ',
-              textInputAction: TextInputAction.newline,
-            ),
-            UIHelper.verticalSpace(38.h),
-
-            // Center(child: Text('This is the Repost Screen')),
-            CustomButton(onTap: () {}, btnName: "Submit Report"),
-          ],
-        ),
+        padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 16.h),
+        child: _sent ? _buildThanks(context) : _buildForm(context),
       ),
+    );
+  }
+
+  /// The form: reasons, optional details, what reporting does, and Send.
+  Widget _buildForm(BuildContext context) {
+    final reacti = context.reacti;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Why are you reporting ${widget.name}?', style: text.titleMedium),
+        UIHelper.verticalSpace(8.h),
+        RadioGroup<String>(
+          groupValue: _reason,
+          onChanged: (value) => setState(() => _reason = value),
+          child: Column(
+            children: [
+              for (final reason in ReportScreen.reasons)
+                RadioListTile<String>(
+                  contentPadding: EdgeInsets.zero,
+                  activeColor: reacti.brandAccent,
+                  title: Text(reason),
+                  value: reason,
+                ),
+            ],
+          ),
+        ),
+        UIHelper.verticalSpace(12.h),
+        Text('Tell us more (optional)', style: text.titleMedium),
+        UIHelper.verticalSpace(8.h),
+        CustomFormField(
+          minLine: 3,
+          maxline: 6,
+          controller: _details,
+          hintText: 'What happened?',
+          textInputAction: TextInputAction.newline,
+        ),
+        UIHelper.verticalSpace(12.h),
+        Text(
+          'Reporting also removes ${widget.name} from your friends.',
+          style: text.bodyMedium?.copyWith(color: reacti.textSecondary),
+        ),
+        UIHelper.verticalSpace(24.h),
+        if (_error != null) ...[
+          Text(
+            _error!,
+            key: const Key('report-error'),
+            style: text.bodyMedium?.copyWith(color: reacti.error),
+          ),
+          UIHelper.verticalSpace(12.h),
+        ],
+        CustomButton(
+          // Off until a reason is picked, and while the report is on its way.
+          onTap: _reason == null || _sending ? null : _send,
+          btnName: _sending ? 'Sending...' : 'Send report',
+        ),
+      ],
+    );
+  }
+
+  /// What the screen shows once the report went through.
+  Widget _buildThanks(BuildContext context) {
+    final reacti = context.reacti;
+    final text = Theme.of(context).textTheme;
+    return Column(
+      key: const Key('report-thanks'),
+      children: [
+        UIHelper.verticalSpace(48.h),
+        Icon(
+          Icons.check_circle_rounded,
+          size: 56.sp,
+          color: reacti.brandAccent,
+        ),
+        UIHelper.verticalSpace(16.h),
+        Text('Thanks for telling us', style: text.titleLarge),
+        UIHelper.verticalSpace(8.h),
+        Text(
+          "We'll look into it. ${widget.name} is no longer in your friends.",
+          textAlign: TextAlign.center,
+          style: text.bodyMedium?.copyWith(color: reacti.textSecondary),
+        ),
+        UIHelper.verticalSpace(32.h),
+        CustomButton(onTap: () => Navigator.of(context).pop(), btnName: 'Done'),
+      ],
     );
   }
 }

@@ -12,8 +12,10 @@ use App\Http\Resources\CombinedChatResource;
 use App\Http\Resources\PaginatedCollection;
 use App\Models\User;
 use App\Services\ChatService;
+use App\Services\FriendService;
 use App\Services\OneTimeMediaService;
 use App\Traits\ApiResponse;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -39,9 +41,12 @@ class ChatController extends Controller
 
     /**
      * @param  ChatService  $chatService  Direct-chat messaging business logic.
+     * @param  FriendService  $friends  The friends-only rule for sending.
      */
-    public function __construct(private readonly ChatService $chatService)
-    {
+    public function __construct(
+        private readonly ChatService $chatService,
+        private readonly FriendService $friends,
+    ) {
         parent::__construct();
     }
 
@@ -70,6 +75,17 @@ class ChatController extends Controller
                 'data' => [],
                 'code' => 200,
             ]);
+        }
+
+        // Friends only, no block either way: opening a sealed photo films the
+        // viewer and sends the clip back, so a stranger must never reach them.
+        if (! $this->friends->canMessage($sender_id, (int) $receiver_id)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'You can only message friends.',
+                'data' => [],
+                'code' => 403,
+            ], 403);
         }
 
         $chat = $this->chatService->send($request, $receiver_id, $sender_id);
@@ -281,6 +297,9 @@ class ChatController extends Controller
             $pagination['per_page'] = $chat->perPage();
         }
 
+        // One query for the whole page's emoji, not one per message.
+        (new EloquentCollection(is_array($messages) ? $messages : $messages->all()))->load('emojis.user:id,first_name,last_name');
+
         $data = [
             'receiver' => $result['receiver'],
             'sender' => $result['sender'],
@@ -289,6 +308,7 @@ class ChatController extends Controller
             'pagination' => $pagination,
             'is_blocked' => $result['is_blocked'],
             'block_by_me' => $result['block_by_me'],
+            'can_message' => $result['can_message'],
         ];
 
         return response()->json([

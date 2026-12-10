@@ -80,6 +80,13 @@ serve_host_requests() {
 
 # Runs one journey file on a fresh install; returns its exit status.
 run_journey() {
+  # The workflow boots the phone, but it can be shut down by the time a
+  # journey starts (after the long Xcode build, lab of 2026-12-07: "No
+  # supported devices found", every journey failed). -b boots it if needed
+  # and waits until it is ready.
+  # Capped: a wedged simulator once held this for an hour, past the job's
+  # limit (lab of 2026-12-08, notification_tap never started, twice).
+  perl -e 'alarm shift; exec @ARGV' 300 xcrun simctl bootstatus "$sim" -b > /dev/null
   xcrun simctl uninstall "$sim" "$app" > /dev/null 2>&1 || true
   # ponytail: iOS seems to clear an uninstalled app's permissions a moment later,
   # taking fresh grants with it (the camera prompt covered first_run, nightly
@@ -110,9 +117,7 @@ for journey in "$@"; do
   # Not piped: the API that "online" restarts would hold a pipe open forever.
   : > lab-run.log
   # Three real photos for the group batch, newest in the library, so it picks them.
-  [ "$journey" != group_media_send ] || xcrun simctl addmedia "$sim" 
-    app/assets/images/on_board_image1.png app/assets/images/on_board_image2.png 
-    app/assets/images/on_board_image3.png
+  [ "$journey" != group_media_send ] || xcrun simctl addmedia "$sim" \n    app/assets/images/on_board_image1.png app/assets/images/on_board_image2.png \n    app/assets/images/on_board_image3.png
   run_journey "$file"
   status=$?
   # ponytail: app_lock also gets one rerun: the simulator's fake Face ID
@@ -122,6 +127,9 @@ for journey in "$@"; do
     ! grep -q 'Some tests failed' lab-run.log ||
     grep -q 'Unable to start the app on the device' lab-run.log; }; then
     echo "::warning::$journey failed or never started; retrying once"
+    # On a fresh boot: a launch that never attached means the simulator is
+    # stuck, and the retry would hang on it the same way.
+    xcrun simctl shutdown "$sim" > /dev/null 2>&1 || true
     run_journey "$file"
     status=$?
   fi

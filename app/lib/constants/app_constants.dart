@@ -3,6 +3,16 @@
 /// Storage key for the boolean logged-in flag.
 const String kKeyIsLoggedIn = "kKeyIsLoggedIn";
 
+/// An invite link opened while signed out, shown once they are in.
+const String kKeyPendingInvite = "kKeyPendingInvite";
+
+/// True on a fresh install until notifications were offered after the first
+/// send; false after; absent for people who had the app before.
+const String kKeyPushPrimerDue = "kKeyPushPrimerDue";
+
+/// Set once the first open has looked for a copied invite link.
+const String kKeyInviteClipboardChecked = "kKeyInviteClipboardChecked";
+
 /// Storage key for the current user's ID.
 const String kKeyUserId = "kKeyUserId";
 
@@ -45,6 +55,12 @@ const String kKeyInvitedContacts = "kKeyInvitedContacts";
 /// the server withholds the user's outgoing seen signal. Mirrored from the
 /// profile so widgets can read it synchronously.
 const String kKeyReadReceipts = "kKeyReadReceipts";
+
+/// Mirrored last seen privacy: `friends` or `nobody`.
+const String kKeyLastSeenPrivacy = "kKeyLastSeenPrivacy";
+
+/// Mirrored online privacy: `friends` or `same` (as last seen).
+const String kKeyOnlinePrivacy = "kKeyOnlinePrivacy";
 
 /// Storage key for the "sounds & haptics" preference. Absent or `true` = on
 /// (the default); `false` disables the send/receive haptic feedback. Read into

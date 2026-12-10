@@ -84,6 +84,13 @@ final class EndPoints {
   /// Path for verifying the OTP sent during password recovery.
   static String verifyForgetPass() => "/verify-otp";
 
+  /// Path for adding members to the group identified by [groupId].
+  static String addGroupMembers(int groupId) =>
+      "/auth/group/$groupId/add-members";
+
+  /// Path for emailing a new sign-up code to a pending registration.
+  static String resendRegisterOtp() => "/resend-register-otp";
+
   /// Path for resending the password-recovery OTP.
   static String resendForgetOtp() => "/resend-otp";
 
@@ -92,6 +99,9 @@ final class EndPoints {
 
   /// Path for fetching the authenticated user's profile.
   static String userProfile() => "/profile";
+
+  /// Path for another user's public profile: name, username, photo, bio.
+  static String publicProfile(int userId) => "/user-profile/$userId";
 
   /// Path for updating the reciprocal read-receipts preference.
   static String readReceipts() => "/read-receipts";
@@ -167,7 +177,9 @@ final class EndPoints {
   /// Path for unfriending the user identified by [id].
   static String unfriendUser(int id) => "/friends/unfriend/$id";
 
-  // Report
+  /// Path for reporting the user identified by [id] (reason and optional
+  /// description in the body).
+  static String reportUser(int id) => "/report/user/$id";
 
   /// Path for listing users the current user has blocked.
   static String blockedUserList() => "/block/list";
@@ -238,6 +250,38 @@ final class EndPoints {
   static String chatSeenAll(int receiverId) =>
       "/auth/chat/seen/all/$receiverId";
 
+  /// Path for reporting this app open (online) or gone (offline).
+  static String presence() => "/presence";
+
+  /// Path for what the caller may see of friend [userId]'s online and
+  /// last seen.
+  static String presenceOf(int userId) => "/presence/$userId";
+
+  /// Path for saving the last seen and online privacy choices.
+  static String presencePrivacy() => "/presence-privacy";
+
+  /// Path for telling friend [userId] that the caller is typing.
+  static String chatTyping(int userId) => "/auth/chat/typing/$userId";
+
+  /// Path for muting a chat or marking it unread.
+  static String chatSettings() => "/auth/chat/settings";
+
+  /// Path for putting or taking off my emoji on a message.
+  static String messageEmoji() => "/auth/message/emoji";
+
+  /// Path for changing my @name.
+  static String updateUsername() => "/update-username";
+
+  /// Path for the Notifications page switches.
+  static String notificationSettings() => "/notification-settings";
+
+  /// Path for "Read by / Delivered to" of your own group message.
+  static String groupMessageInfo(int messageId) =>
+      "/auth/group/message/$messageId/info";
+
+  /// Path for telling group [groupId] that the caller is typing.
+  static String groupTyping(int groupId) => "/auth/group/$groupId/typing";
+
   /// Path for fetching messages of the group identified by [id].
   static String groupInbox(int id) => "/auth/group/$id/messages";
 
@@ -272,6 +316,11 @@ final class EndPoints {
   /// Path for promoting member [userId] to admin in group [groupId].
   static String addGroupAdmin(int groupId, int userId) =>
       "/auth/group/$groupId/make-admin/$userId";
+
+  /// Path for taking the admin role away from member [userId] in group
+  /// [groupId]; they stay in the group as a member.
+  static String removeGroupAdmin(int groupId, int userId) =>
+      "/auth/group/$groupId/remove-admin/$userId";
 
   /// Path for removing member [userId] from group [groupId].
   static String removeMember(int groupId, int userId) =>

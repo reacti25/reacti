@@ -1,4 +1,4 @@
-import 'dart:developer';
+import 'dart:async';
 
 import 'package:reacti_app/helpers/helpers_method.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
@@ -17,18 +17,31 @@ import '../../../../helpers/di.dart';
 import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/ui_helpers.dart';
 import '../../../../networks/api_access.dart';
+import '../../data/resend_signup_code_api.dart';
 
 /// OTP-confirmation step that completes account registration.
 ///
-/// Renders a 4-digit OTP input for the code emailed after signup. On a valid
-/// "Continue" submission it calls [verifySignupOtpRx] and, on success,
-/// replaces the stack with the main navigation screen.
+/// Renders a 4-digit input for the code emailed after signup. Typing the
+/// fourth digit, or tapping "Continue", calls [verifySignupOtpRx] and, on
+/// success, replaces the stack with the main navigation screen. A new code
+/// can be asked for once [resendWait] has passed.
 class SignupVerifyOtpScreen extends StatefulWidget {
   /// Email of the account being verified; the OTP was sent to this address.
   final String email;
 
+  /// The data source a new code is asked through; tests pass a fake.
+  final ResendSignupCodeApi resendApi;
+
+  /// How long "Resend code" stays off after the screen opens and after each
+  /// resend, so the first email has time to arrive.
+  static const Duration resendWait = Duration(seconds: 30);
+
   /// Creates the signup OTP-verification screen for the given [email].
-  const SignupVerifyOtpScreen({super.key, required this.email});
+  const SignupVerifyOtpScreen({
+    super.key,
+    required this.email,
+    this.resendApi = const ResendSignupCodeApi(),
+  });
 
   @override
   State<SignupVerifyOtpScreen> createState() => _SignupVerifyOtpScreenState();
@@ -42,11 +55,71 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
   /// Key used to validate the OTP [Form].
   final _formKey = GlobalKey<FormState>();
 
-  /// Disposes the OTP controller to release its resources.
+  /// Seconds left before "Resend code" can be tapped; 0 when it can.
+  int _resendIn = SignupVerifyOtpScreen.resendWait.inSeconds;
+
+  /// Ticks [_resendIn] down once a second; null when it is not counting.
+  Timer? _resendTimer;
+
+  /// What the last resend led to, shown under the button; null before one.
+  String? _resendNote;
+
+  @override
+  void initState() {
+    super.initState();
+    _startResendWait();
+  }
+
+  /// Disposes the OTP controller and stops the countdown.
   @override
   void dispose() {
+    _resendTimer?.cancel();
     _otpController.dispose();
     super.dispose();
+  }
+
+  /// Starts (or restarts) the wait before a new code can be asked for.
+  void _startResendWait() {
+    _resendTimer?.cancel();
+    _resendIn = SignupVerifyOtpScreen.resendWait.inSeconds;
+    _resendTimer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      if (!mounted) return timer.cancel();
+      setState(() => _resendIn--);
+      if (_resendIn <= 0) timer.cancel();
+    });
+  }
+
+  /// Asks for a new code, clears the old digits and says what happened.
+  Future<void> _resend() async {
+    _otpController.clear();
+    setState(_startResendWait);
+    final sent = await widget.resendApi.resend(widget.email);
+    if (!mounted) return;
+    setState(
+      () =>
+          _resendNote =
+              sent
+                  ? 'We sent you a new code.'
+                  : "Couldn't send a new code. Go back and sign up again.",
+    );
+  }
+
+  /// Checks the typed code with the server and enters the app on success.
+  void _verify() {
+    if (!_formKey.currentState!.validate()) return;
+    verifySignupOtpRx
+        .verifySignupOtp(otp: _otpController.text.trim(), email: widget.email)
+        .waitingForSuccess()
+        .then((success) {
+          if (success) {
+            // Mark this as a fresh sign-up so the first entry to
+            // the app offers the one-time appearance picker.
+            appData.write(kKeyJustSignedUp, true);
+            NavigationService.navigateToReplacementUntil(
+              Routes.navigationScreen,
+            );
+          }
+        });
   }
 
   /// Builds the OTP form and the "Continue" submit button.
@@ -56,7 +129,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
       // backgroundColor: AppColors.scaffoldColor,
       appBar: AppBar(
         title: Text(
-          "Verify OTP",
+          "Enter the code",
           style: TextFontStyle.headline16w500CF7F7F7Poppins.copyWith(
             color: Theme.of(context).colorScheme.onSurface,
           ),
@@ -100,30 +173,25 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
               UIHelper.verticalSpace(16.h),
               _otpFieldWidget(),
               UIHelper.verticalSpace(24.h),
-              CustomButton(
-                onTap: () {
-                  if (_formKey.currentState!.validate()) {
-                    verifySignupOtpRx
-                        .verifySignupOtp(
-                          otp: _otpController.text.trim(),
-                          email: widget.email,
-                        )
-                        .waitingForSuccess()
-                        .then((success) {
-                          if (success) {
-                            // Mark this as a fresh sign-up so the first entry to
-                            // the app offers the one-time appearance picker.
-                            appData.write(kKeyJustSignedUp, true);
-                            NavigationService.navigateToReplacementUntil(
-                              Routes.navigationScreen,
-                            );
-                          }
-                        });
-                  }
-                },
-                btnName: 'Continue',
+              CustomButton(onTap: _verify, btnName: 'Continue'),
+              UIHelper.verticalSpace(12.h),
+              TextButton(
+                key: const Key('resend-code'),
+                onPressed: _resendIn > 0 ? null : _resend,
+                child: Text(
+                  _resendIn > 0 ? 'Resend code in $_resendIn s' : 'Resend code',
+                ),
               ),
-              UIHelper.verticalSpace(36.h),
+              if (_resendNote != null)
+                Text(
+                  _resendNote!,
+                  key: const Key('resend-note'),
+                  textAlign: TextAlign.center,
+                  style: TextFontStyle.headline14w400C666666Poppins.copyWith(
+                    color: context.reacti.textSecondary,
+                  ),
+                ),
+              UIHelper.verticalSpace(24.h),
               UIHelper.verticalSpace(100.h),
             ],
           ),
@@ -139,7 +207,7 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
       length: 4,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Enter your 4 digit otp code";
+          return "Enter the 4-digit code";
         }
         return null;
       },
@@ -186,8 +254,8 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
       ),
 
       //
-      onCompleted: (pin) => log('Completed: $pin'),
-      onChanged: (value) => log('Changed: $value'),
+      // The fourth digit is the last thing to type: continue without a tap.
+      onCompleted: (_) => _verify(),
     );
   }
 }

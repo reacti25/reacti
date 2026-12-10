@@ -20,9 +20,9 @@
 
 import 'package:camera/camera.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:reacti_app/features/chat/presentation/full_screen_image_viewer.dart';
 import 'package:reacti_app/main.dart' as app;
 import 'package:reacti_app/networks/endpoints.dart' as endpoints;
 
@@ -63,7 +63,7 @@ void main() {
     await tester.tap(find.text(name));
     await pumpUntilFound(tester, find.text('Tap to view once'));
     await tester.tap(find.text('Tap to view once'));
-    await pumpUntilFound(tester, find.byKey(const Key('one-time-countdown')));
+    await pumpUntilFound(tester, find.byType(FullScreenImageViewer));
     await waitFor(
       screenshotsBlocked,
       what: 'screenshots to be blocked while the one-timer is open',

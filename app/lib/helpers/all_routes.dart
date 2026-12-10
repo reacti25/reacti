@@ -10,7 +10,7 @@ import 'package:reacti_app/features/analytics_settings/presentation/analytics_se
 import 'package:reacti_app/features/profile/presentation/appearance_settings_screen.dart';
 import 'package:reacti_app/features/profile/presentation/settings_screen.dart';
 import 'package:reacti_app/features/profile/presentation/read_receipts_settings_screen.dart';
-import 'package:reacti_app/features/profile/presentation/sound_vibration_settings_screen.dart';
+import 'package:reacti_app/features/profile/presentation/notification_settings_screen.dart';
 import 'package:reacti_app/features/chat/presentation/group_inbox_screen.dart';
 import 'package:reacti_app/features/chat/presentation/inbox_screen.dart';
 import 'package:reacti_app/features/create_group/presentation/create_group_screen.dart';
@@ -24,6 +24,7 @@ import 'package:reacti_app/features/report/presentation/report_screen.dart';
 import 'package:reacti_app/features/search/presentation/search_screen.dart';
 import 'package:reacti_app/features/terms/presentation/terms_screen.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/material.dart' show MaterialPageRoute;
 
 import '../features/auth/presentation/login/login_screen.dart';
 import '../features/auth/presentation/signup_verify_otp/signup_verify_otp_screen.dart';
@@ -64,7 +65,8 @@ final class Routes {
   static const String readReceiptsRoute = '/read_receipts_settings_screen';
 
   /// Route for the sound & vibration settings screen.
-  static const String soundVibrationRoute = '/sound_vibration_settings_screen';
+  static const String notificationSettingsRoute =
+      '/notification_settings_screen';
 
   /// Route for the terms-of-service screen.
   static const String termsRoute = '/terms_screen';
@@ -112,9 +114,9 @@ final class Routes {
 /// Builds [Route] objects for the named routes declared in [Routes].
 ///
 /// Wired into `MaterialApp.onGenerateRoute` so every `Navigator.pushNamed`
-/// call resolves to the correct screen. Android routes use a custom fade
-/// transition while iOS uses the native [CupertinoPageRoute] for a
-/// platform-consistent feel.
+/// call resolves to the correct screen. Each platform gets its own native
+/// screen transition: [MaterialPageRoute] on Android (it used to be a 1 ms
+/// fade, so screens just snapped), [CupertinoPageRoute] on iOS.
 final class RouteGenerator {
   RouteGenerator._();
 
@@ -140,6 +142,8 @@ final class RouteGenerator {
           roomId: arg('roomId'),
           name: arg('name'),
           image: arg('image'),
+          unreadOnOpen: arg('unreadOnOpen') ?? 0,
+          openAtMessageId: arg('messageId'),
         ),
       Routes.forgetPassRoute => () => const ForgotPasswordScreen(),
       Routes.groupInboxRoute =>
@@ -147,21 +151,29 @@ final class RouteGenerator {
           roomId: arg('roomId'),
           name: arg('name'),
           groupImage: arg('groupImage'),
+          unreadOnOpen: arg('unreadOnOpen') ?? 0,
+          openAtMessageId: arg('messageId'),
         ),
       Routes.editGroupRoute => () => EditGroupScreen(groupId: arg('groupId')),
       Routes.groupDetailsRoute => () => GroupDetailsScreen(id: arg('id')),
-      Routes.addMemberRoute => () => AddMemberScreen(groupId: arg('groupId')),
+      Routes.addMemberRoute =>
+        () => AddMemberScreen(
+          groupId: arg('groupId'),
+          memberIds: arg('memberIds') ?? const {},
+        ),
       Routes.editProfileRoute => () => const EditProfileScreen(),
       Routes.privacyRoute => () => const PrivacyScreen(),
       Routes.analyticsSettingsRoute => () => const AnalyticsSettingsScreen(),
       Routes.readReceiptsRoute => () => const ReadReceiptsSettingsScreen(),
-      Routes.soundVibrationRoute => () => const SoundVibrationSettingsScreen(),
+      Routes.notificationSettingsRoute =>
+        () => const NotificationSettingsScreen(),
       Routes.appearanceRoute => () => const AppearanceSettingsScreen(),
       Routes.settingsRoute => () => const SettingsScreen(),
       Routes.termsRoute => () => const TermsScreen(),
       Routes.changePasswordRoute => () => const ChangePasswordScreen(),
       Routes.createGroupRoute => () => const CreateGroupScreen(),
-      Routes.reportUserRoute => () => ReportScreen(name: arg('name')),
+      Routes.reportUserRoute =>
+        () => ReportScreen(id: arg('id'), name: arg('name')),
       Routes.blockRoute => () => const BlockScreen(),
       Routes.verifyOtpRoute => () => VerifyOtpScreen(email: arg('email')),
       Routes.resetPassScreen =>
@@ -175,49 +187,10 @@ final class RouteGenerator {
     // Both routes carry `settings` so AnalyticsRouteObserver can read the
     // screen name on iOS too (it logged none there before 2026-10-25).
     return Platform.isAndroid
-        ? _FadedTransitionRoute(widget: screen(), settings: settings)
+        ? MaterialPageRoute(builder: (context) => screen(), settings: settings)
         : CupertinoPageRoute(
           builder: (context) => screen(),
           settings: settings,
         );
   }
-}
-
-/// A near-instant fade [PageRoute] used for Android screen transitions.
-///
-/// Wraps a target [widget] in a [FadeTransition] with a 1ms duration so
-/// navigation feels immediate while still avoiding an abrupt hard cut.
-class _FadedTransitionRoute extends PageRouteBuilder {
-  /// The screen widget this route displays.
-  final Widget widget;
-
-  /// The route settings (name and arguments) carried by this route.
-  @override
-  final RouteSettings settings;
-
-  /// Creates a fade route that presents [widget] for the given [settings].
-  _FadedTransitionRoute({required this.widget, required this.settings})
-    : super(
-        settings: settings,
-        reverseTransitionDuration: const Duration(milliseconds: 1),
-        pageBuilder: (
-          BuildContext context,
-          Animation<double> animation,
-          Animation<double> secondaryAnimation,
-        ) {
-          return widget;
-        },
-        transitionDuration: const Duration(milliseconds: 1),
-        transitionsBuilder: (
-          BuildContext context,
-          Animation<double> animation,
-          Animation<double> secondaryAnimation,
-          Widget child,
-        ) {
-          return FadeTransition(
-            opacity: CurvedAnimation(parent: animation, curve: Curves.ease),
-            child: child,
-          );
-        },
-      );
 }

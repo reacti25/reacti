@@ -2,7 +2,7 @@
 //
 // What this file covers:
 //   The visual states ReceiverMessageWidget passes through during the
-//   patent flow — plain text, blurred media (the "Click to view the media"
+//   patent flow — plain text, blurred media (the sealed "Tap to open"
 //   placeholder), and the "Reaction" bubble. If any of these visual
 //   contracts break, this test fails.
 //
@@ -37,6 +37,14 @@
 //     'video'` here — that initializes flick_video_player + the cache
 //     and requires real video controllers).
 
+import 'package:reacti_app/common_widget/avatar_circle.dart';
+import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
+import 'package:reacti_app/constants/app_constants.dart';
+import 'package:reacti_app/features/chat/model/inbox_response.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_bubble_layout.dart';
+import 'package:reacti_app/features/chat/presentation/widget/one_time_notice.dart';
+import 'package:reacti_app/features/chat/presentation/widget/receiver_reply_quote.dart';
+import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/theme/app_theme.dart';
@@ -64,17 +72,6 @@ Widget _wrap(Widget child, {ThemeData? theme}) {
   );
 }
 
-/// The reaction frame is the [Container] whose fill is the incoming-bubble
-/// token and which carries a border. Returns its [BoxDecoration].
-BoxDecoration _reactionFrame(WidgetTester tester, Color bubbleIn) {
-  final frame = tester
-      .widgetList<Container>(find.byType(Container))
-      .map((c) => c.decoration)
-      .whereType<BoxDecoration>()
-      .firstWhere((d) => d.color == bubbleIn && d.border != null);
-  return frame;
-}
-
 /// Builds a [ReceiverMessageWidget] with safe defaults so each test only
 /// overrides the fields it actually exercises.
 ///
@@ -89,10 +86,22 @@ ReceiverMessageWidget _build({
   String? messageType,
   int? messageId = 1,
   int? userId = 2,
+  String? firstName,
+  bool isGroup = false,
+  bool oneTime = false,
+  ReplyTo? replyTo,
+  bool closeToNext = false,
+  bool startsRun = true,
 }) {
   return ReceiverMessageWidget(
+    replyTo: replyTo,
+    closeToNext: closeToNext,
+    startsRun: startsRun,
     message: message,
     avatar: '',
+    firstName: firstName,
+    isGroup: isGroup,
+    oneTime: oneTime,
     file: file,
     fileType: fileType,
     isBlurred: isBlurred,
@@ -123,6 +132,77 @@ void main() {
     expect(find.text('hello world'), findsOneWidget);
   });
 
+  testWidgets('in a group, shows the avatar on a bubble that ends a run', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(_build(message: 'last one', isGroup: true)));
+    await tester.pump();
+
+    expect(find.byType(AvatarCircle), findsOneWidget);
+  });
+
+  testWidgets('in a group, the text that opens a run names its sender', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(_build(message: 'hi all', isGroup: true, firstName: 'Maya')),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('bubble-sender-name')), findsOneWidget);
+    expect(find.text('Maya'), findsOneWidget);
+
+    // The next message of the same run does not repeat it.
+    await tester.pumpWidget(
+      _wrap(
+        _build(
+          message: 'hi all',
+          isGroup: true,
+          firstName: 'Maya',
+          startsRun: false,
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.byKey(const Key('bubble-sender-name')), findsNothing);
+  });
+
+  testWidgets('a one-to-one text never names its sender', (tester) async {
+    await tester.pumpWidget(_wrap(_build(message: 'hi', firstName: 'Maya')));
+    await tester.pump();
+
+    expect(find.byKey(const Key('bubble-sender-name')), findsNothing);
+  });
+
+  testWidgets('in a one-to-one chat there is no avatar beside a message', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_wrap(_build(message: 'hello')));
+    await tester.pump();
+
+    expect(find.byType(AvatarCircle), findsNothing);
+  });
+
+  testWidgets('a bubble close to the next one has no avatar and a small gap', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(_build(message: 'first of two', isGroup: true)),
+    );
+    await tester.pump();
+    final apart = tester.getSize(find.byType(ReceiverMessageWidget)).height;
+
+    await tester.pumpWidget(
+      _wrap(_build(message: 'first of two', isGroup: true, closeToNext: true)),
+    );
+    await tester.pump();
+
+    expect(find.byType(AvatarCircle), findsNothing);
+    expect(
+      tester.getSize(find.byType(ReceiverMessageWidget)).height,
+      lessThan(apart),
+    );
+  });
+
   testWidgets('renders a caption UNDER the media, not above it', (
     tester,
   ) async {
@@ -141,7 +221,7 @@ void main() {
     // WhatsApp attaches the caption beneath its media; the sender side already
     // did, the receiver used to render the text first. Compare on-screen Y:
     // the blur placeholder (the media slot) must sit above the caption.
-    final mediaY = tester.getTopLeft(find.text('Click to view the media')).dy;
+    final mediaY = tester.getTopLeft(find.text('Tap to open')).dy;
     final captionY = tester.getTopLeft(find.text('at the beach')).dy;
 
     expect(
@@ -165,11 +245,122 @@ void main() {
     );
     await tester.pump();
 
-    // The "Click to view the media" affordance is the only thing the
+    // The "Tap to open" affordance is the only thing the
     // patent flow exposes to the receiver pre-tap. If this string moves
     // or the placeholder stops rendering for blurred media, the user
     // has no way to trigger mark-viewed → silent reaction.
-    expect(find.text('Click to view the media'), findsOneWidget);
+    expect(find.text('Tap to open'), findsOneWidget);
+  });
+
+  // OWNER DECISION: sealed media stays completely sealed until the tap. The
+  // card may say what is waiting and who sent it, but must carry no image,
+  // no blur and no glimpse of the media.
+  group('sealed card', () {
+    ReceiverMessageWidget sealedPhoto({
+      bool isGroup = false,
+      bool oneTime = false,
+    }) => _build(
+      file: 'https://example.invalid/photo.jpg',
+      fileType: 'image',
+      isBlurred: true,
+      firstName: 'Maya',
+      isGroup: isGroup,
+      oneTime: oneTime,
+    );
+
+    testWidgets('shows an opaque card with no image and no blur', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(sealedPhoto(), theme: AppTheme.dark));
+      await tester.pump();
+
+      expect(find.byKey(const Key('sealed-media-card')), findsOneWidget);
+      expect(find.byType(InboxCustomNetworkImage), findsNothing);
+      expect(find.byType(Image), findsNothing);
+      expect(find.byType(ImageFiltered), findsNothing);
+      expect(find.byType(BackdropFilter), findsNothing);
+    });
+
+    testWidgets('says "Tap to open" and nothing about the reaction', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(sealedPhoto(), theme: AppTheme.dark));
+      await tester.pump();
+
+      expect(find.text('Tap to open'), findsOneWidget);
+      expect(find.text('Sealed photo'), findsNothing);
+      // One-to-one: the top bar names the sender, the card does not.
+      expect(find.text('Maya'), findsNothing);
+      expect(find.byIcon(Icons.photo_camera_outlined), findsNothing);
+      expect(find.textContaining('Your reaction'), findsNothing);
+    });
+
+    testWidgets('a group card names its sender and says nothing about the '
+        'reaction either', (tester) async {
+      await tester.pumpWidget(_wrap(sealedPhoto(isGroup: true)));
+      await tester.pump();
+
+      expect(find.byKey(const Key('sealed-card-name')), findsOneWidget);
+      expect(find.text('Maya'), findsOneWidget);
+      expect(find.textContaining('Your reaction'), findsNothing);
+    });
+
+    testWidgets('a group card that carries on a run does not repeat the name', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: 'https://example.invalid/photo.jpg',
+            fileType: 'image',
+            isBlurred: true,
+            firstName: 'Maya',
+            isGroup: true,
+            startsRun: false,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      expect(find.byKey(const Key('sealed-card-name')), findsNothing);
+    });
+
+    testWidgets('one-time media keeps its "1" and says "Tap to view once"', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(sealedPhoto(oneTime: true)));
+      await tester.pump();
+
+      expect(find.text('Tap to view once'), findsOneWidget);
+      expect(find.text('Tap to open'), findsNothing);
+      expect(find.byType(OneTimeBadge), findsOneWidget);
+    });
+
+    testWidgets('reads as one button to a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(_wrap(sealedPhoto()));
+      await tester.pump();
+
+      expect(
+        find.bySemanticsLabel(
+          RegExp(r'Sealed photo from Maya\. Tap to open\.'),
+        ),
+        findsOneWidget,
+      );
+      // Spoken or shown, the card never mentions the reaction.
+      expect(find.bySemanticsLabel(RegExp('reaction')), findsNothing);
+      handle.dispose();
+    });
+
+    testWidgets('stays legible in light mode (always-dark card)', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(sealedPhoto(), theme: AppTheme.light));
+      await tester.pump();
+
+      final label = tester.widget<Text>(find.text('Tap to open'));
+      expect(label.style!.color, Colors.black);
+    });
   });
 
   testWidgets(
@@ -204,7 +395,7 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Click to view the media'), findsOneWidget);
+      expect(find.text('Tap to open'), findsOneWidget);
 
       // Parent rebuilds with isBlurred:false. Per didUpdateWidget, the
       // local _isBlurred must follow. The placeholder should disappear.
@@ -218,42 +409,111 @@ void main() {
         ),
       );
       await tester.pump();
-      expect(find.text('Click to view the media'), findsNothing);
+      expect(find.text('Tap to open'), findsNothing);
     },
   );
 
-  // Task 3: the reaction frame reads as light-theme (white bubble + hairline
-  // border) in light, and stays the original dark olive (#1A1E0A) in dark.
-  ReceiverMessageWidget reaction() => _build(
-    file: 'https://example.invalid/reaction.mp4',
-    fileType: 'reaction',
-    messageType: 'reaction',
-  );
-
-  testWidgets('light: reaction frame is bubbleIn (white) + hairline border', (
+  // The returned reaction is the peak of the thread: "{name}'s reaction",
+  // the clip in a lime-ringed circle, and a lime "Replay". Kept off the
+  // video path on purpose (see the file header), so these check the frame
+  // around the player, not playback.
+  testWidgets('an opened photo is frameless, with the corners of a bubble', (
     tester,
   ) async {
-    await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.light));
+    await tester.pumpWidget(
+      _wrap(_build(file: 'https://example.invalid/p.jpg', fileType: 'image')),
+    );
     await tester.pump();
 
-    final deco = _reactionFrame(tester, ReactiColors.light.bubbleIn);
-    expect(deco.color, const Color(0xFFFFFFFF));
-    expect((deco.border as Border).top.color, ReactiColors.light.hairline);
+    final clip = tester.widget<ClipRRect>(
+      find
+          .ancestor(
+            of: find.byType(InboxCustomNetworkImage),
+            matching: find.byType(ClipRRect),
+          )
+          .first,
+    );
+    expect(clip.borderRadius, chatBubbleRadius(outgoing: false));
   });
 
-  testWidgets('dark: reaction frame stays the original #1A1E0A (unchanged)', (
-    tester,
-  ) async {
-    await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.dark));
-    await tester.pump();
+  group('returned reaction', () {
+    ReceiverMessageWidget reaction({String? firstName, ReplyTo? replyTo}) =>
+        _build(
+          file: 'https://example.invalid/reaction.mp4',
+          fileType: 'reaction',
+          messageType: 'reaction',
+          firstName: firstName,
+          replyTo: replyTo,
+        );
 
-    // In dark, bubbleIn == the pre-migration olive and there is no border.
-    final darkFrame = tester
-        .widgetList<Container>(find.byType(Container))
-        .map((c) => c.decoration)
-        .whereType<BoxDecoration>()
-        .where((d) => d.color == const Color(0xFF1A1E0A));
-    expect(darkFrame, isNotEmpty);
-    expect(darkFrame.first.border, isNull);
+    /// A photo that the reaction answers, sent by user [senderId].
+    ReplyTo photoFrom(int senderId) => ReplyTo(
+      id: 5,
+      senderId: senderId,
+      file: 'https://example.invalid/original.jpg',
+      mediaType: 'image',
+    );
+
+    testWidgets('to my own photo shows the photo once: as its thumbnail, '
+        'with no quote tile above', (tester) async {
+      await appData.write(kKeyUserId, 99);
+      addTearDown(() => appData.remove(kKeyUserId));
+      await tester.pumpWidget(_wrap(reaction(replyTo: photoFrom(99))));
+      await tester.pump();
+
+      expect(find.byKey(const Key('reaction-original')), findsOneWidget);
+      expect(find.byType(ReceiverReplyQuote), findsNothing);
+    });
+
+    testWidgets("to someone else's photo keeps the quote tile (no thumbnail)", (
+      tester,
+    ) async {
+      await appData.write(kKeyUserId, 99);
+      addTearDown(() => appData.remove(kKeyUserId));
+      await tester.pumpWidget(_wrap(reaction(replyTo: photoFrom(7))));
+      await tester.pump();
+
+      expect(find.byKey(const Key('reaction-original')), findsNothing);
+      expect(find.byType(ReceiverReplyQuote), findsOneWidget);
+    });
+
+    testWidgets("is titled with the reactor's name", (tester) async {
+      await tester.pumpWidget(_wrap(reaction(firstName: 'Maya')));
+      await tester.pump();
+
+      expect(find.text("Maya's reaction"), findsOneWidget);
+    });
+
+    testWidgets('sits in a circle ringed in lime in dark', (tester) async {
+      await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.dark));
+      await tester.pump();
+
+      final ring = tester.widget<Container>(
+        find.byKey(const Key('reaction-ring')),
+      );
+      final deco = ring.decoration! as BoxDecoration;
+      expect(deco.shape, BoxShape.circle);
+      expect((deco.border! as Border).top.color, ReactiColors.dark.brandAccent);
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('reaction-ring')),
+          matching: find.byType(ClipOval),
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('rings in the dark olive accent in light, so it shows', (
+      tester,
+    ) async {
+      await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.light));
+      await tester.pump();
+
+      final ring = tester.widget<Container>(
+        find.byKey(const Key('reaction-ring')),
+      );
+      final border = (ring.decoration! as BoxDecoration).border! as Border;
+      expect(border.top.color, ReactiColors.light.brandAccent);
+    });
   });
 }

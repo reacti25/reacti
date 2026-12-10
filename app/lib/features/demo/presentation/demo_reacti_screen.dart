@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' as ui;
 
 import 'package:camera/camera.dart' show XFile;
 import 'package:flutter/material.dart';
@@ -147,12 +146,12 @@ class _DemoReactiScreenState extends State<DemoReactiScreen> {
     });
 
     // If the user denied, skip capture but still show the explanation reveal —
-    // never hard-block. Otherwise run the real 4s silent capture window.
+    // never hard-block. Otherwise run the real silent capture window.
     if (granted) {
       _recTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _recSeconds++);
       });
-      // Reuse the patent flow's recorder (default 4s). It captures locally and
+      // Reuse the patent flow's recorder (default length). It captures locally and
       // returns a file; it does NOT upload. We never send it anywhere.
       _reaction = await reactionRecorder.record();
       _recTimer?.cancel();
@@ -202,8 +201,9 @@ class _DemoReactiScreenState extends State<DemoReactiScreen> {
     );
   }
 
-  /// Step 1 — the sealed (blurred) friend clip with the "open" primer overlaid,
-  /// exactly how a real Reacti arrives. Tapping anywhere (or the button) opens.
+  /// Step 1: the sealed friend clip with the "open" primer on top. Like the
+  /// real sealed card, it shows nothing of the clip, not even a blur (the
+  /// owner's rule). Tapping anywhere (or the button) opens.
   Widget _buildSealed(BuildContext context) {
     return GestureDetector(
       onTap: _openAndRecord,
@@ -212,12 +212,17 @@ class _DemoReactiScreenState extends State<DemoReactiScreen> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            // The clip is playing underneath, but blurred + dimmed = "sealed".
-            ImageFiltered(
-              imageFilter: ui.ImageFilter.blur(sigmaX: 22, sigmaY: 22),
-              child: _friendMedia(context),
+            // Opaque, the same dark as the real sealed card (SealedMediaCard).
+            const DecoratedBox(
+              key: Key('demo-sealed-cover'),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF191B14), Color(0xFF0E0F0B)],
+                ),
+              ),
             ),
-            const ColoredBox(color: Colors.black45),
             Padding(
               padding: EdgeInsets.all(24.w),
               child: Column(

@@ -87,6 +87,7 @@ Set<String> _knownPropKeys() => {
   Props.screen,
   Props.previousScreen,
   Props.recordMs,
+  Props.recordStartDelayMs,
   Props.recordTriggerReason,
   Props.failureReason,
   Props.reason,

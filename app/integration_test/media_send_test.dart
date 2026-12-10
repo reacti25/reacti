@@ -254,7 +254,7 @@ void main() {
     // A video smoke-b sends: open it and it plays.
     final video = await rootBundle.load(videoAsset);
     await bravo.sendFile(alpha.id, video.buffer.asUint8List(), 'clip.mp4');
-    final sealed = find.text('Click to view the media');
+    final sealed = find.text('Tap to open');
     await pumpUntilFound(tester, sealed);
     await tester.tap(sealed.last);
     await waitFor(

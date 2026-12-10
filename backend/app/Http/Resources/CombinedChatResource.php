@@ -41,7 +41,7 @@ class CombinedChatResource extends JsonResource
             'room_id' => $data->room_id ?? null,
             'name' => $data->name,
             'avatar' => $data->avatar,
-            // Prefer message text; otherwise a typed media/reaction label; then null.
+            // A typed media/reaction label wins over a caption; else the text.
             'last_message' => $this->previewLabel($data),
             'last_message_time' => $data->last_message_time
                 ? Carbon::parse($data->last_message_time)->diffForHumans(short: true)
@@ -51,38 +51,58 @@ class CombinedChatResource extends JsonResource
             // Additive (Phase 4): unseen-message count per conversation. Old
             // clients ignore it; new clients default a missing value to 0.
             'unread_count' => $data->unread_count ?? 0,
+            // Additive: muted (a small icon, no sound) and marked as unread.
+            'muted' => (bool) ($data->muted ?? false),
+            'marked_unread' => (bool) ($data->marked_unread ?? false),
         ];
     }
 
     /**
      * Derive the chat-list subtitle for a conversation's last message.
      *
-     * Text messages preview their text; media and reactions get a label that
-     * reflects the message's open/viewed state for this viewer:
-     *   - received media not opened → "📷 New photo" / "🎬 New video"
-     *   - opened, or the viewer's own media → "📷 Photo" / "🎬 Video"
-     *   - received reaction not viewed → "New reaction"
-     *   - reaction viewed → "Reaction viewed"
-     * Non-image/video attachments keep the generic file placeholder. Returns
-     * null when there is no last message.
-     *
-     * ponytail: no "· M:SS" duration suffix — video duration isn't stored
-     * on the message. Add it here once a duration column lands.
+     * A photo, video or reaction is labelled as one even when it carries a
+     * caption, so a captioned sealed photo still reads as a photo and the
+     * list never shows the caption before the photo is opened (see
+     * [mediaLabel]). Plain text previews its text. Any other attachment
+     * previews its caption, or the generic file placeholder without one.
+     * Returns null when there is no last message.
      *
      * @param  object  $data  The normalized last-message row.
      * @return string|null The subtitle label, or null when empty.
      */
     private function previewLabel($data): ?string
     {
-        if ($data->last_message && $data->last_message !== '') {
-            return $data->last_message;
+        // An emoji newer than the last message, as WhatsApp shows it.
+        if (($data->last_emoji ?? null) !== null) {
+            return $data->last_emoji;
         }
-
+        $text = ($data->last_message ?? '') !== '' ? $data->last_message : null;
         $file = $data->last_message_file ?? null;
         if (! $file) {
-            return null;
+            return $text;
         }
 
+        return $this->mediaLabel($data, $file) ?? $text ?? '📎 File attachment';
+    }
+
+    /**
+     * Label a photo, video or reaction by its open/viewed state for this viewer.
+     *
+     *   - received media not opened → "📷 New photo" / "🎬 New video"
+     *   - opened, or the viewer's own media → "📷 Photo" / "🎬 Video"
+     *   - received reaction not viewed → "New reaction"
+     *   - reaction viewed → "Reaction viewed"
+     *
+     * ponytail: no "· M:SS" duration suffix — video duration isn't stored
+     * on the message. Add it here once a duration column lands.
+     *
+     * @param  object  $data  The normalized last-message row.
+     * @param  string  $file  The last message's file path or URL.
+     * @return string|null The label, or null when the file is neither a
+     *                     reaction, a photo nor a video.
+     */
+    private function mediaLabel($data, string $file): ?string
+    {
         $received = (bool) ($data->last_message_received ?? false);
         $viewed = (bool) ($data->last_message_viewed ?? false);
 
@@ -101,9 +121,8 @@ class CombinedChatResource extends JsonResource
         $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'bmp', 'webp', 'svg', 'heic', 'heif'];
 
         $isVideo = in_array($extension, $videoExtensions, true);
-        $isImage = in_array($extension, $imageExtensions, true);
-        if (! $isVideo && ! $isImage) {
-            return '📎 File attachment';
+        if (! $isVideo && ! in_array($extension, $imageExtensions, true)) {
+            return null;
         }
 
         // Unopened incoming media announces what's waiting; once opened (or if

@@ -537,6 +537,46 @@ void main() {
     });
   });
 
+  // A send can report failure for a message the server saved. The "Not
+  // sent" bubble must give way to the saved copy, or a retry sends it twice.
+  group('mergeInboxThread and a message marked not sent', () {
+    Chat failed() => Chat(
+      id: 1765000000000,
+      senderId: 1,
+      text: 'hello',
+      mediaType: 'text',
+      isLocal: true,
+      sendFailed: true,
+    );
+    Chat mine(int id, String text) =>
+        Chat(id: id, senderId: 1, text: text, mediaType: 'text');
+
+    test('it stays when the server has no copy of it', () {
+      final result = mergeInboxThread(
+        [failed(), mine(7, 'hello')],
+        [mine(7, 'hello')],
+      );
+      expect(result.map((c) => c.id), [1765000000000, 7]);
+    });
+
+    test('it gives way to the copy the server saved after all', () {
+      final result = mergeInboxThread(
+        [failed(), mine(7, 'earlier')],
+        [mine(8, 'hello'), mine(7, 'earlier')],
+      );
+      expect(result.map((c) => c.id), [8, 7]);
+    });
+
+    test('a message still on its way is never dropped for a look-alike', () {
+      final sending = failed().copyWith(sendFailed: false);
+      final result = mergeInboxThread(
+        [sending, mine(7, 'earlier')],
+        [mine(8, 'hello'), mine(7, 'earlier')],
+      );
+      expect(result.map((c) => c.id), [1765000000000, 8, 7]);
+    });
+  });
+
   group('mergeInboxThread (re-entry / reload)', () {
     test('adopts the fresh server list even after a stale one was shown', () {
       // The bug: screen first shows a stale fetch (missing the just-sent

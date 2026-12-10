@@ -5,25 +5,6 @@ import '../model/chat_list_response.dart';
 /// Extracted from `ChatScreen` so it can be unit-tested without booting
 /// the widget. These functions are side-effect free.
 
-/// Returns a time-of-day greeting for the given 24-hour [hour].
-///
-/// `Good Morning` for 05:00–11:59, `Good Afternoon` for 12:00–16:59,
-/// `Good Evening` for 17:00–20:59, and `Good Night` for any other hour.
-///
-/// @param  hour  The hour of day, 0–23 (e.g. `DateTime.now().hour`).
-/// @return  The matching greeting string.
-String timeBasedGreeting(int hour) {
-  if (hour >= 5 && hour < 12) {
-    return 'Good Morning';
-  } else if (hour >= 12 && hour < 17) {
-    return 'Good Afternoon';
-  } else if (hour >= 17 && hour < 21) {
-    return 'Good Evening';
-  } else {
-    return 'Good Night';
-  }
-}
-
 /// Filters [chats] to the conversations whose name contains [query],
 /// matched case-insensitively.
 ///
@@ -54,7 +35,7 @@ List<Chat> applyChatFilter(List<Chat> chats, ChatFilter filter) {
     case ChatFilter.groups:
       return chats.where((c) => c.type == "group").toList();
     case ChatFilter.unseen:
-      return chats.where((c) => c.unreadCount > 0).toList();
+      return chats.where(isUnread).toList();
   }
 }
 
@@ -68,4 +49,7 @@ int totalUnread(List<Chat> chats) =>
 /// add just 1, and a chat with nothing unseen adds 0. Kept calm on purpose,
 /// since Reacti's unseen folds in unopened media and unwatched reactions.
 int unseenConversationCount(List<Chat> chats) =>
-    chats.where((c) => c.unreadCount > 0).length;
+    chats.where((c) => isUnread(c) && !c.muted).length;
+
+/// Unread, as WhatsApp's "Unread" filter: something new, or marked unread.
+bool isUnread(Chat c) => c.unreadCount > 0 || c.markedUnread;

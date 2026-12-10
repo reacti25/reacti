@@ -4,10 +4,13 @@ import 'dart:developer';
 
 import 'package:flutter/services.dart';
 
+import 'package:reacti_app/features/friends/model/get_request_response.dart';
 import 'package:reacti_app/analytics/analytics_locator.dart';
 import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/analytics/permission_analytics.dart';
 import 'package:reacti_app/constants/app_constants.dart';
+import 'package:reacti_app/common_widget/person_row.dart';
+import 'package:reacti_app/common_widget/pill_button.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/invite/data/invite_service.dart';
 import 'package:reacti_app/gen/colors.gen.dart';
@@ -493,9 +496,28 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
           ..clear()
           ..addAll(map);
       });
+      await _loadRequested();
     } catch (e) {
       log('Contact match failed: $e');
     }
+  }
+
+  /// Marks the people a friend request already went to as "Requested".
+  ///
+  /// The match answer only says who is a friend, so a request sent earlier
+  /// showed "Add friend" again after leaving the tab.
+  // ponytail: reads the first page of sent requests; page through it if
+  // someone keeps more open requests than one page holds.
+  Future<void> _loadRequested() async {
+    if (!await getSentRequestRx.getSentRequestList()) return;
+    final GetRequestResponse? sent = getSentRequestRx.dataFetcher.valueOrNull;
+    if (!mounted) return;
+    setState(() {
+      for (final request in sent?.data?.requests ?? <Request>[]) {
+        final id = request.person?.id;
+        if (id != null) _requested.add(id);
+      }
+    });
   }
 
   /// The Friend / Add friend / Requested / Invited / Invite state of [contact].
@@ -637,85 +659,31 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
 
   /// Builds a single list row for [contact] at the given [index].
   ///
-  /// Renders an initial-letter avatar, the contact name, a formatted phone
-  /// number (or a fallback label), and a state-appropriate action
-  /// (Friend / Add friend / Requested / Invited / Invite).
+  /// A [PersonRow] with the name's initial as the avatar, the contact name, a
+  /// formatted phone number (or a fallback label), and a state-appropriate
+  /// action (Friend / Add friend / Requested / Invited / Invite).
   Widget _buildContactItem(Contact contact, int index) {
-    final hasPhones = contact.phones.isNotEmpty;
-
-    return Container(
-      margin: EdgeInsets.only(bottom: 8.h),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surface,
-        borderRadius: BorderRadius.circular(12.r),
-        boxShadow: context.reacti.cardShadow,
-      ),
-      child: ListTile(
-        leading: Container(
-          width: 40.w,
-          height: 40.h,
-          decoration: BoxDecoration(
-            color: AppColors.allPrimaryColor,
-            shape: BoxShape.circle,
-          ),
-          child: Center(
-            child: Text(
-              contact.displayName != null && contact.displayName!.isNotEmpty
-                  ? contact.displayName![0].toUpperCase()
-                  : '?',
-              style: TextFontStyle.headline16w500C333333Poppins,
-            ),
-          ),
-        ),
-        title: Text(
-          (contact.displayName == null || contact.displayName!.isEmpty)
-              ? 'Unknown'
-              : contact.displayName!,
-          style: TextFontStyle.headline16w500C333333Poppins.copyWith(
-            color: Theme.of(context).colorScheme.onSurface,
-          ),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle:
-            hasPhones
-                ? Text(
-                  _formatPhoneNumber(contact.phones.first.number),
-                  style: TextFontStyle.headline14w400C666666Poppins,
-                )
-                : Text(
-                  'No phone number',
-                  style: TextFontStyle.headline14w400C666666Poppins,
-                ),
-        trailing: _buildContactAction(contact),
-      ),
+    final name = contact.displayName ?? '';
+    return PersonRow(
+      name: name.isEmpty ? 'Unknown' : name,
+      handle:
+          contact.phones.isNotEmpty
+              ? _formatPhoneNumber(contact.phones.first.number)
+              : 'No phone number',
+      trailing: _buildContactAction(contact),
     );
   }
 
-  /// The trailing action for [contact], driven by its match/invite state.
+  /// The trailing action for [contact], driven by its match/invite state:
+  /// a lime pill for something to do, grey text for something already done.
   Widget _buildContactAction(Contact contact) {
     switch (_stateFor(contact)) {
       case _ContactState.friend:
-        return Text(
-          'Friend',
-          style: TextFontStyle.headline12w400CDDDDDDPoppins.copyWith(
-            color: AppColors.c666666,
-          ),
-        );
+        return _doneLabel('Friend');
       case _ContactState.requested:
-        return Text(
-          'Requested',
-          style: TextFontStyle.headline12w400CDDDDDDPoppins.copyWith(
-            color: AppColors.c666666,
-          ),
-        );
+        return _doneLabel('Requested');
       case _ContactState.invited:
-        return Text(
-          'Invited',
-          style: TextFontStyle.headline12w400CDDDDDDPoppins.copyWith(
-            color: AppColors.c666666,
-          ),
-        );
+        return _doneLabel('Invited');
       case _ContactState.addFriend:
         final match = _matchFor(contact)!;
         return _actionPill('Add friend', (_) => _addFriend(match.userId));
@@ -726,6 +694,12 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
         );
     }
   }
+
+  /// Grey text for a contact state that needs nothing more from the user.
+  Widget _doneLabel(String label) => Text(
+    label,
+    style: TextStyle(fontSize: 14.sp, color: context.reacti.textSecondary),
+  );
 
   /// Returns the registered match for [contact], if any.
   _Match? _matchFor(Contact contact) {
@@ -741,25 +715,11 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
     // Builder so we can read THIS pill's RenderBox for the share-sheet origin
     // (iOS requires a non-zero sharePositionOrigin or it throws).
     return Builder(
-      builder: (pillContext) {
-        return GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onTap: () => onTap(_originOf(pillContext)),
-          child: Container(
-            padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 6.h),
-            decoration: BoxDecoration(
-              color: AppColors.allPrimaryColor,
-              borderRadius: BorderRadius.circular(6.r),
-            ),
-            child: Text(
-              label,
-              style: TextFontStyle.headline12w400CDDDDDDPoppins.copyWith(
-                color: AppColors.c000000,
-              ),
-            ),
+      builder:
+          (pillContext) => PillButton.primary(
+            label: label,
+            onPressed: () => onTap(_originOf(pillContext)),
           ),
-        );
-      },
     );
   }
 
@@ -792,7 +752,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
               'Find friends from your contacts',
               textAlign: TextAlign.center,
               style: TextFontStyle.headline16w500C333333Poppins.copyWith(
-                color: AppColors.cFFFFFF,
+                color: context.reacti.textPrimary,
               ),
             ),
             if (!_skipped) ...[
@@ -858,7 +818,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
           height: 24.h,
           child: CircularProgressIndicator(
             strokeWidth: 2.0,
-            color: AppColors.allPrimaryColor,
+            color: context.reacti.brandAccent,
           ),
         ),
       ),
@@ -962,7 +922,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     if (_loading) {
       return Center(
-        child: CircularProgressIndicator(color: AppColors.allPrimaryColor),
+        child: CircularProgressIndicator(color: context.reacti.brandAccent),
       );
     }
 
@@ -970,7 +930,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
       return _buildContactsMessage(
         title: 'Contacts are turned off',
         body:
-            'iOS only asks once, so Reacti can no longer show you the '
+            'Your phone only asks once, so Reacti can no longer show you the '
             'permission dialog. You can switch Contacts on for Reacti in '
             'Settings, and turn it back off there whenever you like.',
         actionLabel: 'Open Settings',
@@ -986,7 +946,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
         return _buildContactsMessage(
           title: 'Contacts are turned off',
           body:
-              'iOS only asks once, so Reacti cannot show you the permission '
+              'Your phone only asks once, so Reacti cannot show you the permission '
               'dialog again. Switch Contacts on for Reacti in Settings, and '
               'off again there whenever you want.',
           actionLabel: 'Open Settings',

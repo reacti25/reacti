@@ -37,6 +37,7 @@
                 "one_time_screenshot": "boolean",
                 "one_time_erased": "boolean",
                 "read_at": "string|null",
+                "emojis": "array",
                 "is_blurred": "boolean",
                 "is_viewed": "integer",
                 "message_type": "string",
@@ -76,6 +77,7 @@
             "per_page": "integer"
         },
         "is_blocked": "boolean",
-        "block_by_me": "boolean"
+        "block_by_me": "boolean",
+        "can_message": "boolean"
     }
 }

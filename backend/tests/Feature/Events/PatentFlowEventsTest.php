@@ -66,6 +66,7 @@ class PatentFlowEventsTest extends TestCase
 
         $alice = User::factory()->create();
         $bob = User::factory()->create();
+        $this->makeFriends($alice, $bob);
 
         // Step 1 — Alice sends a media message to Bob.
         $sendResp = $this->actingAs($alice, 'api')->post(

@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dart';
 import 'dart:convert';
 import 'package:reacti_app/networks/pagination.dart';
 export 'package:reacti_app/networks/pagination.dart';
@@ -198,6 +199,9 @@ class Message {
   /// group text double-check (two ticks). Defaults to `false`.
   bool seenByAll;
 
+  /// On every other member's phone (two grey ticks), for own messages.
+  bool deliveredToAll;
+
   /// React-to-unlock (Feature 6): whether the viewer has unlocked this
   /// original's reactions (by reacting to it). Others' reactions stay hidden
   /// until true. Defaults to `true` so an older backend that omits the field
@@ -217,6 +221,9 @@ class Message {
 
   /// This one-timer was erased; the bubble is only its trace now.
   bool oneTimeErased;
+
+  /// WhatsApp-style emoji on this message, one per person.
+  List<MessageEmoji> emojis;
 
   /// For an erased one-timer: how many members reacted, of [oneTimeRecipients].
   int? oneTimeReacted;
@@ -252,11 +259,13 @@ class Message {
     this.uploadProgress,
     this.seenByOthers = false,
     this.seenByAll = false,
+    this.deliveredToAll = false,
     this.viewerHasReacted = true,
     this.reactionsWaiting = 0,
     this.isOneTime = false,
     this.oneTimeScreenshot = false,
     this.oneTimeErased = false,
+    this.emojis = const [],
     this.oneTimeReacted,
     this.oneTimeRecipients,
     this.oneTimeOpened,
@@ -286,10 +295,12 @@ class Message {
     double? uploadProgress,
     bool? seenByOthers,
     bool? seenByAll,
+    bool? deliveredToAll,
     bool? viewerHasReacted,
     int? reactionsWaiting,
     bool? oneTimeScreenshot,
     bool? oneTimeErased,
+    List<MessageEmoji>? emojis,
   }) => Message(
     id: id ?? this.id,
     groupId: groupId ?? this.groupId,
@@ -313,11 +324,13 @@ class Message {
     uploadProgress: uploadProgress ?? this.uploadProgress,
     seenByOthers: seenByOthers ?? this.seenByOthers,
     seenByAll: seenByAll ?? this.seenByAll,
+    deliveredToAll: deliveredToAll ?? this.deliveredToAll,
     viewerHasReacted: viewerHasReacted ?? this.viewerHasReacted,
     reactionsWaiting: reactionsWaiting ?? this.reactionsWaiting,
     isOneTime: isOneTime,
     oneTimeScreenshot: oneTimeScreenshot ?? this.oneTimeScreenshot,
     oneTimeErased: oneTimeErased ?? this.oneTimeErased,
+    emojis: emojis ?? this.emojis,
     oneTimeReacted: oneTimeReacted,
     oneTimeRecipients: oneTimeRecipients,
     oneTimeOpened: oneTimeOpened,
@@ -358,11 +371,13 @@ class Message {
     uploadProgress: null,
     seenByOthers: json["seen_by_others"] ?? false,
     seenByAll: json["seen_by_all"] ?? false,
+    deliveredToAll: json["delivered_to_all"] ?? false,
     viewerHasReacted: json["viewer_has_reacted"] ?? true,
     reactionsWaiting: json["reactions_waiting"] ?? 0,
     isOneTime: json["is_one_time"] == true,
     oneTimeScreenshot: json["one_time_screenshot"] == true,
     oneTimeErased: json["one_time_erased"] == true,
+    emojis: parseEmojis(json["emojis"]),
     oneTimeReacted: json["one_time_reacted"],
     oneTimeRecipients: json["one_time_recipients"],
     oneTimeOpened: json["one_time_opened"],
@@ -392,11 +407,13 @@ class Message {
     "upload_progress": uploadProgress,
     "seen_by_others": seenByOthers,
     "seen_by_all": seenByAll,
+    "delivered_to_all": deliveredToAll,
     "viewer_has_reacted": viewerHasReacted,
     "reactions_waiting": reactionsWaiting,
     "is_one_time": isOneTime,
     "one_time_screenshot": oneTimeScreenshot,
     "one_time_erased": oneTimeErased,
+    "emojis": emojisToJson(emojis),
     "one_time_reacted": oneTimeReacted,
     "one_time_recipients": oneTimeRecipients,
     "one_time_opened": oneTimeOpened,

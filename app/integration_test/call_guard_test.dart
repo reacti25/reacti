@@ -38,8 +38,8 @@ void main() {
     );
     await pumpUntilFound(tester, find.text('Smoke Bravo'));
     await tester.tap(find.text('Smoke Bravo'));
-    await pumpUntilFound(tester, find.text('Click to view the media'));
-    await tester.tap(find.text('Click to view the media'));
+    await pumpUntilFound(tester, find.text('Tap to open'));
+    await tester.tap(find.text('Tap to open'));
 
     await pumpUntilFound(tester, find.text(kInCallOpenMessage));
     final messages = await sender.conversation(receiver.id);
@@ -50,7 +50,7 @@ void main() {
       isFalse,
       reason: 'nothing may be recorded',
     );
-    expect(find.text('Click to view the media'), findsOneWidget);
+    expect(find.text('Tap to open'), findsOneWidget);
     await letPopupsFinish(tester);
   });
 }

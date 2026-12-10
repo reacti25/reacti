@@ -58,6 +58,7 @@ class ForwardMessageTest extends TestCase
         $author = User::factory()->create();
         $peer = User::factory()->create();
         $target = User::factory()->create();
+        $this->makeFriends($author, $target);
         $msg = $this->chatMessage($author, $peer, ['text' => 'forward me']);
 
         $resp = $this->actingAs($author, 'api')->postJson('/api/auth/chat/forward', [
@@ -83,6 +84,7 @@ class ForwardMessageTest extends TestCase
         $author = User::factory()->create();
         $peer = User::factory()->create();
         $target = User::factory()->create();
+        $this->makeFriends($author, $target);
         $group = $this->groupWith($author);
         $msg = $this->chatMessage($author, $peer, ['text' => 'broadcast']);
 
@@ -112,6 +114,7 @@ class ForwardMessageTest extends TestCase
         $author = User::factory()->create();
         $group = $this->groupWith($author);
         $target = User::factory()->create();
+        $this->makeFriends($author, $target);
         $groupMsg = GroupMessage::factory()->create([
             'group_id' => $group->id,
             'sender_id' => $author->id,

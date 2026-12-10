@@ -167,7 +167,7 @@ void main() {
       await tester.pumpWidget(_wrap(buildBubble()));
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester); // mark-viewed resolves, unblur + arm only
 
       // With the trigger armed (not the immediate path), the recorder has not
@@ -186,7 +186,7 @@ void main() {
       await tester.pumpWidget(_wrap(buildBubble()));
       await tester.pump();
 
-      await tester.tap(find.text('Click to view the media'));
+      await tester.tap(find.text('Tap to open'));
       await drainAsync(tester);
 
       // Advance past the 2.5s fallback so the timeout trigger fires.

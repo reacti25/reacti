@@ -1,3 +1,4 @@
+import 'package:reacti_app/features/chat/presentation/widget/emoji_reactions.dart';
 import 'dart:convert';
 import 'package:reacti_app/networks/pagination.dart';
 export 'package:reacti_app/networks/pagination.dart';
@@ -84,6 +85,15 @@ class Data {
   /// Whether the current user is the one who issued the block.
   bool? blockByMe;
 
+  /// False once the two are no longer friends (or a block exists): the
+  /// server refuses sends, so the chat is read only. Null from an older
+  /// server, which is treated as allowed.
+  bool? canMessage;
+
+  /// Whether a message (or a reaction) can be sent in this chat: not
+  /// blocked, and still friends.
+  bool get canSend => isBlocked == false && canMessage != false;
+
   /// Creates a [Data] payload; all fields are optional.
   Data({
     this.receiver,
@@ -93,6 +103,7 @@ class Data {
     this.pagination,
     this.isBlocked,
     this.blockByMe,
+    this.canMessage,
   });
 
   /// Returns a copy of this payload with the given fields overridden.
@@ -104,6 +115,7 @@ class Data {
     Pagination? pagination,
     bool? isBlocked,
     bool? blockByMe,
+    bool? canMessage,
   }) => Data(
     receiver: receiver ?? this.receiver,
     sender: sender ?? this.sender,
@@ -112,6 +124,7 @@ class Data {
     pagination: pagination ?? this.pagination,
     isBlocked: isBlocked ?? this.isBlocked,
     blockByMe: blockByMe ?? this.blockByMe,
+    canMessage: canMessage ?? this.canMessage,
   );
 
   /// Parses a raw JSON [str] into a [Data] payload.
@@ -137,6 +150,7 @@ class Data {
             : Pagination.fromJson(json["pagination"]),
     isBlocked: json["is_blocked"],
     blockByMe: json["block_by_me"],
+    canMessage: json["can_message"],
   );
 
   /// Serializes this payload back to a JSON map.
@@ -149,6 +163,7 @@ class Data {
     "pagination": pagination?.toJson(),
     "is_blocked": isBlocked,
     "blockByMe": blockByMe,
+    "can_message": canMessage,
   };
 }
 
@@ -220,6 +235,9 @@ class Chat {
   /// `MessageDeletedEvent` with `deleteType: one_time_erased`.
   bool? oneTimeErased;
 
+  /// WhatsApp-style emoji on this message, one per person.
+  List<MessageEmoji> emojis;
+
   /// Whether the message was authored by the current user.
   bool? isMyText;
 
@@ -264,6 +282,10 @@ class Chat {
   /// Client-only upload progress in the range 0.0–1.0.
   double? uploadProgress;
 
+  /// Client-only flag: the send of this optimistic entry failed. It stays in
+  /// the chat, marked "Not sent", until it is sent again.
+  bool? sendFailed;
+
   /// Typed view of the loose [isViewed] flag: whether the recipient has seen
   /// this message. Tolerates every shape the API has used — `true`, `1`,
   /// `"1"` — and treats anything else (including null/missing) as not seen.
@@ -287,6 +309,7 @@ class Chat {
     this.oneTime,
     this.oneTimeScreenshot,
     this.oneTimeErased,
+    this.emojis = const [],
     this.isMyText,
     this.shouldShowBlur,
     this.humanizeDate,
@@ -301,6 +324,7 @@ class Chat {
     this.isLocal = false,
     this.localPath,
     this.uploadProgress,
+    this.sendFailed,
   });
 
   /// Returns a copy of this message with the given fields overridden.
@@ -321,6 +345,7 @@ class Chat {
     bool? oneTime,
     bool? oneTimeScreenshot,
     bool? oneTimeErased,
+    List<MessageEmoji>? emojis,
     bool? isMyText,
     bool? shouldShowBlur,
     dynamic humanizeDate,
@@ -335,6 +360,7 @@ class Chat {
     bool? isLocal,
     String? localPath,
     double? uploadProgress,
+    bool? sendFailed,
   }) => Chat(
     id: id ?? this.id,
     senderId: senderId ?? this.senderId,
@@ -352,6 +378,7 @@ class Chat {
     oneTime: oneTime ?? this.oneTime,
     oneTimeScreenshot: oneTimeScreenshot ?? this.oneTimeScreenshot,
     oneTimeErased: oneTimeErased ?? this.oneTimeErased,
+    emojis: emojis ?? this.emojis,
     isMyText: isMyText ?? this.isMyText,
     shouldShowBlur: shouldShowBlur ?? this.shouldShowBlur,
     humanizeDate: humanizeDate ?? this.humanizeDate,
@@ -366,6 +393,7 @@ class Chat {
     isLocal: isLocal ?? this.isLocal,
     localPath: localPath ?? this.localPath,
     uploadProgress: uploadProgress ?? this.uploadProgress,
+    sendFailed: sendFailed ?? this.sendFailed,
   );
 
   /// Parses a raw JSON [str] into a [Chat] message.
@@ -393,6 +421,7 @@ class Chat {
     oneTime: json["is_one_time"] == true,
     oneTimeScreenshot: json["one_time_screenshot"] == true,
     oneTimeErased: json["one_time_erased"] == true,
+    emojis: parseEmojis(json["emojis"]),
     isMyText: json["is_my_text"],
     shouldShowBlur: json["should_show_blur"],
     humanizeDate: json["humanize_date"],
@@ -432,6 +461,7 @@ class Chat {
     "is_one_time": oneTime,
     "one_time_screenshot": oneTimeScreenshot,
     "one_time_erased": oneTimeErased,
+    "emojis": emojisToJson(emojis),
     "is_my_text": isMyText,
     "should_show_blur": shouldShowBlur,
     "humanize_date": humanizeDate,

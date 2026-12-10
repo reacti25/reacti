@@ -63,6 +63,11 @@ class FriendRequestService
     public const BACKED_OFF_DAILY_LIMIT = 10;
 
     /**
+     * @param  Notifier  $notifier  The request and accepted pushes.
+     */
+    public function __construct(private readonly Notifier $notifier) {}
+
+    /**
      * Throws when [$sender] has already sent too many requests.
      *
      * Counts rows rather than a cache key on purpose: a cache flush or a
@@ -188,6 +193,11 @@ class FriendRequestService
             DB::rollBack();
             throw $e;
         }
+
+        $receiver = User::find($receiverId);
+        if ($receiver) {
+            $this->notifier->friendRequest($sender, $receiver);
+        }
     }
 
     /**
@@ -264,6 +274,11 @@ class FriendRequestService
         } catch (\Exception $e) {
             DB::rollBack();
             throw $e;
+        }
+
+        $requester = User::find($senderId);
+        if ($requester) {
+            $this->notifier->friendAccepted($receiver, $requester);
         }
     }
 

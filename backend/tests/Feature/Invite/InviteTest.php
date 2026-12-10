@@ -5,8 +5,10 @@ namespace Tests\Feature\Invite;
 use App\Models\Friend;
 use App\Models\Invite;
 use App\Models\User;
+use App\Services\PushNotificationService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\RecordingPush;
 use Tests\TestCase;
 
 /**
@@ -241,7 +243,8 @@ class InviteTest extends TestCase
     }
 
     /** Once the Play link is set, Android visitors get Google Play instead of
-     *  being sent to Apple, and the funnel id stays on the button. */
+     *  being sent to Apple, the funnel id stays on the button, and the invite
+     *  rides along as Play's install referrer. */
     #[Test]
     public function android_visitor_gets_google_play_once_configured(): void
     {
@@ -253,6 +256,7 @@ class InviteTest extends TestCase
             ->assertSee(self::PLAY_URL, false)
             ->assertSee('Free on Google Play')
             ->assertSee('id="store-cta"', false)
+            ->assertSee('&amp;referrer=invite%3Dnope404', false)
             ->assertDontSee('id6755814897');
     }
 
@@ -446,5 +450,21 @@ class InviteTest extends TestCase
         // Framing above the action: you read how to hold the phone, then the
         // thing you are about to tap.
         $this->assertTrue($hint < $tap, 'The hint must come above "Tap to open".');
+    }
+
+    /** The inviter hears "Dana joined from your invite" once, not on a repeat tap. */
+    #[Test]
+    public function the_inviter_hears_once_that_a_newcomer_joined(): void
+    {
+        $push = new RecordingPush;
+        $this->app->instance(PushNotificationService::class, $push);
+        $inviter = User::factory()->create();
+        $dana = User::factory()->create(['first_name' => 'Dana']);
+        $invite = Invite::create(['inviter_id' => $inviter->id, 'code' => 'joined1']);
+
+        $this->actingAs($dana, 'api')->postJson("/api/invites/{$invite->code}/connect")->assertOk();
+        $this->actingAs($dana, 'api')->postJson("/api/invites/{$invite->code}/connect")->assertOk();
+
+        $this->assertSame(['Dana joined from your invite'], array_column($push->to($inviter), 'body'));
     }
 }

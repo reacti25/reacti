@@ -33,6 +33,11 @@ Future<void> skipFirstRunScreens() async {
     await storage.write(key, true);
   }
   await storage.write(kKeyIsFirstTime, false);
+  // Fresh-install questions a robot cannot answer: the paste check for a
+  // copied invite (iPhone asks "Allow Paste") and the notifications offer
+  // after the first send. Both have their own tests.
+  await storage.write(kKeyInviteClipboardChecked, true);
+  await storage.write(kKeyPushPrimerDue, false);
 }
 
 /// Logs into the app's login screen as [email], with the seeded password
@@ -43,9 +48,17 @@ Future<void> logIn(
   String password = e2ePassword,
 }) async {
   await pumpUntilFound(tester, find.text('Sign In'));
-  final fields = find.byType(TextFormField);
-  await tester.enterText(fields.at(0), email);
-  await tester.enterText(fields.at(1), password);
+  // By hint, not position: right after a screen closes (the password reset)
+  // its fields are still sliding out and "the first field" can be one of
+  // them, leaving Email empty (iPhone lab, 2026-12-08). Let it finish first.
+  final emailField = find.widgetWithText(TextFormField, 'Email Address');
+  await pumpUntilFound(tester, emailField);
+  await tester.pump(const Duration(seconds: 1));
+  await tester.enterText(emailField, email);
+  await tester.enterText(
+    find.widgetWithText(TextFormField, 'Password'),
+    password,
+  );
   // The iPhone's on-screen keyboard covers the button: put it away first.
   FocusManager.instance.primaryFocus?.unfocus();
   await tester.pump(const Duration(seconds: 1));

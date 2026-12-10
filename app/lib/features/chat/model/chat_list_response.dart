@@ -144,6 +144,13 @@ class Chat {
   /// backend omits the field, so old backends are tolerated.
   int unreadCount;
 
+  /// Muted by me: no sound or banner, a small icon, left out of the app
+  /// icon number.
+  bool muted;
+
+  /// Marked as unread by me (a dot until I open it).
+  bool markedUnread;
+
   /// Creates a [Chat] list row; all fields are optional.
   Chat({
     this.type,
@@ -156,6 +163,8 @@ class Chat {
     this.isActive,
     this.memberCount,
     this.unreadCount = 0,
+    this.muted = false,
+    this.markedUnread = false,
   });
 
   /// Returns a copy of this row with the given fields overridden.
@@ -170,6 +179,8 @@ class Chat {
     bool? isActive,
     int? memberCount,
     int? unreadCount,
+    bool? muted,
+    bool? markedUnread,
   }) => Chat(
     type: type ?? this.type,
     id: id ?? this.id,
@@ -181,6 +192,8 @@ class Chat {
     isActive: isActive ?? this.isActive,
     memberCount: memberCount ?? this.memberCount,
     unreadCount: unreadCount ?? this.unreadCount,
+    muted: muted ?? this.muted,
+    markedUnread: markedUnread ?? this.markedUnread,
   );
 
   /// Parses a raw JSON [str] into a [Chat] row.
@@ -202,6 +215,8 @@ class Chat {
     memberCount: json["member_count"],
     // Tolerate a missing/null field (old backend) by defaulting to 0.
     unreadCount: json["unread_count"] ?? 0,
+    muted: json["muted"] == true,
+    markedUnread: json["marked_unread"] == true,
   );
 
   /// Serializes this row back to a JSON map.
@@ -216,5 +231,7 @@ class Chat {
     "is_active": isActive,
     "member_count": memberCount,
     "unread_count": unreadCount,
+    "muted": muted,
+    "marked_unread": markedUnread,
   };
 }

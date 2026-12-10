@@ -1,7 +1,7 @@
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
-import 'package:reacti_app/common_widget/custom_network_image.dart';
+import 'package:reacti_app/common_widget/avatar_circle.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/search/model/all_user_response.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
@@ -29,7 +29,9 @@ class SearchScreen extends StatefulWidget {
 /// State for [SearchScreen]; manages the search field and result stream.
 class _SearchScreenState extends State<SearchScreen> {
   /// Whether the app bar currently shows the search input instead of a title.
-  bool _isSearching = false;
+  /// It opens with the input showing and the keyboard up: searching is the
+  /// only thing to do here (it took a tap on a magnifier first).
+  bool _isSearching = true;
 
   /// Controller backing the search text field.
   final TextEditingController _searchController = TextEditingController();
@@ -178,12 +180,10 @@ class _SearchScreenState extends State<SearchScreen> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      ClipOval(
-                        child: CustomNetworkImage(
-                          urls: data?.avatar ?? "",
-                          height: 70.h,
-                          width: 70.w,
-                        ),
+                      AvatarCircle(
+                        url: data?.avatar,
+                        firstName: data?.fullName,
+                        size: 70.w,
                       ),
                       UIHelper.horizontalSpace(12.w),
                       Expanded(

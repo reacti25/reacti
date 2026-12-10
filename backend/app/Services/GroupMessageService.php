@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Events\GroupMessageReadEvent;
 use App\Events\GroupMessageSendEvent;
 use App\Events\GroupMessageViewedEvent;
+use App\Events\GroupOneTimeChangedEvent;
 use App\Helpers\Helper;
 use App\Http\Controllers\Api\Chat\Group\GroupMessageController;
 use App\Models\Group;
@@ -19,6 +20,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Throwable;
+
+use function Illuminate\Support\defer;
 
 /**
  * Business logic for group chat messaging.
@@ -40,13 +44,15 @@ class GroupMessageService
     private const EDIT_WINDOW_MINUTES = 10;
 
     /**
-     * @param  PushNotificationService  $pushNotificationService  Device push fan-out.
+     * @param  Notifier  $notifier  Every push, through the member's notification choices.
+     * @param  ChatSettingsService  $chatSettings  Mute and "mark as unread" per chat.
      */
     public function __construct(
-        private readonly PushNotificationService $pushNotificationService,
         private readonly ChatService $chatService,
         private readonly GroupOneTimeMediaService $oneTimeMedia,
         private readonly OneTimeMediaService $oneTimeFiles,
+        private readonly Notifier $notifier,
+        private readonly ChatSettingsService $chatSettings,
     ) {}
 
     /**
@@ -135,42 +141,62 @@ class GroupMessageService
             'messageStatus' => fn ($q) => $q->where('user_id', $authUser->id),
         ]);
 
-        // BROADCAST TO GROUP MEMBERS
-        // The message is already persisted above, so a realtime fan-out failure
-        // (Pusher down/misconfigured, transport error) must NOT fail the send:
-        // an uncaught throw here 500s the request, and the sender's client then
-        // drops its optimistic bubble — the message vanishes for the sender even
-        // though it was saved and others may have received it. Log and move on.
-        try {
-            broadcast(new GroupMessageSendEvent($message))->toOthers();
-        } catch (\Throwable $e) {
-            Log::error('GroupMessageSendEvent broadcast failed', [
-                'message_id' => $message->id,
-                'group_id' => $group_id,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        // FIREBASE NOTIFICATION (all members except sender), best-effort.
-        $messagePreview = '';
-
-        if ($file) {
-            $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
-            $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
-            $videoExtensions = ['mp4', 'mov', 'avi', 'mkv'];
-
-            if (in_array($ext, $imageExtensions)) {
-                $messagePreview = '📷 Photo';
-            } elseif (in_array($ext, $videoExtensions)) {
-                $messagePreview = '🎥 Video';
-            } else {
-                $messagePreview = '📎 File';
+        // Answer the sender first, tell everyone else right after: the
+        // realtime sends and the pushes took most of a 2.2 s group send in
+        // production, and the sender's message showed as "sending" all that
+        // time. This runs once the answer has gone out (Laravel's defer).
+        defer(function () use ($message, $group_id, $group, $authUser, $messageType, $file, $request) {
+            // BROADCAST TO GROUP MEMBERS
+            // The message is already persisted above, so a realtime fan-out failure
+            // (Pusher down/misconfigured, transport error) must NOT fail the send:
+            // an uncaught throw here 500s the request, and the sender's client then
+            // drops its optimistic bubble — the message vanishes for the sender even
+            // though it was saved and others may have received it. Log and move on.
+            try {
+                broadcast(new GroupMessageSendEvent($message))->toOthers();
+            } catch (Throwable $e) {
+                Log::error('GroupMessageSendEvent broadcast failed', [
+                    'message_id' => $message->id,
+                    'group_id' => $group_id,
+                    'error' => $e->getMessage(),
+                ]);
             }
-        } else {
-            $messagePreview = Str::limit($request->text ?? '', 50);
-        }
 
-        $this->pushToGroupMembers($group, $authUser, $messagePreview);
+            // FIREBASE NOTIFICATION (all members except sender), best-effort.
+            $messagePreview = '';
+            $repliedTo = $message->reply_to_message_id
+                ? GroupMessage::whereKey($message->reply_to_message_id)->value('sender_id')
+                : null;
+
+            if ($messageType === 'reaction') {
+                // WhatsApp's rule: only the author of the message hears about a
+                // reaction to it. Members whose photo is still sealed hear nothing.
+                $messagePreview = $authUser->first_name."'s reaction is back";
+            } elseif ($file) {
+                $ext = strtolower(pathinfo($file, PATHINFO_EXTENSION));
+                $imageExtensions = ['jpg', 'jpeg', 'png', 'gif', 'webp'];
+                $videoExtensions = ['mp4', 'mov', 'avi', 'mkv'];
+
+                if (in_array($ext, $imageExtensions)) {
+                    $messagePreview = '📷 Photo';
+                } elseif (in_array($ext, $videoExtensions)) {
+                    $messagePreview = '🎥 Video';
+                } else {
+                    $messagePreview = '📎 File';
+                }
+            } else {
+                $messagePreview = Str::limit($request->text ?? '', 50);
+            }
+
+            $this->pushToGroupMembers(
+                $group,
+                $authUser,
+                $messagePreview,
+                $message->id,
+                $repliedTo !== null ? (int) $repliedTo : null,
+                onlyRepliedTo: $messageType === 'reaction',
+            );
+        }, always: true);
 
         return $message;
     }
@@ -192,23 +218,33 @@ class GroupMessageService
     }
 
     /**
-     * Fan out a Firebase push to every group member except the sender.
+     * Fan out a Firebase push to the group's members except the sender,
+     * through {@see Notifier} (their switches, preview and mutes).
      *
-     * Shared by {@see sendMessage()} and {@see forwardToGroup()} so the member
-     * loop and its per-member token lookup live in one place. Best-effort:
-     * members without a device token are skipped, and the group deep-link
-     * routes tapers to the group inbox.
+     * Shared by {@see sendMessage()} and {@see forwardToGroup()}. A reply to
+     * a member's own message reaches them even in a muted group, as in
+     * WhatsApp; a reaction reaches only the author of its photo.
      *
      * @param  Group  $group  The group whose members to notify.
      * @param  User  $authUser  The sender to exclude and attribute the push to.
      * @param  string  $preview  The already-formatted notification body.
+     * @param  int  $messageId  Opened when the notification is tapped.
+     * @param  int|null  $repliedToId  The author of the message this replies to.
+     * @param  bool  $onlyRepliedTo  Notify only that author (reactions).
      */
-    private function pushToGroupMembers(Group $group, User $authUser, string $preview): void
-    {
-        $senderName = $authUser->first_name.' '.$authUser->last_name;
+    private function pushToGroupMembers(
+        Group $group,
+        User $authUser,
+        string $preview,
+        int $messageId,
+        ?int $repliedToId = null,
+        bool $onlyRepliedTo = false,
+    ): void {
+        $senderName = trim($authUser->first_name.' '.$authUser->last_name);
 
         $groupMembers = $group->members()
             ->where('user_id', '!=', $authUser->id)
+            ->when($onlyRepliedTo, fn ($q) => $q->where('user_id', $repliedToId ?? 0))
             ->with('user.firebaseTokens')
             ->get();
 
@@ -222,17 +258,26 @@ class GroupMessageService
                 'body' => $preview,
                 'icon' => $authUser->avatar ?? config('settings.logo'),
                 // Deep-link routing (all strings, per FCM). On tap the member
-                // opens this group; GroupInboxScreen keys on the group id.
+                // opens this group at this message.
                 'data' => [
                     'type' => 'chat_group',
                     'roomId' => (string) $group->id,
                     'name' => (string) $group->name,
                     'groupImage' => (string) ($group->avatar ?? ''),
+                    'messageId' => (string) $messageId,
                 ],
             ];
 
             $badge = $this->chatService->unseenConversationCountForUser($member->user->id);
-            $this->pushNotificationService->sendToUser($member->user, $notifyData, $badge);
+            $this->notifier->notify(
+                $member->user,
+                $onlyRepliedTo ? 'reactions' : 'groups',
+                $notifyData,
+                'group',
+                $group->id,
+                repliesToThem: $repliedToId === (int) $member->user->id,
+                badge: $badge,
+            );
         }
     }
 
@@ -292,7 +337,7 @@ class GroupMessageService
 
         try {
             broadcast(new GroupMessageSendEvent($message))->toOthers();
-        } catch (\Throwable $e) {
+        } catch (Throwable $e) {
             Log::error('GroupMessageSendEvent (forward) broadcast failed', [
                 'message_id' => $message->id,
                 'group_id' => $group->id,
@@ -302,7 +347,7 @@ class GroupMessageService
 
         // Best-effort push to members except the forwarder.
         $preview = $file ? '📎 Forwarded media' : Str::limit($text ?? '', 50);
-        $this->pushToGroupMembers($group, $authUser, $preview);
+        $this->pushToGroupMembers($group, $authUser, $preview, $message->id);
 
         return $message;
     }
@@ -631,22 +676,47 @@ class GroupMessageService
     }
 
     /**
-     * List all media (file) messages in a group, newest first.
+     * List the media (file) messages in a group that this viewer may see,
+     * newest first.
      *
-     * Used by the group's shared-media gallery. The caller is responsible
-     * for confirming the group exists and that the auth user is a member
-     * before invoking this method.
+     * Used by the group's shared-media gallery, which must never show
+     * anything the thread itself keeps hidden: a photo or video the viewer
+     * has not opened yet stays sealed (opening it is what records their
+     * reaction), and another member's reaction stays locked until the viewer
+     * has reacted to its original (the same rule as {@see gateGroupReactions()}).
+     * Messages the viewer deleted for themselves are left out too. The caller
+     * is responsible for confirming the group exists and that the viewer is
+     * a member before invoking this method.
      *
      * @param  int  $group_id  The group.
+     * @param  int  $viewerId  The member looking at the gallery.
      * @return LengthAwarePaginator The paginated media messages.
      */
-    public function messageMedia($group_id): LengthAwarePaginator
+    public function messageMedia($group_id, int $viewerId): LengthAwarePaginator
     {
         $perPage = 50;
+        // Originals this viewer has reacted to: their reactions are unlocked.
+        $unlocked = GroupMessage::where('group_id', $group_id)
+            ->where('message_type', 'reaction')
+            ->where('sender_id', $viewerId)
+            ->whereNotNull('reply_to_message_id')
+            ->pluck('reply_to_message_id');
+
         $messages = GroupMessage::where('group_id', $group_id)
             ->whereNotNull('file')
             // A one-timer in the shared gallery would be a second viewing.
             ->where('one_time', false)
+            ->whereDoesntHave('deletions', fn ($q) => $q->where('user_id', $viewerId))
+            ->where(function ($q) use ($viewerId, $unlocked) {
+                $q->where('sender_id', $viewerId)
+                    // Someone else's photo or video: only once opened.
+                    ->orWhere(fn ($q) => $q->where('message_type', '!=', 'reaction')
+                        ->whereHas('messageStatus', fn ($s) => $s->where('user_id', $viewerId)->where('is_viewed', true)))
+                    // Someone else's reaction: to my own photo, or unlocked by reacting.
+                    ->orWhere(fn ($q) => $q->where('message_type', 'reaction')
+                        ->where(fn ($r) => $r->whereIn('reply_to_message_id', $unlocked)
+                            ->orWhereHas('replyTo', fn ($o) => $o->where('sender_id', $viewerId))));
+            })
             ->with([
                 'sender:id,first_name,last_name,avatar,last_activity_at',
             ])
@@ -654,6 +724,53 @@ class GroupMessageService
             ->paginate($perPage);
 
         return $messages;
+    }
+
+    /**
+     * Ids of the other members whose phone has $message: they read it, or
+     * their app fetched its chat list after it was sent (users.delivered_up_to).
+     *
+     * @return array<int, int>
+     */
+    public function deliveredOrReadIds(GroupMessage $message): array
+    {
+        $others = GroupMember::where('group_id', $message->group_id)
+            ->where('user_id', '!=', $message->sender_id)->pluck('user_id');
+        $read = GroupMessageRead::where('group_message_id', $message->id)->pluck('user_id');
+        $delivered = User::whereIn('id', $others)
+            ->where('delivered_up_to', '>=', $message->created_at)->pluck('id');
+
+        return $read->merge($delivered)->map(fn ($id) => (int) $id)
+            ->intersect($others->map(fn ($id) => (int) $id))->unique()->values()->all();
+    }
+
+    /**
+     * WhatsApp's Message info for a group message: who read it and when, and
+     * whose phone has it without a read yet. Only its sender may ask.
+     *
+     * @return array{read_by: array<int, array{id: int, name: string, avatar: string|null, at: string|null}>, delivered_to: array<int, array{id: int, name: string, avatar: string|null}>}
+     */
+    public function messageInfo(GroupMessage $message): array
+    {
+        $reads = GroupMessageRead::where('group_message_id', $message->id)
+            ->where('user_id', '!=', $message->sender_id)->get()->keyBy('user_id');
+        $people = User::whereIn('id', $this->deliveredOrReadIds($message))
+            ->get(['id', 'first_name', 'last_name', 'avatar']);
+        $person = fn (User $u) => [
+            'id' => $u->id,
+            'name' => trim($u->first_name.' '.$u->last_name),
+            'avatar' => $u->avatar ? asset($u->avatar) : null,
+        ];
+
+        return [
+            'read_by' => $people->filter(fn ($u) => $reads->has($u->id))
+                ->map(fn ($u) => $person($u) + ['at' => $reads[$u->id]->read_at->toIso8601String()])
+                ->values()->all(),
+            // ponytail: no per-member delivery time; one stamp per user says
+            // only that it arrived. Add a deliveries table if times matter.
+            'delivered_to' => $people->reject(fn ($u) => $reads->has($u->id))
+                ->map($person)->values()->all(),
+        ];
     }
 
     /**
@@ -669,6 +786,9 @@ class GroupMessageService
      */
     public function markAsRead($group_id, User $authUser): void
     {
+        // Opening the group clears a "mark as unread" dot.
+        $this->chatSettings->clearUnread($authUser->id, 'group', (int) $group_id);
+
         $unreadMessages = GroupMessage::where('group_id', $group_id)
             ->whereDoesntHave('reads', function ($q) use ($authUser) {
                 $q->where('user_id', $authUser->id);
@@ -680,26 +800,18 @@ class GroupMessageService
             return;
         }
 
-        // Reciprocal: only reveal this member's read to senders when the reader
-        // keeps read receipts on. Total membership is constant across the
-        // group, so "other members" for any message is (total - 1) — its own
-        // sender excluded.
+        // Read receipts are always on in groups (WhatsApp's rule), so every
+        // read is told. Total membership is constant across the group, so
+        // "other members" for any message is (total - 1), its sender excluded.
         // ponytail: one reads-count query per newly-read message — fine at
         // group sizes; batch by sender if a huge unread backlog feels slow.
-        $readerReceiptsOn = (bool) ($authUser->read_receipts ?? true);
-        $totalMembers = $readerReceiptsOn
-            ? GroupMember::where('group_id', $group_id)->count()
-            : 0;
+        $totalMembers = GroupMember::where('group_id', $group_id)->count();
 
         foreach ($unreadMessages as $msg) {
             GroupMessageRead::firstOrCreate([
                 'group_message_id' => $msg->id,
                 'user_id' => $authUser->id,
             ]);
-
-            if (! $readerReceiptsOn) {
-                continue;
-            }
 
             // Live text double-check: if this read completes "all other
             // members", tell the sender so their double-check greens without a
@@ -715,7 +827,7 @@ class GroupMessageService
             if ($reads >= $otherMembers) {
                 try {
                     broadcast(new GroupMessageReadEvent($msg->id, $msg->sender_id));
-                } catch (\Throwable $e) {
+                } catch (Throwable $e) {
                     Log::error('GroupMessageReadEvent broadcast failed', [
                         'message_id' => $msg->id,
                         'sender_id' => $msg->sender_id,
@@ -781,21 +893,26 @@ class GroupMessageService
                 $notify = $mediaSenderId !== null && (int) $userId === (int) $mediaSenderId;
             }
 
-            $viewerReceiptsOn = (bool) (User::whereKey($userId)->value('read_receipts') ?? true);
-            if ($notify && $viewerReceiptsOn) {
-                try {
-                    broadcast(new GroupMessageViewedEvent(
-                        $message->id,
-                        $message->group_id,
-                        $message->sender_id,
-                    ));
-                } catch (\Throwable $e) {
-                    Log::error('GroupMessageViewedEvent broadcast failed', [
-                        'message_id' => $message_id,
-                        'viewer_id' => $userId,
-                        'error' => $e->getMessage(),
-                    ]);
-                }
+            // Always on in groups, as WhatsApp. Sent after the answer has
+            // gone out: the viewer's app holds the media closed until this
+            // call answers, and must not wait for the sender's signal (see
+            // ChatService::markAsViewed).
+            if ($notify) {
+                defer(function () use ($message, $message_id, $userId) {
+                    try {
+                        broadcast(new GroupMessageViewedEvent(
+                            $message->id,
+                            $message->group_id,
+                            $message->sender_id,
+                        ));
+                    } catch (Throwable $e) {
+                        Log::error('GroupMessageViewedEvent broadcast failed', [
+                            'message_id' => $message_id,
+                            'viewer_id' => $userId,
+                            'error' => $e->getMessage(),
+                        ]);
+                    }
+                }, always: true);
             }
         }
 
@@ -828,6 +945,16 @@ class GroupMessageService
         $deleted = $query->delete();
 
         Helper::deleteFiles($media);
+
+        // Gone for everyone now, as in 1:1 chats: every member's open chat
+        // reloads. Reuses the one-time event, which old apps already obey.
+        if ($deleted > 0) {
+            try {
+                broadcast(new GroupOneTimeChangedEvent((int) $group_id));
+            } catch (Throwable $e) {
+                Log::error('Group delete broadcast failed', ['group_id' => $group_id, 'error' => $e->getMessage()]);
+            }
+        }
 
         return $deleted;
     }
