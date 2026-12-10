@@ -19,6 +19,7 @@ import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
+import '../watch_together_screen.dart';
 import 'forwarded_label.dart';
 import 'message_status_ticks.dart';
 import 'one_time_notice.dart';
@@ -63,6 +64,7 @@ class SenderMessageWidget extends StatefulWidget {
     this.localPath,
     this.uploadProgress,
     this.replyTo,
+    this.watchTogether,
     this.onTapReply,
     this.messageType,
     this.isBlur,
@@ -123,6 +125,10 @@ class SenderMessageWidget extends StatefulWidget {
 
   /// The quoted message this bubble replies to; loosely typed.
   final dynamic replyTo;
+
+  /// The pair "Watch together" plays for this reaction, built by the screen
+  /// with [WatchTogetherPair.forReaction]; null hides the button.
+  final WatchTogetherPair? watchTogether;
 
   /// Invoked with a message id when the quoted-reply preview is tapped.
   final Function(int)? onTapReply;
@@ -646,6 +652,10 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         (_) => FullScreenVideoViewer(flickManager: manager),
                   ),
                 ),
+        onWatchTogether: switch (widget.watchTogether) {
+          final pair? => () => WatchTogetherScreen.open(context, pair),
+          null => null,
+        },
       ),
     );
   }

@@ -76,6 +76,8 @@ Set<String> _knownPropKeys() => {
   Props.sizeBucket,
   Props.network,
   Props.mediaKind,
+  Props.viewerRole,
+  Props.exactTiming,
   Props.deliveryMs,
   Props.coldStartMs,
   Props.isColdStart,

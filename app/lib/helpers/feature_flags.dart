@@ -31,6 +31,12 @@ class Flags {
   /// ordinary, permanent media. Turn it on per environment once that server
   /// is deployed there.
   static const String oneTimeMedia = 'one_time_media';
+
+  /// Shows "Watch together" on a reaction: the media and the reaction to it
+  /// played side by side, in step. **Off by default** until Achia has
+  /// confirmed it on staging and the privacy policy that explains sharing is
+  /// live (plan docs/PLAN-watch-together-2026-12-10.md, decision 6).
+  static const String watchTogether = 'watch_together';
 }
 
 /// A remote source of feature-flag values, cached for synchronous reads.
@@ -116,6 +122,7 @@ class FeatureFlags {
     Flags.reactionTriggerOnPaint: false,
     Flags.nativeHttp: false,
     Flags.oneTimeMedia: false,
+    Flags.watchTogether: false,
   };
 
   /// Compile-time overrides, read as const because [String.fromEnvironment]
@@ -127,6 +134,7 @@ class FeatureFlags {
     ),
     Flags.nativeHttp: String.fromEnvironment('flag.native_http'),
     Flags.oneTimeMedia: String.fromEnvironment('flag.one_time_media'),
+    Flags.watchTogether: String.fromEnvironment('flag.watch_together'),
   };
 }
 

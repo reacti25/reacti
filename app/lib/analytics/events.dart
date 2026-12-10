@@ -43,6 +43,9 @@ final class Events {
   static const String reactionSent = 'reaction_sent';
   static const String reactionViewed = 'reaction_viewed';
 
+  /// The viewer opened "Watch together" on a reaction (metadata only).
+  static const String watchTogetherOpened = 'watch_together_opened';
+
   // One-time ("view once") media: the three steps the apps see. The server
   // closes the funnel with its own `one_time_erased`.
   static const String oneTimeSent = 'one_time_sent';
@@ -181,6 +184,7 @@ final class Events {
     reactionRecorded,
     reactionSent,
     reactionViewed,
+    watchTogetherOpened,
     oneTimeSent,
     oneTimeOpened,
     oneTimeReactionWatched,
@@ -246,6 +250,12 @@ final class Props {
   static const String sizeBucket = 'size_bucket';
   static const String network = 'network';
   static const String mediaKind = 'media_kind';
+
+  /// Who is watching a pair: `sender` (of the media) or `reactor`.
+  static const String viewerRole = 'viewer_role';
+
+  /// Whether the reaction carried its measured `media_offset_ms`.
+  static const String exactTiming = 'exact_timing';
   static const String deliveryMs = 'delivery_ms';
   static const String coldStartMs = 'cold_start_ms';
   static const String isColdStart = 'is_cold_start';
@@ -498,6 +508,12 @@ const Map<String, Set<String>> eventAllowlist = {
     Props.result,
   },
   Events.mediaExposure: {Props.scope, Props.mediaKind, Props.mediaExposureMs},
+  Events.watchTogetherOpened: {
+    Props.scope,
+    Props.mediaKind,
+    Props.viewerRole,
+    Props.exactTiming,
+  },
   Events.mediaTimeline: {
     Props.scope,
     Props.mediaKind,

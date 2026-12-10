@@ -23,6 +23,8 @@ class ReturnedReactionBubble extends StatelessWidget {
   /// clip shown inside the ring, [original] an optional tiny thumbnail of the
   /// media it answers, [onReplay] restarts the clip (null hides the button),
   /// and [onFullScreen] opens the clip full screen (null hides that button).
+  /// [onWatchTogether] opens the clip beside the media it answers (null
+  /// hides that button).
   /// [outgoing] marks my own reaction: titled "Your reaction" and laid out
   /// against the right edge. [onOriginalTap] runs when the [original]
   /// thumbnail is tapped (jump to that message), and [trailing] is a small
@@ -35,6 +37,7 @@ class ReturnedReactionBubble extends StatelessWidget {
     this.original,
     this.onReplay,
     this.onFullScreen,
+    this.onWatchTogether,
     this.outgoing = false,
     this.onOriginalTap,
     this.trailing,
@@ -63,6 +66,10 @@ class ReturnedReactionBubble extends StatelessWidget {
 
   /// Opens the clip full screen; null hides the button.
   final VoidCallback? onFullScreen;
+
+  /// Opens "Watch together": this reaction beside the media it answers,
+  /// played in step. Null hides the button.
+  final VoidCallback? onWatchTogether;
 
   /// Whether this is my own reaction rather than one sent back to me.
   final bool outgoing;
@@ -93,7 +100,9 @@ class ReturnedReactionBubble extends StatelessWidget {
           _buildHeader(context),
           SizedBox(height: 10.h),
           _RingedCircle(child: video),
-          if (onReplay != null || onFullScreen != null) ...[
+          if (onReplay != null ||
+              onFullScreen != null ||
+              onWatchTogether != null) ...[
             SizedBox(height: 10.h),
             _buildActions(context),
           ],
@@ -168,12 +177,16 @@ class ReturnedReactionBubble extends StatelessWidget {
     );
   }
 
-  /// The lime "Replay" pill and the full-screen button.
+  /// The lime "Replay" pill, the full-screen button and "Watch together".
+  /// They wrap onto a second line where the column is narrow (a group's
+  /// reaction cluster).
   Widget _buildActions(BuildContext context) {
     final reacti = context.reacti;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    return Wrap(
       spacing: 8.w,
+      runSpacing: 8.h,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      alignment: outgoing ? WrapAlignment.end : WrapAlignment.start,
       children: [
         if (onReplay != null)
           Material(
@@ -219,6 +232,38 @@ class ReturnedReactionBubble extends StatelessWidget {
                 Icons.open_in_full_rounded,
                 size: 18.sp,
                 color: reacti.iconPrimary,
+              ),
+            ),
+          ),
+        if (onWatchTogether != null)
+          Material(
+            color: reacti.card,
+            shape: const StadiumBorder(),
+            child: InkWell(
+              key: const Key('reaction-watch-together'),
+              customBorder: const StadiumBorder(),
+              onTap: onWatchTogether,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 9.h),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6.w,
+                  children: [
+                    Icon(
+                      Icons.vertical_split_rounded,
+                      size: 18.sp,
+                      color: reacti.iconPrimary,
+                    ),
+                    Text(
+                      'Watch together',
+                      style: TextStyle(
+                        fontSize: 15.sp,
+                        fontWeight: FontWeight.w600,
+                        color: reacti.textPrimary,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

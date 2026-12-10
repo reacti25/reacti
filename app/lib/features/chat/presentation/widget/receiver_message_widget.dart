@@ -40,6 +40,7 @@ import '../../logic/reaction_media_offset.dart';
 import '../../logic/video_watch_window.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
+import '../watch_together_screen.dart';
 import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import 'forwarded_label.dart';
@@ -98,6 +99,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     required this.onReply,
     required this.onLongPress,
     this.replyTo,
+    this.watchTogether,
     this.onTapReply,
     this.messageType,
     this.isHighlighted = false,
@@ -161,6 +163,10 @@ class ReceiverMessageWidget extends StatefulWidget {
   /// The quoted message this bubble replies to; loosely typed since it may be
   /// a one-to-one or group `ReplyTo` model.
   final dynamic replyTo;
+
+  /// The pair "Watch together" plays for this reaction, built by the screen
+  /// with [WatchTogetherPair.forReaction]; null hides the button.
+  final WatchTogetherPair? watchTogether;
 
   /// Invoked with a message id when the quoted-reply preview is tapped.
   final Function(int)? onTapReply;
@@ -486,18 +492,26 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       // is what greens the author's grey→green dot, and (for the original
       // media sender) the moment they press play. Fired once; guarded to
       // reactions, so it never touches the blurred-media patent path.
-      if (!_reactionWatchedSent &&
-          widget.messageType == 'reaction' &&
-          widget.messageId != null) {
-        _reactionWatchedSent = true;
-        ReactionWatchedApi.instance.markWatched(
-          messageId: widget.messageId!,
-          isGroup: widget.isGroup,
-        );
-      }
+      _markReactionWatched();
     } catch (_) {
       // Catch "used after disposed" errors in case of race conditions
     }
+  }
+
+  /// Tells the server this reaction was watched, once per bubble. A no-op
+  /// for anything that is not a reaction.
+  void _markReactionWatched() {
+    final id = widget.messageId;
+    if (_reactionWatchedSent ||
+        widget.messageType != 'reaction' ||
+        id == null) {
+      return;
+    }
+    _reactionWatchedSent = true;
+    ReactionWatchedApi.instance.markWatched(
+      messageId: id,
+      isGroup: widget.isGroup,
+    );
   }
 
   /// Ends the one-time exchange this reaction belongs to: the original sender
@@ -1374,7 +1388,17 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       // A one-time reaction plays once: no replay.
       onReplay: widget.oneTime || _flickManager == null ? null : _playWithSound,
       onFullScreen: _flickManager == null ? null : _openFullScreenVideo,
+      onWatchTogether: widget.watchTogether == null ? null : _openWatchTogether,
     );
+  }
+
+  /// Opens this reaction beside the media it answers. Watching it there is
+  /// watching it: the reactor's "watched" mark fills as it does on a tap.
+  void _openWatchTogether() {
+    final pair = widget.watchTogether;
+    if (pair == null) return;
+    _markReactionWatched();
+    WatchTogetherScreen.open(context, pair);
   }
 
   /// Whether this is an opened reaction whose bubble already carries a
