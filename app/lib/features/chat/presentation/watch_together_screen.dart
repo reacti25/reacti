@@ -501,23 +501,29 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   }
 
   /// A round see-through button, readable over any picture.
+  ///
+  /// The circle is drawn here: this app's Material 2 theme ignores an
+  /// IconButton's own style.
   Widget _roundButton({
     required Key key,
     required String tooltip,
     required IconData icon,
     required VoidCallback? onPressed,
   }) {
-    return IconButton(
-      key: key,
-      tooltip: tooltip,
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: Colors.white24,
-        foregroundColor: Colors.white,
-        disabledBackgroundColor: Colors.white12,
-        disabledForegroundColor: Colors.white38,
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white24,
+        shape: BoxShape.circle,
       ),
-      icon: Icon(icon),
+      child: IconButton(
+        key: key,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(
+          icon,
+          color: onPressed == null ? Colors.white38 : Colors.white,
+        ),
+      ),
     );
   }
 

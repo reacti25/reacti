@@ -278,9 +278,14 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
           style: TextStyle(fontSize: 14.sp, color: colors.textSecondary),
         ),
         SizedBox(height: 12.h),
-        FilledButton.tonal(
+        FilledButton(
           key: const Key('clip-share-cancel'),
           onPressed: () => Navigator.of(context).pop(),
+          style: FilledButton.styleFrom(
+            backgroundColor: colors.surfaceVariant,
+            foregroundColor: colors.textPrimary,
+            shape: const StadiumBorder(),
+          ),
           child: const Text('Cancel'),
         ),
       ],
@@ -351,9 +356,17 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
               key: const Key('clip-share-invite'),
               value: _inviteOn,
               onChanged: _setInviteOn,
-              title: const Text('Add my invite link'),
-              subtitle: const Text(
+              title: Text(
+                'Add my invite link',
+                style: TextStyle(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w600,
+                  color: colors.textPrimary,
+                ),
+              ),
+              subtitle: Text(
                 'When you share, friends who join from it are connected to you',
+                style: TextStyle(fontSize: 13.sp, color: colors.textSecondary),
               ),
             ),
           ),
