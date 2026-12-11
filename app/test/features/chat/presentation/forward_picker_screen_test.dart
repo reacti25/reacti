@@ -90,5 +90,42 @@ void main() {
       await tester.pump();
       expect(find.text('Send (1)'), findsOneWidget);
     });
+
+    testWidgets('as "Send to", it hands the chosen chats to the caller in '
+        'place of forwarding, and stays open when that fails', (tester) async {
+      final asked = <List<Map<String, dynamic>>>[];
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder:
+              (_, _) => MaterialApp(
+                home: ForwardPickerScreen.send(
+                  send: (recipients) async {
+                    asked.add(recipients);
+                    return false;
+                  },
+                ),
+              ),
+        ),
+      );
+      await tester.pump();
+      expect(find.text('Send to'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Alice'));
+      await tester.tap(find.widgetWithText(CheckboxListTile, 'Team'));
+      // The send button grows in: a tap mid-animation misses it.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byType(FloatingActionButton));
+      await tester.pump();
+      await tester.pump();
+
+      expect(asked.single, [
+        {'type': 'single', 'id': 11},
+        {'type': 'group', 'id': 22},
+      ]);
+      // Not sent: the list is still there to try again.
+      expect(find.text('Send (2)'), findsOneWidget);
+    });
   });
 }

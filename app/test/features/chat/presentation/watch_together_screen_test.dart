@@ -2,12 +2,16 @@
 // (WatchTogetherPair.forReaction) and what the screen draws. The two players
 // run on the fake video platform, which loads at once and never moves.
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/constants/app_constants.dart';
+import 'package:reacti_app/features/chat/logic/clip_recipe.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/watch_together_screen.dart';
+import 'package:reacti_app/helpers/clip_maker.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/feature_flags.dart';
 import 'package:reacti_app/helpers/video_controller_cache.dart';
@@ -27,6 +31,31 @@ class _FlagSource implements FlagSource {
 
   @override
   Future<void> reload(Iterable<String> keys) async {}
+}
+
+/// A clip maker on a phone that cannot make clips.
+class _NoClipMaker extends ClipMaker {
+  @override
+  bool get available => false;
+}
+
+/// A clip maker that can make clips here and never finishes one.
+class _WaitingClipMaker extends ClipMaker {
+  @override
+  bool get available => true;
+
+  @override
+  Future<String> make({
+    required String key,
+    required String mediaUrl,
+    required bool mediaIsVideo,
+    required String reactionUrl,
+    required ClipRecipe recipe,
+    void Function(double fraction)? onProgress,
+  }) => Completer<String>().future;
+
+  @override
+  Future<void> cancel() async {}
 }
 
 /// The fake platform, but every video is [size] big.
@@ -83,6 +112,7 @@ WatchTogetherPair? _pairFor({
   original: identical(original, const Object()) ? _original() : original,
   messageType: messageType,
   reactionFile: reactionFile,
+  reactionId: 11,
   mediaOffsetMs: mediaOffsetMs,
   oneTime: oneTime,
   isLocal: isLocal,
@@ -146,6 +176,7 @@ void main() {
             ),
             messageType: 'reaction',
             reactionFile: _reaction,
+            reactionId: 11,
             mediaOffsetMs: null,
             oneTime: false,
             isLocal: false,
@@ -304,6 +335,29 @@ void main() {
       await tester.tap(find.byKey(const Key('watch-together-pair')));
       await tester.pump();
       expect(find.byKey(const Key('watch-together-paused')), findsNothing);
+
+      await _close(tester);
+    });
+
+    testWidgets('Share shows only where clips can be made, and opens the '
+        'share sheet', (tester) async {
+      final real = clipMaker;
+      addTearDown(() => clipMaker = real);
+      clipMaker = _NoClipMaker();
+      await _open(tester, _pairFor()!);
+      expect(find.byKey(const Key('watch-together-share')), findsNothing);
+      await _close(tester);
+
+      clipMaker = _WaitingClipMaker();
+      await _open(tester, _pairFor()!);
+
+      await tester.tap(find.byKey(const Key('watch-together-share')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(find.text('Making your clip'), findsOneWidget);
+      // Sharing pauses the pair behind the sheet.
+      expect(find.byKey(const Key('watch-together-paused')), findsOneWidget);
 
       await _close(tester);
     });

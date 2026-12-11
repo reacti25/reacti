@@ -7,6 +7,9 @@
 // simulator too, which has no camera. That a real recording carries its
 // timing number is checked in patent_loop_test.dart.
 //
+// The journey goes on to Share: the clip is made on the device and sent into
+// the smoke group, where it must arrive as a normal tall video.
+//
 // Driven by the testing lab (.github/workflows/testing-lab.yml). Plan:
 // docs/PLAN-watch-together-2026-12-10.md, step 1.
 
@@ -21,6 +24,7 @@ import 'package:video_player/video_player.dart';
 
 import 'support/app_session.dart';
 import 'support/e2e_api.dart';
+import 'support/host.dart';
 import 'support/wait.dart';
 
 /// A real video from the app's own assets, for both the media and the
@@ -122,7 +126,127 @@ void main() {
       tester: tester,
     );
 
+    // Sharing the pair as one clip, made by the phone's own video tools.
+    await shareClipToGroup(tester, alpha);
+
     await tester.tap(find.byKey(const Key('watch-together-close')));
     await letPopupsFinish(tester);
   });
+}
+
+/// From "Watch together": makes the clip of the pair on screen and sends it
+/// into the smoke group with "Send in Reacti". What arrives must be a normal
+/// video (not a reaction): tall, playable, and as long as the part of the
+/// reaction the pair plays. Leaves the app back on "Watch together".
+Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
+  final groupId = await alpha.groupId(smokeGroupName);
+  final before = {for (final m in await alpha.groupMessages(groupId)) m['id']};
+  final reaction =
+      tester
+          .widget<VideoPlayer>(
+            find.descendant(
+              of: find.byKey(const Key('watch-together-reaction')),
+              matching: find.byType(VideoPlayer),
+            ),
+          )
+          .controller;
+
+  await tester.tap(find.byKey(const Key('watch-together-share')));
+  // The clip is made on the device: slow on a busy simulator.
+  final sendInReacti = find.byKey(const Key('clip-share-reacti'));
+  await pumpUntilFound(
+    tester,
+    sendInReacti,
+    timeout: const Duration(minutes: 4),
+  );
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(sendInReacti);
+
+  final group = find.widgetWithText(CheckboxListTile, smokeGroupName);
+  await pumpUntilFound(tester, group);
+  // The screen slides in: a tap mid-animation misses the row.
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(group);
+  await pumpUntilFound(tester, find.byType(FloatingActionButton));
+  await tester.pump(const Duration(seconds: 1));
+  await tester.tap(find.byType(FloatingActionButton));
+
+  Map<String, dynamic>? clip;
+  await waitFor(
+    () async {
+      final fresh = (await alpha.groupMessages(groupId)).where(
+        (m) =>
+            !before.contains(m['id']) &&
+            m['sender_id'] == alpha.id &&
+            m['media_type'] == 'video',
+      );
+      clip = fresh.isEmpty ? null : fresh.first;
+      return clip != null;
+    },
+    what: 'the clip to reach the group as a video',
+    tester: tester,
+    timeout: const Duration(minutes: 3),
+  );
+  expect(clip!['message_type'], isNot('reaction'));
+
+  // The file that arrived is the recipe's tall picture, and lasts as long
+  // as the reaction minus the 0.2 s the camera ran before the media.
+  final arrived = VideoPlayerController.networkUrl(
+    Uri.parse('${clip!['file']}'),
+  );
+  addTearDown(arrived.dispose);
+  await arrived.initialize();
+  // Sides, not width and height: Android writes a tall video lying on its
+  // side with a "turn me" note, and players differ in which way they report
+  // that. Any player shows it upright.
+  expect(arrived.value.size.shortestSide, 720);
+  expect(arrived.value.size.longestSide, 1280);
+  final expected = reaction.value.duration - const Duration(milliseconds: 200);
+  expect(
+    (arrived.value.duration - expected).inMilliseconds.abs(),
+    lessThan(500),
+    reason: 'clip ${arrived.value.duration}, expected about $expected',
+  );
+
+  // Back from the "choose who" screen the sheet is still up.
+  await pumpUntilFound(tester, sendInReacti);
+  final navigator = Navigator.of(tester.element(sendInReacti));
+
+  // Nothing above can tell whether the two halves sit where they should, or
+  // which way up: the lab keeps a picture of the arrived clip playing, for a
+  // person to look at (watch_together-shared-clip.png in the lab's files).
+  navigator.push(
+    MaterialPageRoute<void>(
+      builder:
+          (_) => ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: arrived.value.aspectRatio,
+                child: VideoPlayer(arrived),
+              ),
+            ),
+          ),
+    ),
+  );
+  await arrived.setVolume(0);
+  await arrived.play();
+  // The lab draws a frame only when pumped: step through the screen's
+  // slide-in and a moment of the clip, and keep drawing while the host
+  // takes its picture.
+  Future<void> draw(int seconds) async {
+    for (var i = 0; i < seconds * 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  await draw(2);
+  askHost('screenshot shared-clip');
+  await draw(4);
+  navigator.pop();
+  await tester.pump(const Duration(seconds: 1));
+
+  // Close the sheet.
+  navigator.pop();
+  await tester.pump(const Duration(seconds: 1));
 }

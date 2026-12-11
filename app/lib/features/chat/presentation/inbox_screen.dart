@@ -1107,6 +1107,7 @@ class _InboxScreenState extends State<InboxScreen>
                                                   original: data.replyTo,
                                                   messageType: data.messageType,
                                                   reactionFile: data.file,
+                                                  reactionId: data.id,
                                                   mediaOffsetMs:
                                                       data.mediaOffsetMs,
                                                   oneTime: data.oneTime == true,
@@ -1184,6 +1185,7 @@ class _InboxScreenState extends State<InboxScreen>
                                                   original: data.replyTo,
                                                   messageType: data.messageType,
                                                   reactionFile: data.file,
+                                                  reactionId: data.id,
                                                   mediaOffsetMs:
                                                       data.mediaOffsetMs,
                                                   oneTime: data.oneTime == true,

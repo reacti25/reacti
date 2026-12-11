@@ -10,11 +10,14 @@ import '../../../analytics/analytics_locator.dart';
 import '../../../analytics/events.dart';
 import '../../../common_widget/inbox_custom_network_image.dart';
 import '../../../constants/app_constants.dart';
+import '../../../helpers/clip_maker.dart';
 import '../../../helpers/di.dart';
 import '../../../helpers/feature_flags.dart';
 import '../../../helpers/video_controller_cache.dart';
 import '../../../theme/app_theme.dart';
+import '../logic/clip_recipe.dart';
 import '../logic/pair_timeline.dart';
+import 'clip_share_sheet.dart';
 import 'media_seal.dart';
 
 /// One media and the reaction to it, as "Watch together" needs them.
@@ -34,6 +37,7 @@ class WatchTogetherPair {
     required this.reactionLabel,
     this.mediaLabel,
     this.offsetMs,
+    this.reactionId,
     this.isGroup = false,
     this.viewerIsReactor = false,
   });
@@ -57,6 +61,10 @@ class WatchTogetherPair {
   /// [PairTimeline].
   final int? offsetMs;
 
+  /// The reaction message's id. It names the shared clip kept on the phone;
+  /// null (a pair built by hand) offers no Share.
+  final int? reactionId;
+
   /// Whether the pair comes from a group chat.
   final bool isGroup;
 
@@ -67,7 +75,7 @@ class WatchTogetherPair {
   /// together (null hides the button).
   ///
   /// [original] is the reaction's `ReplyTo` (one-to-one or group model, so
-  /// loosely typed) and [reactionFile] its clip. It is offered only when the
+  /// loosely typed), [reactionFile] its clip and [reactionId] its id. It is offered only when the
   /// `watch_together` flag is on, the message is a reaction that is neither
   /// one-time, still [sealed] for the viewer nor still uploading ([isLocal]),
   /// and both files are on the server and open to the viewer: an original
@@ -81,6 +89,7 @@ class WatchTogetherPair {
     required dynamic original,
     required String? messageType,
     required dynamic reactionFile,
+    required int? reactionId,
     required int? mediaOffsetMs,
     required bool oneTime,
     required bool isLocal,
@@ -106,6 +115,7 @@ class WatchTogetherPair {
       mediaLabel:
           original.senderId == appData.read(kKeyUserId) ? 'You sent' : null,
       offsetMs: mediaOffsetMs,
+      reactionId: reactionId,
       isGroup: isGroup,
       viewerIsReactor: mine,
     );
@@ -335,6 +345,20 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     }
   }
 
+  /// Pauses the pair and opens the share sheet, which makes the clip with
+  /// the very layout and timing on screen.
+  Future<void> _share() async {
+    final timeline = _timeline;
+    if (timeline == null) return;
+    await _pause();
+    if (!mounted) return;
+    await ClipShareSheet.open(
+      context,
+      pair: widget.pair,
+      recipe: ClipRecipe(mediaAspect: _mediaAspect, timeline: timeline),
+    );
+  }
+
   Future<void> _toggleMute() async {
     setState(() => _muted = !_muted);
     await _reaction.setVolume(_muted ? 0 : 1);
@@ -399,7 +423,8 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     );
   }
 
-  /// Close on the left, sound on the right.
+  /// Close on the left; Share (where clips can be made) and sound on the
+  /// right.
   Widget _buildTopBar() {
     return Row(
       children: [
@@ -410,6 +435,13 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
           icon: const Icon(Icons.close_rounded, color: Colors.white),
         ),
         const Spacer(),
+        if (clipMaker.available && widget.pair.reactionId != null)
+          IconButton(
+            key: const Key('watch-together-share'),
+            tooltip: 'Share',
+            onPressed: _timeline == null ? null : _share,
+            icon: const Icon(Icons.ios_share_rounded, color: Colors.white),
+          ),
         IconButton(
           key: const Key('watch-together-sound'),
           tooltip: _muted ? 'Sound on' : 'Sound off',
