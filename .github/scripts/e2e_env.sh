@@ -36,6 +36,8 @@ E2E_DEFINES=(
   --dart-define=PUSHER_PORT=8080
   "--dart-define=PUSHER_KEY=$REVERB_APP_KEY"
   "--dart-define=E2E_PASSWORD=$STAGING_SEED_PASSWORD"
+  # "Watch together" is off by default until it is released; the lab tests it.
+  --dart-define=flag.watch_together=true
 )
 
 # Publishes the code just mailed to $1 (signup: the cache; password reset: the

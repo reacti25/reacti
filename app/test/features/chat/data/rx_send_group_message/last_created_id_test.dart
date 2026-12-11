@@ -25,6 +25,7 @@ class _FakeSendGroupMessageApi implements SendGroupMessageApi {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async => _response;
 }
 

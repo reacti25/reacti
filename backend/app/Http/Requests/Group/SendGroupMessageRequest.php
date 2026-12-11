@@ -28,6 +28,10 @@ class SendGroupMessageRequest extends ApiFormRequest
             // The sender marked the photo or video one-time (see
             // GroupOneTimeMediaService); ignored without a file.
             'one_time' => 'nullable|boolean',
+            // Where the media was when this reaction's recording began, in
+            // milliseconds (see the media_offset_ms migration). Stored only
+            // on a reaction; bounded so a broken client cannot store nonsense.
+            'media_offset_ms' => 'nullable|integer|between:-60000,3600000',
             // Scope the reply target to THIS group: the replied message must
             // belong to the group being posted to. Without this an unscoped
             // `exists:group_messages,id` lets a member reply-to a message in a

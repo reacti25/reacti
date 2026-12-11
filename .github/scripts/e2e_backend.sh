@@ -46,6 +46,10 @@ php artisan tinker --execute='foreach (["c" => "Charlie", "d" => "Delta", "e" =>
 }'
 
 nohup php artisan reverb:start --host=0.0.0.0 --port=8080 --debug > ../e2e-reverb.log 2>&1 &
+# artisan serve uses backend/server.php as its router when there is one: the
+# lab's answers requests for part of a file, which the iPhone's video player
+# needs and PHP's own server ignores (see lab_server.php).
+cp ../.github/scripts/lab_server.php server.php
 nohup php artisan serve --host=0.0.0.0 --port=8000 > ../e2e-api.log 2>&1 &
 
 wait_for http://127.0.0.1:8000/api/check

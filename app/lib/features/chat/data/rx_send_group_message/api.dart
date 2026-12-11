@@ -47,6 +47,7 @@ class SendGroupMessageApi {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) {
     // Bounded retry on pre-delivery transport failures only (see withSendRetry):
     // a flaky network won't silently drop the send — including the patented
@@ -59,6 +60,8 @@ class SendGroupMessageApi {
         'reply_to_message_id': replyToId,
         // Sent only when on, as in 1:1: the server reads its absence as off.
         if (oneTime) 'one_time': 1,
+        // A reaction's place in its media's timeline (watch together).
+        if (mediaOffsetMs != null) 'media_offset_ms': mediaOffsetMs,
       });
 
       if (file != null && await File(file.path).exists()) {

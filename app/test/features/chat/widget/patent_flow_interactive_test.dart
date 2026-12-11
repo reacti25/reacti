@@ -45,6 +45,7 @@ import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/networks/api_access.dart' as api_access;
 import 'package:camera/camera.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -85,6 +86,7 @@ class _FakeSendMessageRx extends SendMessageRx {
   XFile? lastFile;
   String? lastType;
   int? lastReplyToId;
+  int? lastMediaOffsetMs;
 
   /// What the send reports; false acts out an upload cut off on the way.
   bool succeeds = true;
@@ -98,12 +100,14 @@ class _FakeSendMessageRx extends SendMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     callCount++;
     lastId = id;
     lastFile = file;
     lastType = type;
     lastReplyToId = replyToId;
+    lastMediaOffsetMs = mediaOffsetMs;
     return succeeds;
   }
 }
@@ -121,6 +125,10 @@ class _FakeReactionRecorder extends ReactionRecorder {
   /// Shared call log, so a test can check recording ran after mark-viewed.
   List<String>? log;
 
+  /// How long the camera "took" to start; null acts out a recorder that
+  /// cannot tell, as before the offset was measured.
+  Duration? startDelay;
+
   @override
   Future<XFile?> record({
     Duration minDuration = const Duration(seconds: 4),
@@ -129,6 +137,7 @@ class _FakeReactionRecorder extends ReactionRecorder {
   }) async {
     callCount++;
     log?.add('record');
+    lastStartDelay = startDelay;
     return XFile(path);
   }
 }
@@ -329,6 +338,87 @@ void main() {
     expect(fakeSend.lastReplyToId, 7);
     // Opened: the card is gone.
     expect(card, findsNothing);
+  });
+
+  // Watch together (plan step 1.2): the reaction says where its media was
+  // when the camera really started. A photo has no timeline, so the number
+  // is zero (already on screen) or negative (it appeared late), never more.
+  testWidgets('the reaction upload carries where the photo was when the '
+      'camera started', (tester) async {
+    fakeRecorder.startDelay = const Duration(milliseconds: 150);
+
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 7,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    // Put the photo in the image cache, as the real open does, so the widget
+    // sees it appear (a network image never loads in a widget test).
+    final card = find.byKey(const Key('sealed-media-card'));
+    final provider = InboxCustomNetworkImage.providerOf(
+      tester.element(card),
+      'https://example.invalid/photo.jpg',
+    );
+    final pixel = (await tester.runAsync(() => createTestImage()))!;
+    final key = await provider.obtainKey(ImageConfiguration.empty);
+    // An earlier test's open left this URL loading for ever; start clean.
+    imageCache.clear();
+    imageCache.clearLiveImages();
+    imageCache.putIfAbsent(
+      key,
+      () => OneFrameImageStreamCompleter(
+        SynchronousFuture(ImageInfo(image: pixel)),
+      ),
+    );
+    addTearDown(imageCache.clear);
+
+    await tester.tap(card);
+    await drainAsync(tester);
+
+    expect(fakeSend.lastType, 'reaction');
+    expect(fakeSend.lastMediaOffsetMs, isNotNull);
+    expect(fakeSend.lastMediaOffsetMs, lessThanOrEqualTo(0));
+  });
+
+  testWidgets('a recorder that cannot tell when it started sends no offset', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        ReceiverMessageWidget(
+          message: '',
+          avatar: '',
+          firstName: 'Maya',
+          file: 'https://example.invalid/photo.jpg',
+          fileType: 'image',
+          isBlurred: true,
+          messageId: 8,
+          userId: 42,
+          onUnblur: () {},
+          onReply: () {},
+          onLongPress: (_) {},
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('sealed-media-card')));
+    await drainAsync(tester);
+
+    expect(fakeSend.lastType, 'reaction');
+    expect(fakeSend.lastMediaOffsetMs, isNull);
   });
 
   // The opening zoom is drawing only: the recording must already be running

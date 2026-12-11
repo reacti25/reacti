@@ -28,6 +28,7 @@ use Illuminate\Support\Carbon;
  * @property Carbon|null $one_time_opened_at When its recipient opened it.
  * @property Carbon|null $one_time_screenshot_at When its recipient took a screenshot of it (iPhone only).
  * @property Carbon|null $one_time_erased_at When the exchange was erased; the row stays as its trace.
+ * @property int|null $media_offset_ms On a reaction: where the media was, in milliseconds, when its recording began.
  */
 class Chat extends Model
 {
@@ -54,6 +55,7 @@ class Chat extends Model
         'one_time_opened_at',
         'one_time_screenshot_at',
         'one_time_erased_at',
+        'media_offset_ms',
     ];
 
     /** Attributes hidden from array/JSON output (the soft-delete timestamp). */
@@ -89,6 +91,7 @@ class Chat extends Model
             'one_time_opened_at' => 'datetime',
             'one_time_screenshot_at' => 'datetime',
             'one_time_erased_at' => 'datetime',
+            'media_offset_ms' => 'integer',
         ];
     }
 

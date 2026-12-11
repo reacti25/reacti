@@ -40,6 +40,7 @@ import '../../profile/presentation/friend_profile_screen.dart';
 import 'forward_picker_screen.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
+import 'watch_together_screen.dart';
 import 'widget/chat_app_bar_title.dart';
 import 'widget/chat_bubble_layout.dart';
 import 'widget/day_pill.dart';
@@ -1101,6 +1102,17 @@ class _InboxScreenState extends State<InboxScreen>
                                             // from plain media, so 1:1 reactions rendered as
                                             // media (no "Reaction" label, no watched dot).
                                             messageType: data.messageType,
+                                            watchTogether:
+                                                WatchTogetherPair.forReaction(
+                                                  original: data.replyTo,
+                                                  messageType: data.messageType,
+                                                  reactionFile: data.file,
+                                                  mediaOffsetMs:
+                                                      data.mediaOffsetMs,
+                                                  oneTime: data.oneTime == true,
+                                                  isLocal: data.isLocal == true,
+                                                  mine: true,
+                                                ),
                                             isBlocked: response.data?.isBlocked,
                                             messageId: data.id!,
                                             receiverId: widget.id,
@@ -1167,6 +1179,22 @@ class _InboxScreenState extends State<InboxScreen>
                                             // one — it gates marking the reaction "watched"
                                             // (which greens the sender's dot).
                                             messageType: data.messageType,
+                                            watchTogether:
+                                                WatchTogetherPair.forReaction(
+                                                  original: data.replyTo,
+                                                  messageType: data.messageType,
+                                                  reactionFile: data.file,
+                                                  mediaOffsetMs:
+                                                      data.mediaOffsetMs,
+                                                  oneTime: data.oneTime == true,
+                                                  isLocal: data.isLocal == true,
+                                                  mine: false,
+                                                  sealed: isMediaSealed(
+                                                    data.isBlurred,
+                                                  ),
+                                                  reactorName:
+                                                      data.sender?.firstName,
+                                                ),
                                             // Seal media for the receiver, tolerating both the
                                             // REST bool and realtime int forms of is_blurred.
                                             isBlurred: isMediaSealed(

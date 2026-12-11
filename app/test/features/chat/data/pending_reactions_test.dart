@@ -118,6 +118,21 @@ void main() {
     expect(uploaded, hasLength(1));
   });
 
+  test('a resent reaction carries the offset it was measured with', () async {
+    store.begin(
+      path: clip,
+      to: 42,
+      group: false,
+      replyTo: 7,
+      mediaOffsetMs: -120,
+    );
+    store.end(clip, sent: false);
+
+    await store.resend();
+
+    expect(uploaded.single['offset'], -120);
+  });
+
   test('a clip whose file is gone is dropped', () async {
     keep();
     store.end(clip, sent: false);

@@ -106,6 +106,8 @@ class GroupMessageService
             'message_type' => $messageType,
             'reply_to_message_id' => $request->reply_to_message_id,
             'one_time' => $oneTime,
+            // Only a reaction has a place in its media's timeline.
+            'media_offset_ms' => $messageType === 'reaction' ? $request->input('media_offset_ms') : null,
         ]);
 
         // -------------------------------------------------------

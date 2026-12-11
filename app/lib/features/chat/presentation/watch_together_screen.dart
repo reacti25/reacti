@@ -1,0 +1,615 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:video_player/video_player.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
+
+import '../../../analytics/analytics_locator.dart';
+import '../../../analytics/events.dart';
+import '../../../common_widget/inbox_custom_network_image.dart';
+import '../../../constants/app_constants.dart';
+import '../../../helpers/di.dart';
+import '../../../helpers/feature_flags.dart';
+import '../../../helpers/video_controller_cache.dart';
+import '../../../theme/app_theme.dart';
+import '../logic/pair_timeline.dart';
+import 'media_seal.dart';
+
+/// One media and the reaction to it, as "Watch together" needs them.
+class WatchTogetherPair {
+  /// Describes the pair to play.
+  ///
+  /// [mediaUrl] is the photo or video that was sent ([mediaIsVideo] says
+  /// which) and [reactionUrl] the reaction clip. [offsetMs] is the reaction's
+  /// measured `media_offset_ms`; null plays the two as "started together".
+  /// [reactionLabel] names the face ("You", or the friend's first name) and
+  /// [mediaLabel] the media, when there is something to say ("You sent").
+  /// [isGroup] and [viewerIsReactor] only feed the usage count.
+  const WatchTogetherPair({
+    required this.mediaUrl,
+    required this.mediaIsVideo,
+    required this.reactionUrl,
+    required this.reactionLabel,
+    this.mediaLabel,
+    this.offsetMs,
+    this.isGroup = false,
+    this.viewerIsReactor = false,
+  });
+
+  /// The photo or video that was sent.
+  final String mediaUrl;
+
+  /// Whether [mediaUrl] is a video (otherwise a photo).
+  final bool mediaIsVideo;
+
+  /// The reaction clip.
+  final String reactionUrl;
+
+  /// Short name shown on the reaction half.
+  final String reactionLabel;
+
+  /// Short line shown on the media half, if any.
+  final String? mediaLabel;
+
+  /// Where the media was when the reaction's recording began; see
+  /// [PairTimeline].
+  final int? offsetMs;
+
+  /// Whether the pair comes from a group chat.
+  final bool isGroup;
+
+  /// Whether the person watching is the one who reacted.
+  final bool viewerIsReactor;
+
+  /// The pair for one reaction message, or null when it cannot be watched
+  /// together (null hides the button).
+  ///
+  /// [original] is the reaction's `ReplyTo` (one-to-one or group model, so
+  /// loosely typed) and [reactionFile] its clip. It is offered only when the
+  /// `watch_together` flag is on, the message is a reaction that is neither
+  /// one-time, still [sealed] for the viewer nor still uploading ([isLocal]),
+  /// and both files are on the server and open to the viewer: an original
+  /// that was deleted, erased or is still sealed has no usable file. The
+  /// viewer's own fresh reaction is a local file until the chat reloads from
+  /// the server, a moment after the upload; the button appears then.
+  ///
+  /// [mine] says the viewer recorded this reaction; [reactorName] is the
+  /// friend's first name otherwise.
+  static WatchTogetherPair? forReaction({
+    required dynamic original,
+    required String? messageType,
+    required dynamic reactionFile,
+    required int? mediaOffsetMs,
+    required bool oneTime,
+    required bool isLocal,
+    required bool mine,
+    bool sealed = false,
+    String? reactorName,
+    bool isGroup = false,
+  }) {
+    if (!FeatureFlags.instance.isEnabled(Flags.watchTogether)) return null;
+    if (messageType != 'reaction' || oneTime || isLocal || sealed) return null;
+    if (original == null || !_onServer(reactionFile)) return null;
+    final mediaType = original.mediaType;
+    if (!_onServer(original.file) || isMediaSealed(original.isBlurred)) {
+      return null;
+    }
+    if (mediaType != 'image' && mediaType != 'video') return null;
+    final name = reactorName?.trim() ?? '';
+    return WatchTogetherPair(
+      mediaUrl: original.file as String,
+      mediaIsVideo: mediaType == 'video',
+      reactionUrl: reactionFile as String,
+      reactionLabel: mine ? 'You' : (name.isEmpty ? 'Reaction' : name),
+      mediaLabel:
+          original.senderId == appData.read(kKeyUserId) ? 'You sent' : null,
+      offsetMs: mediaOffsetMs,
+      isGroup: isGroup,
+      viewerIsReactor: mine,
+    );
+  }
+
+  /// Whether [file] is a file on the server (a web address), not a local
+  /// path or nothing.
+  static bool _onServer(dynamic file) =>
+      file is String && file.startsWith('http');
+}
+
+/// Plays a media and the reaction to it side by side, in step.
+///
+/// Tall media sits beside the face; wide media sits above it. The pair plays
+/// for as long as the reaction lasts ([PairTimeline]). The reaction's sound
+/// plays; the media's own sound stays off, because the reaction's microphone
+/// already recorded it.
+///
+/// The screen owns its two players. It does not use the chat's cached ones,
+/// which allow a single video at a time; it pauses those while it is open.
+class WatchTogetherScreen extends StatefulWidget {
+  /// Creates the screen for [pair].
+  const WatchTogetherScreen({super.key, required this.pair});
+
+  /// The media and reaction to play.
+  final WatchTogetherPair pair;
+
+  /// Opens the screen for [pair] over the chat.
+  static Future<void> open(BuildContext context, WatchTogetherPair pair) {
+    // The chat lets one video play at a time; this screen plays its own two.
+    // Paused here, on the tap, and not while the screen builds: a pause tells
+    // the chat's players to redraw, which Flutter refuses in mid-build.
+    VideoControllerCache.pauseAllOtherVideos('');
+    return Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => WatchTogetherScreen(pair: pair),
+      ),
+    );
+  }
+
+  @override
+  State<WatchTogetherScreen> createState() => _WatchTogetherScreenState();
+}
+
+/// Loads the two players, keeps them in step and draws the pair.
+class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
+  /// How loud the media's own sound is. Zero: the reaction's microphone
+  /// already recorded it, and two copies a moment apart would echo.
+  ///
+  /// ponytail: a constant, to be set by ear on staging; make it a mix the
+  /// viewer can change only if listeners ask for it.
+  static const double _mediaVolume = 0;
+
+  /// How far the media may drift from where it should be before it is moved.
+  static const Duration _driftAllowed = Duration(milliseconds: 150);
+
+  /// How often the two players are compared.
+  static const Duration _syncEvery = Duration(milliseconds: 250);
+
+  /// Lets both players run at once on Android, which otherwise pauses one of
+  /// two. iPhone needs nothing, and its audio settings, which the silent
+  /// recording depends on, are left alone.
+  static final VideoPlayerOptions? _together =
+      defaultTargetPlatform == TargetPlatform.android
+          ? VideoPlayerOptions(mixWithOthers: true)
+          : null;
+
+  late VideoPlayerController _reaction;
+  VideoPlayerController? _media;
+  PairTimeline? _timeline;
+  Timer? _sync;
+  ImageStream? _photoStream;
+  ImageStreamListener? _photoListener;
+
+  /// Width over height of the media; decides beside (tall) or above (wide).
+  double _mediaAspect = 9 / 16;
+  bool _failed = false;
+  bool _playing = false;
+  bool _ended = false;
+  bool _muted = false;
+  bool _comparing = false;
+
+  /// How much of the pair has played, 0 to 1.
+  final ValueNotifier<double> _progress = ValueNotifier(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _trackOpened();
+    _load();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!widget.pair.mediaIsVideo && _photoStream == null) _measurePhoto();
+  }
+
+  @override
+  void dispose() {
+    _sync?.cancel();
+    final listener = _photoListener;
+    if (listener != null) _photoStream?.removeListener(listener);
+    _reaction.dispose();
+    _media?.dispose();
+    _progress.dispose();
+    super.dispose();
+  }
+
+  /// Counts the opening (metadata only). Never affects the screen.
+  void _trackOpened() {
+    final pair = widget.pair;
+    try {
+      analytics.track(Events.watchTogetherOpened, {
+        Props.scope: pair.isGroup ? 'group' : 'private',
+        Props.mediaKind: pair.mediaIsVideo ? 'video' : 'image',
+        Props.viewerRole: pair.viewerIsReactor ? 'reactor' : 'sender',
+        Props.exactTiming: pair.offsetMs != null,
+      });
+    } catch (_) {}
+  }
+
+  /// Reads the photo's shape from the very image the chat already loaded.
+  void _measurePhoto() {
+    final stream = InboxCustomNetworkImage.providerOf(
+      context,
+      widget.pair.mediaUrl,
+    ).resolve(createLocalImageConfiguration(context));
+    final listener = ImageStreamListener((info, _) {
+      if (!mounted) return;
+      setState(() => _mediaAspect = info.image.width / info.image.height);
+    }, onError: (_, _) {});
+    _photoStream = stream;
+    _photoListener = listener;
+    stream.addListener(listener);
+  }
+
+  /// Opens both players, then starts the pair. A failure shows "try again".
+  Future<void> _load() async {
+    final pair = widget.pair;
+    _reaction = VideoPlayerController.networkUrl(
+      Uri.parse(pair.reactionUrl),
+      videoPlayerOptions: _together,
+    );
+    final media =
+        pair.mediaIsVideo
+            ? VideoPlayerController.networkUrl(
+              Uri.parse(pair.mediaUrl),
+              videoPlayerOptions: _together,
+            )
+            : null;
+    _media = media;
+    try {
+      await Future.wait([
+        _reaction.initialize(),
+        if (media != null) media.initialize(),
+      ]);
+    } catch (_) {
+      if (mounted) setState(() => _failed = true);
+      return;
+    } finally {
+      // On Android that option is one setting for the whole app, applied to
+      // every player made after it: put it back, or the chat's later videos
+      // would play over other apps' sound.
+      if (_together != null) {
+        await VideoPlayerPlatform.instance.setMixWithOthers(false);
+      }
+    }
+    if (!mounted) return;
+    _timeline = PairTimeline(
+      reaction: _reaction.value.duration,
+      media: media?.value.duration,
+      offsetMs: pair.offsetMs ?? 0,
+    );
+    if (media != null) _mediaAspect = media.value.aspectRatio;
+    await media?.setVolume(_mediaVolume);
+    await _restart();
+  }
+
+  /// Closes the players that failed and tries again.
+  Future<void> _retry() async {
+    await _reaction.dispose();
+    await _media?.dispose();
+    if (!mounted) return;
+    setState(() => _failed = false);
+    await _load();
+  }
+
+  /// Plays the pair from its first moment.
+  Future<void> _restart() async {
+    final timeline = _timeline;
+    if (timeline == null) return;
+    await _reaction.seekTo(timeline.reactionAt(Duration.zero));
+    await _media?.seekTo(timeline.mediaAt(Duration.zero));
+    if (!mounted) return;
+    _progress.value = 0;
+    setState(() => _ended = false);
+    await _play();
+  }
+
+  Future<void> _play() async {
+    final media = _media;
+    await Future.wait([_reaction.play(), if (media != null) media.play()]);
+    if (!mounted) return;
+    setState(() => _playing = true);
+    _sync ??= Timer.periodic(_syncEvery, (_) => _compare());
+  }
+
+  Future<void> _pause() async {
+    _sync?.cancel();
+    _sync = null;
+    final media = _media;
+    await Future.wait([_reaction.pause(), if (media != null) media.pause()]);
+    if (mounted) setState(() => _playing = false);
+  }
+
+  /// A tap on the pair: pause, carry on, or start over once it has ended.
+  void _onTapPair() {
+    if (_timeline == null) return;
+    if (_ended) {
+      unawaited(_restart());
+    } else if (_playing) {
+      unawaited(_pause());
+    } else {
+      unawaited(_play());
+    }
+  }
+
+  Future<void> _toggleMute() async {
+    setState(() => _muted = !_muted);
+    await _reaction.setVolume(_muted ? 0 : 1);
+  }
+
+  /// Keeps the media where [PairTimeline] says it should be for the
+  /// reaction's real position, and ends the pair when the reaction does.
+  ///
+  /// The reaction leads: it carries the sound, so it is never moved.
+  Future<void> _compare() async {
+    final timeline = _timeline;
+    if (timeline == null || _comparing || !_playing) return;
+    _comparing = true;
+    try {
+      final at = (await _reaction.position ?? Duration.zero) - timeline.lead;
+      if (!mounted || !_playing) return;
+      final total = timeline.length.inMilliseconds;
+      _progress.value =
+          total <= 0 ? 1 : (at.inMilliseconds / total).clamp(0.0, 1.0);
+      if (at >= timeline.length || _reaction.value.isCompleted) {
+        await _pause();
+        if (mounted) setState(() => _ended = true);
+        return;
+      }
+      await _alignMedia(timeline, at);
+    } catch (_) {
+      // A player closed under us (the screen is going away): nothing to do.
+    } finally {
+      _comparing = false;
+    }
+  }
+
+  /// Moves the media video to its place at moment [at] of the pair if it has
+  /// drifted, and stops it on its last picture once it has run out.
+  Future<void> _alignMedia(PairTimeline timeline, Duration at) async {
+    final media = _media;
+    if (media == null) return;
+    if (timeline.mediaEndedAt(at)) {
+      if (media.value.isPlaying) await media.pause();
+      return;
+    }
+    final should = timeline.mediaAt(at);
+    final actual = await media.position ?? should;
+    if ((actual - should).abs() > _driftAllowed) await media.seekTo(should);
+    if (!media.value.isPlaying && _playing) await media.play();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildTopBar(),
+            Expanded(child: Center(child: _buildBody())),
+            _buildProgress(),
+            SizedBox(height: 24.h),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Close on the left, sound on the right.
+  Widget _buildTopBar() {
+    return Row(
+      children: [
+        IconButton(
+          key: const Key('watch-together-close'),
+          tooltip: 'Close',
+          onPressed: () => Navigator.of(context).maybePop(),
+          icon: const Icon(Icons.close_rounded, color: Colors.white),
+        ),
+        const Spacer(),
+        IconButton(
+          key: const Key('watch-together-sound'),
+          tooltip: _muted ? 'Sound on' : 'Sound off',
+          onPressed: _timeline == null ? null : _toggleMute,
+          icon: Icon(
+            _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            color: Colors.white,
+          ),
+        ),
+      ],
+    );
+  }
+
+  /// The pair, a spinner while it loads, or "try again" when it could not.
+  Widget _buildBody() {
+    if (_failed) return _buildFailed();
+    if (_timeline == null) {
+      return const CircularProgressIndicator(color: Colors.white);
+    }
+    return GestureDetector(
+      key: const Key('watch-together-pair'),
+      behavior: HitTestBehavior.opaque,
+      onTap: _onTapPair,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          _mediaAspect > 1 ? _buildWide() : _buildTall(),
+          if (!_playing)
+            Icon(
+              _ended ? Icons.replay_rounded : Icons.play_arrow_rounded,
+              key: const Key('watch-together-paused'),
+              size: 64.sp,
+              color: Colors.white,
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildFailed() {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 12.h,
+      children: [
+        Text(
+          "Couldn't play this.",
+          style: TextStyle(color: Colors.white, fontSize: 16.sp),
+        ),
+        TextButton(
+          key: const Key('watch-together-retry'),
+          onPressed: _retry,
+          child: const Text('Try again'),
+        ),
+      ],
+    );
+  }
+
+  /// Tall media: the two halves side by side, each a tall 9:16 pane.
+  Widget _buildTall() {
+    return AspectRatio(
+      key: const Key('watch-together-tall'),
+      aspectRatio: 9 / 8,
+      child: Row(
+        spacing: 2,
+        children: [
+          Expanded(child: _buildMediaPane()),
+          Expanded(child: _buildReactionPane()),
+        ],
+      ),
+    );
+  }
+
+  /// Wide media: the media in its own shape on top, the face below it.
+  Widget _buildWide() {
+    return Column(
+      key: const Key('watch-together-wide'),
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2,
+      children: [
+        Flexible(
+          child: AspectRatio(
+            aspectRatio: _mediaAspect.clamp(1.0, 16 / 9),
+            child: _buildMediaPane(),
+          ),
+        ),
+        Flexible(
+          child: AspectRatio(aspectRatio: 4 / 3, child: _buildReactionPane()),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMediaPane() {
+    final media = _media;
+    return _Pane(
+      key: const Key('watch-together-media'),
+      label: widget.pair.mediaLabel,
+      child:
+          media == null
+              ? InboxCustomNetworkImage(
+                urls: widget.pair.mediaUrl,
+                fit: BoxFit.cover,
+              )
+              : _CoverVideo(controller: media),
+    );
+  }
+
+  Widget _buildReactionPane() {
+    return _Pane(
+      key: const Key('watch-together-reaction'),
+      label: widget.pair.reactionLabel,
+      child: _CoverVideo(controller: _reaction),
+    );
+  }
+
+  /// One thin bar for both halves, in the brand colour.
+  Widget _buildProgress() {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _progress,
+        builder:
+            (context, value, _) => LinearProgressIndicator(
+              key: const Key('watch-together-progress'),
+              value: value,
+              minHeight: 3,
+              borderRadius: BorderRadius.circular(2),
+              backgroundColor: Colors.white24,
+              color: context.reacti.brandFill,
+            ),
+      ),
+    );
+  }
+}
+
+/// One half of the pair: [child] clipped to the pane, with a small [label]
+/// in its top corner when there is one.
+class _Pane extends StatelessWidget {
+  const _Pane({super.key, required this.child, this.label});
+
+  /// What fills the pane.
+  final Widget child;
+
+  /// Short text over the top-left corner; null shows none.
+  final String? label;
+
+  @override
+  Widget build(BuildContext context) {
+    final text = label;
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          child,
+          if (text != null && text.isNotEmpty)
+            Positioned(
+              left: 6.w,
+              top: 6.h,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: Colors.black54,
+                  borderRadius: BorderRadius.circular(10.r),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                  child: Text(
+                    text,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: 12.sp,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// A video that fills its pane, cropped at the edges rather than squeezed.
+class _CoverVideo extends StatelessWidget {
+  const _CoverVideo({required this.controller});
+
+  /// The player to draw; already initialized.
+  final VideoPlayerController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final size = controller.value.size;
+    return FittedBox(
+      fit: BoxFit.cover,
+      clipBehavior: Clip.hardEdge,
+      child: SizedBox(
+        width: size.width,
+        height: size.height,
+        child: VideoPlayer(controller),
+      ),
+    );
+  }
+}

@@ -38,6 +38,7 @@ class _StubSendMessageRx extends SendMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     for (final (sent, total) in progressReports) {
       onSendProgress?.call(sent, total);

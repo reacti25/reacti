@@ -128,6 +128,7 @@ allowlist for every event.
 | `reactionRecorded` | `reaction_recorded` | `scope`, `record_ms` (int), `record_start_delay_ms` (int; asked-to-record until actually recording, absent when the camera never started), `record_trigger_reason` (enum: `painted`\|`timeout`\|`immediate`), `result` (`success`\|`failure`), `failure_reason` (enum: `camera_unavailable`\|`permission_denied`\|`init_error`\|`recording_error`\|`null_clip`\|`other`; only on failure) |
 | `reactionSent` | `reaction_sent` | `scope`, `upload_ms` (int), `size_bucket`, `result`, `failure_reason` (send-failure enum; only on failure), `error_type` (as on `message_sent`) |
 | `reactionViewed` | `reaction_viewed` | `scope` |
+| `watchTogetherOpened` | `watch_together_opened` | `scope`, `media_kind`, `viewer_role` (`sender`/`reactor`), `exact_timing` |
 | `markViewedToReaction` | `mark_viewed_to_reaction` | `scope`, `elapsed_ms` (int, mark-viewed→reaction uploaded) |
 | `markViewedResult` | `mark_viewed_result` | `scope`, `result` (`success`\|`failure`), `failure_reason` (send-failure enum: `unauthorized`\|`http_4xx`\|`http_5xx`\|`timeout`\|`network`\|`unknown`; only on failure) — emitted from the view-inbox/view-group rx layer so a failed mark-viewed (which silently aborts the reaction flow) is observable |
 | `reactionSendSkipped` | `reaction_send_skipped` | `scope`, `reason` (`missing_user_id`\|`missing_group_id`\|`null_message_id`) — the media opened but the reaction send hit an early-return |

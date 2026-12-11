@@ -161,4 +161,37 @@ void main() {
     expect(find.text('Your reaction'), findsOneWidget);
     expect(find.byKey(const Key('watched-dot')), findsOneWidget);
   });
+
+  testWidgets('"Watch together" shows only when there is a pair to open, and '
+      'opens it', (tester) async {
+    await pumpInApp(
+      tester,
+      const ReturnedReactionBubble(
+        name: 'Maya',
+        subtitle: '18:41',
+        video: clip,
+      ),
+    );
+    expect(find.byKey(const Key('reaction-watch-together')), findsNothing);
+
+    var opened = 0;
+    await pumpInApp(
+      tester,
+      ReturnedReactionBubble(
+        name: 'Maya',
+        subtitle: '18:41',
+        video: clip,
+        onWatchTogether: () => opened++,
+      ),
+    );
+    expect(find.text('Watch together'), findsOneWidget);
+
+    // The bubble is taller than the test viewport: bring the button in.
+    await tester.ensureVisible(
+      find.byKey(const Key('reaction-watch-together')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('reaction-watch-together')));
+    expect(opened, 1);
+  });
 }

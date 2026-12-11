@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Debug builds only: this file lives in src/debug, so it is never part of a
+  staging or store build.
+
+  The testing lab runs a throwaway server on the phone's own loopback address
+  over plain http. Dart's own requests reach it, but Android refuses plain
+  http to the video player, so no network video could play in the lab (the
+  chat's, or "watch together"). This allows plain http to the loopback address
+  and nothing else. Certificate checks are not changed anywhere.
+-->
+<network-security-config>
+    <domain-config cleartextTrafficPermitted="true">
+        <domain includeSubdomains="false">127.0.0.1</domain>
+        <domain includeSubdomains="false">localhost</domain>
+    </domain-config>
+</network-security-config>
