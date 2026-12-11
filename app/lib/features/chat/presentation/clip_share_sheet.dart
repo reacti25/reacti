@@ -273,19 +273,10 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
         SizedBox(height: 16.h),
         Text('Making your clip', style: _titleStyle(colors)),
         SizedBox(height: 4.h),
-        Text(
-          'The two of them, side by side',
-          style: TextStyle(fontSize: 14.sp, color: colors.textSecondary),
-        ),
-        SizedBox(height: 12.h),
-        FilledButton(
+        TextButton(
           key: const Key('clip-share-cancel'),
           onPressed: () => Navigator.of(context).pop(),
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.surfaceVariant,
-            foregroundColor: colors.textPrimary,
-            shape: const StadiumBorder(),
-          ),
+          style: TextButton.styleFrom(foregroundColor: colors.textSecondary),
           child: const Text('Cancel'),
         ),
       ],
@@ -348,26 +339,23 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
               ),
             ],
           ),
-          Material(
-            color: colors.surfaceVariant,
-            borderRadius: BorderRadius.circular(18.r),
-            clipBehavior: Clip.antiAlias,
-            child: SwitchListTile(
-              key: const Key('clip-share-invite'),
-              value: _inviteOn,
-              onChanged: _setInviteOn,
-              title: Text(
-                'Add my invite link',
-                style: TextStyle(
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w600,
-                  color: colors.textPrimary,
-                ),
+          SwitchListTile(
+            key: const Key('clip-share-invite'),
+            value: _inviteOn,
+            onChanged: _setInviteOn,
+            dense: true,
+            contentPadding: EdgeInsets.symmetric(horizontal: 8.w),
+            title: Text(
+              'Add my invite link',
+              style: TextStyle(
+                fontSize: 14.sp,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
               ),
-              subtitle: Text(
-                'When you share, friends who join from it are connected to you',
-                style: TextStyle(fontSize: 13.sp, color: colors.textSecondary),
-              ),
+            ),
+            subtitle: Text(
+              'Friends who join from it are connected to you',
+              style: TextStyle(fontSize: 12.sp, color: colors.textSecondary),
             ),
           ),
         ],

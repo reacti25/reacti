@@ -7,12 +7,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/chat/logic/clip_recipe.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/watch_together_screen.dart';
 import 'package:reacti_app/helpers/clip_maker.dart';
-import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/feature_flags.dart';
 import 'package:reacti_app/helpers/video_controller_cache.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -81,10 +79,40 @@ class _SizedVideoPlatform extends FakeVideoPlayerPlatform {
   );
 }
 
+/// Tall videos that can be told they reached their end, and that remember
+/// every "play" and every move.
+class _EndingVideoPlatform extends _SizedVideoPlatform {
+  _EndingVideoPlatform() : super(const Size(9, 16));
+
+  final _events = StreamController<VideoEvent>.broadcast();
+
+  /// How many times a player was told to play.
+  int plays = 0;
+
+  /// Every position a player was moved to, in order.
+  final List<Duration> seeks = [];
+
+  /// Tells the players their video has ended.
+  void end() => _events.add(VideoEvent(eventType: VideoEventType.completed));
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) async* {
+    yield* super.videoEventsFor(playerId);
+    yield* _events.stream;
+  }
+
+  @override
+  Future<void> play(int playerId) async => plays++;
+
+  @override
+  Future<void> seekTo(int playerId, Duration position) async =>
+      seeks.add(position);
+}
+
 const _media = 'https://example.invalid/uploads/chat/video.mp4';
 const _reaction = 'https://example.invalid/uploads/chat/reaction.mp4';
 
-/// The original of a reaction: a video I (user 5) sent, open to the viewer.
+/// The original of a reaction: a video, open to the viewer.
 ReplyTo _original({
   dynamic file = _media,
   String? mediaType = 'video',
@@ -108,6 +136,7 @@ WatchTogetherPair? _pairFor({
   bool isLocal = false,
   bool mine = false,
   bool sealed = false,
+  bool isGroup = false,
 }) => WatchTogetherPair.forReaction(
   original: identical(original, const Object()) ? _original() : original,
   messageType: messageType,
@@ -118,6 +147,7 @@ WatchTogetherPair? _pairFor({
   isLocal: isLocal,
   mine: mine,
   sealed: sealed,
+  isGroup: isGroup,
   reactorName: 'Maya',
 );
 
@@ -142,7 +172,6 @@ void main() {
 
   setUp(() async {
     await initTestGetStorage();
-    await appData.write(kKeyUserId, 5);
     FeatureFlags.debugInstance = FeatureFlags.withSource(_FlagSource(true));
     realPlatform = installFakeVideoPlayerPlatform();
   });
@@ -160,12 +189,11 @@ void main() {
       expect(pair.mediaIsVideo, isTrue);
       expect(pair.reactionUrl, _reaction);
       expect(pair.reactionLabel, 'Maya');
-      expect(pair.mediaLabel, 'You sent');
       expect(pair.offsetMs, -300);
       expect(pair.viewerIsReactor, isFalse);
     });
 
-    test('my own reaction is labelled "You", and the media has no label', () {
+    test('my own reaction is labelled "You"', () {
       final pair =
           WatchTogetherPair.forReaction(
             original: ReplyTo(
@@ -184,7 +212,6 @@ void main() {
           )!;
 
       expect(pair.reactionLabel, 'You');
-      expect(pair.mediaLabel, isNull);
       expect(pair.mediaIsVideo, isFalse);
       expect(pair.viewerIsReactor, isTrue);
     });
@@ -214,9 +241,12 @@ void main() {
   });
 
   group('WatchTogetherScreen', () {
-    testWidgets('tall media sits beside the face, each half labelled', (
-      tester,
-    ) async {
+    testWidgets('tall media sits beside the face, both taller than 9:16, '
+        'with no names in a private chat', (tester) async {
+      // A phone's shape: the test window is wider than tall otherwise.
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
       VideoPlayerPlatform.instance = _SizedVideoPlatform(const Size(9, 16));
 
       await _open(tester, _pairFor()!);
@@ -231,10 +261,74 @@ void main() {
       );
       expect(media.dx, lessThan(face.dx));
       expect(media.dy, face.dy);
-      expect(find.text('You sent'), findsOneWidget);
-      expect(find.text('Maya'), findsOneWidget);
+      final half = tester.getSize(
+        find.byKey(const Key('watch-together-media')),
+      );
+      expect(half.height / half.width, greaterThan(16 / 9));
+      expect(find.text('Maya'), findsNothing);
 
       await _close(tester);
+    });
+
+    testWidgets("in a group, someone else's face carries their name", (
+      tester,
+    ) async {
+      await _open(tester, _pairFor(isGroup: true)!);
+      expect(find.text('Maya'), findsOneWidget);
+      await _close(tester);
+
+      await _open(tester, _pairFor(isGroup: true, mine: true)!);
+      expect(find.text('You'), findsNothing);
+      await _close(tester);
+    });
+
+    testWidgets('the pair starts over when the reaction ends', (tester) async {
+      final platform = _EndingVideoPlatform();
+      VideoPlayerPlatform.instance = platform;
+      await _open(tester, _pairFor()!);
+      final playsBefore = platform.plays;
+      platform.seeks.clear();
+
+      platform.end();
+      await tester.pump();
+      // The screen compares the players a few times a second.
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.pump();
+
+      expect(platform.seeks.last, Duration.zero);
+      expect(platform.plays, greaterThan(playsBefore));
+      expect(find.byKey(const Key('watch-together-paused')), findsNothing);
+
+      await _close(tester);
+    });
+
+    testWidgets('a flick down closes the screen', (tester) async {
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder:
+              (_, _) => MaterialApp(
+                home: Builder(
+                  builder:
+                      (context) => TextButton(
+                        onPressed:
+                            () =>
+                                WatchTogetherScreen.open(context, _pairFor()!),
+                        child: const Text('open'),
+                      ),
+                ),
+              ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      final pair = find.byKey(const Key('watch-together-pair'));
+      expect(pair, findsOneWidget);
+
+      await tester.fling(pair, const Offset(0, 300), 1000);
+      await tester.pumpAndSettle();
+
+      expect(pair, findsNothing);
     });
 
     testWidgets('on Android both players may run at once, and the app-wide '
@@ -356,8 +450,14 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
 
       expect(find.text('Making your clip'), findsOneWidget);
-      // Sharing pauses the pair behind the sheet.
+      // Sharing pauses the pair behind the sheet...
       expect(find.byKey(const Key('watch-together-paused')), findsOneWidget);
+
+      // ...and it carries on once the sheet is closed.
+      await tester.tap(find.byKey(const Key('clip-share-cancel')));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const Key('watch-together-paused')), findsNothing);
 
       await _close(tester);
     });
