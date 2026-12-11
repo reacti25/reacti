@@ -9,6 +9,7 @@ import '../../../helpers/clip_maker.dart';
 import '../../../helpers/di.dart';
 import '../../../helpers/toast.dart';
 import '../../../networks/api_access.dart';
+import '../../../theme/app_theme.dart';
 import '../../invite/data/invite_service.dart';
 import '../logic/clip_recipe.dart';
 import 'forward_picker_screen.dart';
@@ -231,23 +232,53 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
     );
   }
 
-  /// The ring while the clip is made, with a way out.
+  /// The ring while the clip is made, with how far it is and a way out.
   Widget _buildMaking() {
+    final colors = context.reacti;
     return Column(
       mainAxisSize: MainAxisSize.min,
-      spacing: 16.h,
       children: [
         ValueListenableBuilder<double>(
           valueListenable: _progress,
           builder:
-              (context, value, _) => CircularProgressIndicator(
-                key: const Key('clip-share-progress'),
-                // Nothing measured yet (downloading): spin, do not sit at 0.
-                value: value > 0 ? value : null,
+              (context, value, _) => SizedBox.square(
+                dimension: 76.r,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    CircularProgressIndicator(
+                      key: const Key('clip-share-progress'),
+                      // Nothing measured yet (downloading): spin, do not
+                      // sit at 0.
+                      value: value > 0 ? value : null,
+                      strokeWidth: 6,
+                      strokeCap: StrokeCap.round,
+                      backgroundColor: colors.surfaceVariant,
+                    ),
+                    if (value > 0)
+                      Center(
+                        child: Text(
+                          '${(value * 100).round()}%',
+                          style: TextStyle(
+                            fontSize: 16.sp,
+                            fontWeight: FontWeight.w700,
+                            color: colors.textPrimary,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
               ),
         ),
-        const Text('Making your clip'),
-        TextButton(
+        SizedBox(height: 16.h),
+        Text('Making your clip', style: _titleStyle(colors)),
+        SizedBox(height: 4.h),
+        Text(
+          'The two of them, side by side',
+          style: TextStyle(fontSize: 14.sp, color: colors.textSecondary),
+        ),
+        SizedBox(height: 12.h),
+        FilledButton.tonal(
           key: const Key('clip-share-cancel'),
           onPressed: () => Navigator.of(context).pop(),
           child: const Text('Cancel'),
@@ -271,42 +302,134 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
     );
   }
 
-  /// The three places the clip can go, and the invite line's switch.
+  /// The three places the clip can go, side by side, and the invite line's
+  /// switch.
   Widget _buildChoices() {
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        ListTile(
-          key: const Key('clip-share-reacti'),
-          leading: const Icon(Icons.send_rounded),
-          title: const Text('Send in Reacti'),
-          subtitle: const Text('To a friend or a group, as a new video'),
-          onTap: _sendInReacti,
-        ),
-        ListTile(
-          key: const Key('clip-share-system'),
-          leading: const Icon(Icons.ios_share_rounded),
-          title: const Text('Share'),
-          subtitle: const Text('WhatsApp, Instagram and more'),
-          onTap: _shareOut,
-        ),
-        ListTile(
-          key: const Key('clip-share-save'),
-          leading: const Icon(Icons.download_rounded),
-          title: const Text('Save to Photos'),
-          onTap: _save,
-        ),
-        const Divider(),
-        SwitchListTile(
-          key: const Key('clip-share-invite'),
-          value: _inviteOn,
-          onChanged: _setInviteOn,
-          title: const Text('Add my invite link'),
-          subtitle: const Text(
-            'When you share, friends who join from it are connected to you',
+    final colors = context.reacti;
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 16.w),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 18.h,
+        children: [
+          Text('Your clip is ready', style: _titleStyle(colors)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _ShareChoice(
+                  key: const Key('clip-share-reacti'),
+                  icon: Icons.send_rounded,
+                  label: 'Send in Reacti',
+                  primary: true,
+                  onTap: _sendInReacti,
+                ),
+              ),
+              Expanded(
+                child: _ShareChoice(
+                  key: const Key('clip-share-system'),
+                  icon: Icons.ios_share_rounded,
+                  label: 'Share',
+                  onTap: _shareOut,
+                ),
+              ),
+              Expanded(
+                child: _ShareChoice(
+                  key: const Key('clip-share-save'),
+                  icon: Icons.download_rounded,
+                  label: 'Save to Photos',
+                  onTap: _save,
+                ),
+              ),
+            ],
           ),
+          Material(
+            color: colors.surfaceVariant,
+            borderRadius: BorderRadius.circular(18.r),
+            clipBehavior: Clip.antiAlias,
+            child: SwitchListTile(
+              key: const Key('clip-share-invite'),
+              value: _inviteOn,
+              onChanged: _setInviteOn,
+              title: const Text('Add my invite link'),
+              subtitle: const Text(
+                'When you share, friends who join from it are connected to you',
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  TextStyle _titleStyle(ReactiColors colors) => TextStyle(
+    fontSize: 18.sp,
+    fontWeight: FontWeight.w700,
+    color: colors.textPrimary,
+  );
+}
+
+/// One place the clip can go: a round icon with its name under it. The
+/// [primary] one is filled with the brand colour.
+class _ShareChoice extends StatelessWidget {
+  const _ShareChoice({
+    super.key,
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.primary = false,
+  });
+
+  /// The picture in the circle.
+  final IconData icon;
+
+  /// The name under the circle.
+  final String label;
+
+  /// Runs the choice.
+  final VoidCallback onTap;
+
+  /// Whether this is the choice to stand out.
+  final bool primary;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.reacti;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16.r),
+      child: Padding(
+        padding: EdgeInsets.symmetric(vertical: 6.h),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 8.h,
+          children: [
+            DecoratedBox(
+              decoration: BoxDecoration(
+                color: primary ? colors.brandFill : colors.surfaceVariant,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(18.r),
+                child: Icon(
+                  icon,
+                  size: 24.sp,
+                  color: primary ? colors.onBrandFill : colors.iconPrimary,
+                ),
+              ),
+            ),
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 13.sp,
+                fontWeight: FontWeight.w600,
+                color: colors.textPrimary,
+              ),
+            ),
+          ],
         ),
-      ],
+      ),
     );
   }
 }

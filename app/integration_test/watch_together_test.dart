@@ -131,6 +131,11 @@ void main() {
       tester: tester,
     );
 
+    // A picture of the screen for a person to look at
+    // (watch_together-pair.png in the lab's files).
+    askHost('screenshot pair');
+    await _draw(tester, 3);
+
     // Watching it here is watching it: bravo's "watched" mark fills.
     await waitFor(
       () async => (await bravo.conversation(alpha.id)).any(
@@ -148,6 +153,14 @@ void main() {
     await tester.tap(find.byKey(const Key('watch-together-close')));
     await letPopupsFinish(tester);
   });
+}
+
+/// Draws frames for [seconds]. The lab draws a frame only when pumped, so
+/// this is what keeps the screen alive while the host takes a picture.
+Future<void> _draw(WidgetTester tester, int seconds) async {
+  for (var i = 0; i < seconds * 10; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
 }
 
 /// From "Watch together": makes the clip of the pair on screen and sends it
@@ -176,6 +189,9 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
     timeout: const Duration(minutes: 4),
   );
   await tester.pump(const Duration(seconds: 1));
+  // The sheet's three choices, for a person to look at.
+  askHost('screenshot share-sheet');
+  await _draw(tester, 3);
   await tester.tap(sendInReacti);
 
   final group = find.widgetWithText(CheckboxListTile, smokeGroupName);
@@ -256,18 +272,11 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   );
   await arrived.setVolume(0);
   await arrived.play();
-  // The lab draws a frame only when pumped: step through the screen's
-  // slide-in and a moment of the clip, and keep drawing while the host
-  // takes its picture.
-  Future<void> draw(int seconds) async {
-    for (var i = 0; i < seconds * 10; i++) {
-      await tester.pump(const Duration(milliseconds: 100));
-    }
-  }
-
-  await draw(2);
+  // Step through the screen's slide-in and a moment of the clip, and keep
+  // drawing while the host takes its picture.
+  await _draw(tester, 2);
   askHost('screenshot shared-clip');
-  await draw(4);
+  await _draw(tester, 4);
   navigator.pop();
   await tester.pump(const Duration(seconds: 1));
 
