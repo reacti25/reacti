@@ -24,6 +24,7 @@ import 'package:video_player/video_player.dart';
 
 import 'support/app_session.dart';
 import 'support/e2e_api.dart';
+import 'support/host.dart';
 import 'support/wait.dart';
 
 /// A real video from the app's own assets, for both the media and the
@@ -207,8 +208,36 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
     reason: 'clip ${arrived.value.duration}, expected about $expected',
   );
 
-  // Back from the "choose who" screen the sheet is still up: close it.
+  // Back from the "choose who" screen the sheet is still up.
   await pumpUntilFound(tester, sendInReacti);
-  Navigator.of(tester.element(sendInReacti)).pop();
+  final navigator = Navigator.of(tester.element(sendInReacti));
+
+  // Nothing above can tell whether the two halves sit where they should, or
+  // which way up: the lab keeps a picture of the arrived clip playing, for a
+  // person to look at (watch_together-shared-clip.png in the lab's files).
+  navigator.push(
+    MaterialPageRoute<void>(
+      builder:
+          (_) => ColoredBox(
+            color: Colors.black,
+            child: Center(
+              child: AspectRatio(
+                aspectRatio: arrived.value.aspectRatio,
+                child: VideoPlayer(arrived),
+              ),
+            ),
+          ),
+    ),
+  );
+  await arrived.setVolume(0);
+  await arrived.play();
+  await tester.pump(const Duration(seconds: 2));
+  askHost('screenshot shared-clip');
+  await tester.pump(const Duration(seconds: 3));
+  navigator.pop();
+  await tester.pump(const Duration(seconds: 1));
+
+  // Close the sheet.
+  navigator.pop();
   await tester.pump(const Duration(seconds: 1));
 }
