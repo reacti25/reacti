@@ -272,7 +272,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                       .getInboxMessage(id: data!.id!)
                                       .waitingForSuccess()
                                       .then((success) {
-                                        NavigationService.navigateToWithArgs(
+                                        NavigationService.openChat(
                                           Routes.inboxRoute,
                                           {
                                             'id': data.id,

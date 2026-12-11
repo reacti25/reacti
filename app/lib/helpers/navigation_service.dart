@@ -32,6 +32,22 @@ final class NavigationService {
     Map<String, dynamic>? map,
   ) => navigatorKey.currentState!.pushNamed(routeName, arguments: map);
 
+  /// Opens a chat ([routeName] with [map]) straight above the home screen:
+  /// every screen in between is closed first, so Back from a chat always
+  /// lands on the home screen, as in WhatsApp.
+  ///
+  /// A chat used to be put on top of whatever was open (another chat, a
+  /// profile, search, the same chat again from its own notification), and
+  /// Back then walked through all of it.
+  static Future<dynamic> openChat(
+    String routeName,
+    Map<String, dynamic>? map,
+  ) => navigatorKey.currentState!.pushNamedAndRemoveUntil(
+    routeName,
+    (Route<dynamic> route) => route.isFirst,
+    arguments: map,
+  );
+
   /// Pops the current route off the navigator stack.
   static get goBack => navigatorKey.currentState!.pop();
 
