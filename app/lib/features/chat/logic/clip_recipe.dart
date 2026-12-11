@@ -2,8 +2,9 @@
 // reaction to it, laid out as "watch together" shows them.
 //
 // Written once here and handed to each phone's own video tool (iPhone:
-// ios/Runner/ClipMaker.swift), so the clip looks the same on both and its
-// timing is the screen's ([PairTimeline]).
+// ios/Runner/ClipMaker.swift, Android: ClipMaker.kt beside MainActivity.kt),
+// so the clip looks the same on both and its timing is the screen's
+// ([PairTimeline]).
 //
 // Plan: docs/PLAN-watch-together-2026-12-10.md, step 2.1.
 

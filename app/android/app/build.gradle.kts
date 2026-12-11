@@ -97,5 +97,12 @@ dependencies {
     // (camera_android_camerax build.gradle), so the plugin's version still wins.
     implementation("androidx.camera:camera-core:1.5.3")
     implementation("androidx.camera:camera-video:1.5.3")
+    // Google's own video tools, for ClipMaker.kt (the shared clip of a media
+    // beside its reaction). Keep the version the same as the Media3 that
+    // video_player_android already ships (exoplayerVersion in its
+    // build.gradle.kts): Media3's parts must all be one version.
+    implementation("androidx.media3:media3-transformer:1.9.2")
+    implementation("androidx.media3:media3-effect:1.9.2")
+    implementation("androidx.media3:media3-common:1.9.2")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

@@ -33,6 +33,12 @@ class _FlagSource implements FlagSource {
   Future<void> reload(Iterable<String> keys) async {}
 }
 
+/// A clip maker on a phone that cannot make clips.
+class _NoClipMaker extends ClipMaker {
+  @override
+  bool get available => false;
+}
+
 /// A clip maker that can make clips here and never finishes one.
 class _WaitingClipMaker extends ClipMaker {
   @override
@@ -335,13 +341,14 @@ void main() {
 
     testWidgets('Share shows only where clips can be made, and opens the '
         'share sheet', (tester) async {
+      final real = clipMaker;
+      addTearDown(() => clipMaker = real);
+      clipMaker = _NoClipMaker();
       await _open(tester, _pairFor()!);
       expect(find.byKey(const Key('watch-together-share')), findsNothing);
       await _close(tester);
 
-      final real = clipMaker;
       clipMaker = _WaitingClipMaker();
-      addTearDown(() => clipMaker = real);
       await _open(tester, _pairFor()!);
 
       await tester.tap(find.byKey(const Key('watch-together-share')));

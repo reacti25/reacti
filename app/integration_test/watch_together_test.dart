@@ -7,8 +7,8 @@
 // simulator too, which has no camera. That a real recording carries its
 // timing number is checked in patent_loop_test.dart.
 //
-// On iPhone the journey goes on to Share: the clip is made on the device and
-// sent into the smoke group, where it must arrive as a normal tall video.
+// The journey goes on to Share: the clip is made on the device and sent into
+// the smoke group, where it must arrive as a normal tall video.
 //
 // Driven by the testing lab (.github/workflows/testing-lab.yml). Plan:
 // docs/PLAN-watch-together-2026-12-10.md, step 1.
@@ -18,7 +18,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
-import 'package:reacti_app/helpers/clip_maker.dart';
 import 'package:reacti_app/main.dart' as app;
 import 'package:reacti_app/networks/endpoints.dart' as endpoints;
 import 'package:video_player/video_player.dart';
@@ -126,9 +125,8 @@ void main() {
       tester: tester,
     );
 
-    // Sharing the pair as one clip. iPhone only until the Android clip maker
-    // exists (plan step 2b); elsewhere there is no Share button.
-    if (clipMaker.available) await shareClipToGroup(tester, alpha);
+    // Sharing the pair as one clip, made by the phone's own video tools.
+    await shareClipToGroup(tester, alpha);
 
     await tester.tap(find.byKey(const Key('watch-together-close')));
     await letPopupsFinish(tester);
@@ -197,7 +195,11 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   );
   addTearDown(arrived.dispose);
   await arrived.initialize();
-  expect(arrived.value.size, const Size(720, 1280));
+  // Sides, not width and height: Android writes a tall video lying on its
+  // side with a "turn me" note, and players differ in which way they report
+  // that. Any player shows it upright.
+  expect(arrived.value.size.shortestSide, 720);
+  expect(arrived.value.size.longestSide, 1280);
   final expected = reaction.value.duration - const Duration(milliseconds: 200);
   expect(
     (arrived.value.duration - expected).inMilliseconds.abs(),

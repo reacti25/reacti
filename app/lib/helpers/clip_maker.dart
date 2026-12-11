@@ -23,8 +23,9 @@ class ClipFailure implements Exception {
 /// it, side by side and in step.
 ///
 /// The phone's own video tools do the work (iPhone: `ClipMaker.swift`,
-/// Apple's AVFoundation) following a [ClipRecipe]. A finished clip is kept on
-/// the phone under its key, so sharing the same moment again is instant.
+/// Apple's AVFoundation; Android: `ClipMaker.kt`, Google's Media3) following
+/// a [ClipRecipe]. A finished clip is kept on the phone under its key, so
+/// sharing the same moment again is instant.
 ///
 /// ponytail: kept clips live in the phone's cache folder and are removed by
 /// the phone when it needs space, not when their message is deleted (after
@@ -33,9 +34,11 @@ class ClipFailure implements Exception {
 class ClipMaker {
   static const _channel = MethodChannel('reacti/clip_maker');
 
-  /// Whether this phone can make clips. iPhone only until the Android clip
-  /// maker exists (plan step 2b); the Share button is hidden elsewhere.
-  bool get available => defaultTargetPlatform == TargetPlatform.iOS;
+  /// Whether this phone can make clips: iPhone and Android. The Share button
+  /// is hidden anywhere else.
+  bool get available =>
+      defaultTargetPlatform == TargetPlatform.iOS ||
+      defaultTargetPlatform == TargetPlatform.android;
 
   /// Makes the clip and returns the path of the finished mp4.
   ///
@@ -79,8 +82,10 @@ class ClipMaker {
   /// [ClipFailure].
   Future<void> cancel() => _channel.invokeMethod<void>('cancel');
 
-  /// Adds the clip at [path] to the phone's Photos. The phone asks once for
-  /// permission to add; false when that was refused or the save failed.
+  /// Adds the clip at [path] to the phone's Photos (on Android the gallery's
+  /// Movies/Reacti folder). iPhone asks once for permission to add; Android
+  /// asks only on version 9 and older. False when that was refused or the
+  /// save failed.
   Future<bool> saveToPhotos(String path) async {
     try {
       return await _channel.invokeMethod<bool>('saveToPhotos', path) ?? false;
