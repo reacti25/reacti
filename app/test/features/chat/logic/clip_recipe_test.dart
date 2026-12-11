@@ -23,13 +23,13 @@ bool _inside(Rect inner, Rect outer) =>
     inner.bottom <= outer.bottom;
 
 void main() {
-  test('tall media sits beside the face, two equal 9:16 halves', () {
+  test('tall media sits beside the face, two equal halves', () {
     final recipe = ClipRecipe(mediaAspect: 9 / 16, timeline: _timeline);
 
-    expect(recipe.media, const Rect.fromLTWH(0, 288, 359, 640));
-    expect(recipe.reaction, const Rect.fromLTWH(361, 288, 359, 640));
+    expect(recipe.media, const Rect.fromLTWH(0, 183, 359, 851));
+    expect(recipe.reaction, const Rect.fromLTWH(361, 183, 359, 851));
     // The mark is right under the pair, across the picture.
-    expect(recipe.mark, const Rect.fromLTWH(0, 928, 720, 64));
+    expect(recipe.mark, const Rect.fromLTWH(0, 1034, 720, 64));
   });
 
   test('a square photo counts as tall', () {
@@ -42,8 +42,8 @@ void main() {
   test('wide media sits above the face, both across the picture', () {
     final recipe = ClipRecipe(mediaAspect: 16 / 9, timeline: _timeline);
 
-    expect(recipe.media, const Rect.fromLTWH(0, 135, 720, 405));
-    expect(recipe.reaction, const Rect.fromLTWH(0, 542, 720, 540));
+    expect(recipe.media, const Rect.fromLTWH(0, 120, 720, 405));
+    expect(recipe.reaction, const Rect.fromLTWH(0, 527, 720, 569));
     expect(recipe.mark.top, recipe.reaction.bottom);
   });
 
@@ -56,6 +56,9 @@ void main() {
       }
       expect(recipe.media.overlaps(recipe.reaction), isFalse);
       expect(recipe.mark.overlaps(recipe.reaction), isFalse);
+      // Room for other apps' own buttons over a story.
+      expect(recipe.media.top, greaterThanOrEqualTo(120), reason: '$aspect');
+      expect(recipe.mark.bottom, lessThanOrEqualTo(1160), reason: '$aspect');
     }
   });
 
@@ -64,9 +67,9 @@ void main() {
 
     expect(map['width'], 720);
     expect(map['height'], 1280);
-    expect(map['media'], [0, 288, 359, 640]);
-    expect(map['reaction'], [361, 288, 359, 640]);
-    expect(map['mark'], [0, 928, 720, 64]);
+    expect(map['media'], [0, 183, 359, 851]);
+    expect(map['reaction'], [361, 183, 359, 851]);
+    expect(map['mark'], [0, 1034, 720, 64]);
     expect(map['markText'], 'reacti.io');
     // The camera ran 0.3 s before the media appeared: that part is skipped.
     expect(map['reactionStartMs'], 300);

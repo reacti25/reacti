@@ -8,54 +8,42 @@
 //
 // Plan: docs/PLAN-watch-together-2026-12-10.md, step 2.1.
 
-import 'dart:math' as math;
-import 'dart:ui' show Rect;
+import 'dart:ui' show Rect, Size;
 
+import 'pair_layout.dart';
 import 'pair_timeline.dart';
 
 /// Where each half sits in the clip's picture, and which part of each file
 /// plays.
 ///
 /// The picture is a tall 9:16 frame of [width] by [height] pixels. The pair
-/// sits in its middle as on screen: tall media beside the face, wide media
-/// above it. Right under the pair a thin band shows [markText], inside the
-/// part of a story that other apps do not cover with their own buttons.
+/// sits in its middle as on screen ([PairLayout]): tall media beside the
+/// face, wide media above it. Right under the pair a thin band shows
+/// [markText]. The top and bottom of the frame stay empty: that is where
+/// other apps put their own buttons over a story.
 ///
 /// ```dart
 /// final recipe = ClipRecipe(mediaAspect: 9 / 16, timeline: timeline);
-/// recipe.media; // Rect.fromLTWH(0, 288, 359, 640)
-/// recipe.reaction; // Rect.fromLTWH(361, 288, 359, 640)
+/// recipe.media; // Rect.fromLTWH(0, 183, 359, 851)
+/// recipe.reaction; // Rect.fromLTWH(361, 183, 359, 851)
 /// ```
 class ClipRecipe {
-  /// Lays out the pair for media whose width over height is [mediaAspect],
-  /// timed by [timeline].
-  ClipRecipe({required double mediaAspect, required this.timeline}) {
-    final wide = mediaAspect > 1;
-    // The pair's block, in the screen's own proportions.
-    final shape = mediaAspect.clamp(1.0, 16 / 9);
-    final heightPerWidth = wide ? 1 / shape + 3 / 4 : 8 / 9;
-    final blockWidth = math.min(
-      width.toDouble(),
-      (height - _band - (wide ? _gap : 0)) / heightPerWidth,
+  /// Lays out the pair for media and a reaction whose width over height are
+  /// [mediaAspect] and [reactionAspect], timed by [timeline].
+  ClipRecipe({
+    required double mediaAspect,
+    required this.timeline,
+    double reactionAspect = 9 / 16,
+  }) {
+    final layout = PairLayout(
+      box: Size(width.toDouble(), height - 2 * _margin - _band),
+      mediaAspect: mediaAspect,
+      reactionAspect: reactionAspect,
+      gap: _gap,
     );
-    final blockHeight = blockWidth * heightPerWidth + (wide ? _gap : 0);
-    final left = (width - blockWidth) / 2;
-    final top = (height - blockHeight - _band) / 2;
-    if (wide) {
-      final mediaHeight = blockWidth / shape;
-      media = _whole(left, top, blockWidth, mediaHeight);
-      reaction = _whole(
-        left,
-        top + mediaHeight + _gap,
-        blockWidth,
-        blockWidth * 3 / 4,
-      );
-    } else {
-      final half = (blockWidth - _gap) / 2;
-      media = _whole(left, top, half, blockHeight);
-      reaction = _whole(left + half + _gap, top, half, blockHeight);
-    }
-    mark = _whole(0, top + blockHeight, width.toDouble(), _band);
+    media = _whole(layout.media.translate(0, _margin));
+    reaction = _whole(layout.reaction.translate(0, _margin));
+    mark = Rect.fromLTWH(0, reaction.bottom, width.toDouble(), _band);
   }
 
   /// The clip's picture, in pixels: 9:16, small enough to make quickly and
@@ -71,6 +59,9 @@ class ClipRecipe {
 
   /// Height of the band that holds [markText].
   static const double _band = 64;
+
+  /// The room left empty above and below, for other apps' own buttons.
+  static const double _margin = 120;
 
   /// The dark line between the two halves.
   static const double _gap = 2;
@@ -102,14 +93,13 @@ class ClipRecipe {
     'lengthMs': timeline.length.inMilliseconds,
   };
 
-  /// A rect on whole pixels.
-  static Rect _whole(double left, double top, double width, double height) =>
-      Rect.fromLTWH(
-        left.roundToDouble(),
-        top.roundToDouble(),
-        width.roundToDouble(),
-        height.roundToDouble(),
-      );
+  /// [rect] on whole pixels.
+  static Rect _whole(Rect rect) => Rect.fromLTWH(
+    rect.left.roundToDouble(),
+    rect.top.roundToDouble(),
+    rect.width.roundToDouble(),
+    rect.height.roundToDouble(),
+  );
 
   static List<int> _list(Rect rect) => [
     rect.left.toInt(),

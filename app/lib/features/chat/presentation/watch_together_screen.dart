@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -10,13 +9,12 @@ import 'package:video_player_platform_interface/video_player_platform_interface.
 import '../../../analytics/analytics_locator.dart';
 import '../../../analytics/events.dart';
 import '../../../common_widget/inbox_custom_network_image.dart';
-import '../../../constants/app_constants.dart';
 import '../../../helpers/clip_maker.dart';
-import '../../../helpers/di.dart';
 import '../../../helpers/feature_flags.dart';
 import '../../../helpers/video_controller_cache.dart';
 import '../../../theme/app_theme.dart';
 import '../logic/clip_recipe.dart';
+import '../logic/pair_layout.dart';
 import '../logic/pair_timeline.dart';
 import 'clip_share_sheet.dart';
 import 'media_seal.dart';
@@ -28,15 +26,14 @@ class WatchTogetherPair {
   /// [mediaUrl] is the photo or video that was sent ([mediaIsVideo] says
   /// which) and [reactionUrl] the reaction clip. [offsetMs] is the reaction's
   /// measured `media_offset_ms`; null plays the two as "started together".
-  /// [reactionLabel] names the face ("You", or the friend's first name) and
-  /// [mediaLabel] the media, when there is something to say ("You sent").
-  /// [isGroup] and [viewerIsReactor] only feed the usage count.
+  /// [reactionLabel] names the face ("You", or the friend's first name);
+  /// the screen shows it only where it tells something: on someone else's
+  /// face in a group ([isGroup], [viewerIsReactor]).
   const WatchTogetherPair({
     required this.mediaUrl,
     required this.mediaIsVideo,
     required this.reactionUrl,
     required this.reactionLabel,
-    this.mediaLabel,
     this.offsetMs,
     this.reactionId,
     this.isGroup = false,
@@ -52,11 +49,8 @@ class WatchTogetherPair {
   /// The reaction clip.
   final String reactionUrl;
 
-  /// Short name shown on the reaction half.
+  /// Short name for the reaction half.
   final String reactionLabel;
-
-  /// Short line shown on the media half, if any.
-  final String? mediaLabel;
 
   /// Where the media was when the reaction's recording began; see
   /// [PairTimeline].
@@ -113,8 +107,6 @@ class WatchTogetherPair {
       mediaIsVideo: mediaType == 'video',
       reactionUrl: reactionFile as String,
       reactionLabel: mine ? 'You' : (name.isEmpty ? 'Reaction' : name),
-      mediaLabel:
-          original.senderId == appData.read(kKeyUserId) ? 'You sent' : null,
       offsetMs: mediaOffsetMs,
       reactionId: reactionId,
       isGroup: isGroup,
@@ -130,10 +122,14 @@ class WatchTogetherPair {
 
 /// Plays a media and the reaction to it side by side, in step.
 ///
-/// Tall media sits beside the face; wide media sits above it. The pair plays
-/// for as long as the reaction lasts ([PairTimeline]). The reaction's sound
-/// plays; the media's own sound stays off, because the reaction's microphone
-/// already recorded it.
+/// Tall media sits beside the face; wide media sits above it ([PairLayout]).
+/// The pair plays for as long as the reaction lasts ([PairTimeline]) and then
+/// starts over, until it is paused or closed. The reaction's sound plays; the
+/// media's own sound stays off, because the reaction's microphone already
+/// recorded it.
+///
+/// The screen is the pair and little else: Close, Sound, one thin line of
+/// progress and Share.
 ///
 /// The screen owns its two players. It does not use the chat's cached ones,
 /// which allow a single video at a time; it pauses those while it is open.
@@ -196,7 +192,6 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   double _mediaAspect = 9 / 16;
   bool _failed = false;
   bool _playing = false;
-  bool _ended = false;
   bool _muted = false;
   bool _comparing = false;
 
@@ -314,7 +309,6 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     await _media?.seekTo(timeline.mediaAt(Duration.zero));
     if (!mounted) return;
     _progress.value = 0;
-    setState(() => _ended = false);
     await _play();
   }
 
@@ -334,30 +328,31 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     if (mounted) setState(() => _playing = false);
   }
 
-  /// A tap on the pair: pause, carry on, or start over once it has ended.
+  /// A tap on the pair: pause, or carry on.
   void _onTapPair() {
     if (_timeline == null) return;
-    if (_ended) {
-      unawaited(_restart());
-    } else if (_playing) {
-      unawaited(_pause());
-    } else {
-      unawaited(_play());
-    }
+    unawaited(_playing ? _pause() : _play());
   }
 
   /// Pauses the pair and opens the share sheet, which makes the clip with
-  /// the very layout and timing on screen.
+  /// the very layout and timing on screen. The pair carries on when the
+  /// sheet closes, if it was playing.
   Future<void> _share() async {
     final timeline = _timeline;
     if (timeline == null) return;
+    final wasPlaying = _playing;
     await _pause();
     if (!mounted) return;
     await ClipShareSheet.open(
       context,
       pair: widget.pair,
-      recipe: ClipRecipe(mediaAspect: _mediaAspect, timeline: timeline),
+      recipe: ClipRecipe(
+        mediaAspect: _mediaAspect,
+        reactionAspect: _reaction.value.aspectRatio,
+        timeline: timeline,
+      ),
     );
+    if (mounted && wasPlaying) await _play();
   }
 
   Future<void> _toggleMute() async {
@@ -366,7 +361,8 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   }
 
   /// Keeps the media where [PairTimeline] says it should be for the
-  /// reaction's real position, and ends the pair when the reaction does.
+  /// reaction's real position, and starts the pair over when the reaction
+  /// ends.
   ///
   /// The reaction leads: it carries the sound, so it is never moved.
   Future<void> _compare() async {
@@ -380,8 +376,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
       _progress.value =
           total <= 0 ? 1 : (at.inMilliseconds / total).clamp(0.0, 1.0);
       if (at >= timeline.length || _reaction.value.isCompleted) {
-        await _pause();
-        if (mounted) setState(() => _ended = true);
+        await _restart();
         return;
       }
       await _alignMedia(timeline, at);
@@ -411,153 +406,141 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          if (_timeline != null && !_failed) _buildBackdrop(),
-          SafeArea(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: 10.w),
-              child: Column(
-                children: [
-                  _buildTopBar(),
-                  Expanded(child: Center(child: _buildBody())),
-                  _buildControls(),
-                  SizedBox(height: 12.h),
-                ],
+      body: SafeArea(
+        child: Column(
+          children: [
+            _buildProgress(),
+            _buildTopBar(),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(8.w, 4.h, 8.w, 16.h),
+                child: _buildBody(),
               ),
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The media again, blurred and dimmed, behind everything: the room around
-  /// the pair takes the media's colours instead of plain black.
-  ///
-  /// Drawn tiny and stretched, so the blur has little to work on while two
-  /// videos play.
-  Widget _buildBackdrop() {
-    final media = _media;
-    return ExcludeSemantics(
-      child: DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: const BoxDecoration(color: Colors.black54),
-        child: FittedBox(
-          fit: BoxFit.cover,
-          clipBehavior: Clip.hardEdge,
-          child: SizedBox(
-            width: 36,
-            height: 64,
-            child: ImageFiltered(
-              imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-              child:
-                  media == null
-                      ? InboxCustomNetworkImage(
-                        urls: widget.pair.mediaUrl,
-                        fit: BoxFit.cover,
-                      )
-                      : _CoverVideo(controller: media),
-            ),
-          ),
+            _buildShare(),
+            SizedBox(height: 12.h),
+          ],
         ),
       ),
     );
   }
 
-  /// Close on the left, the screen's name, sound on the right.
+  /// One thin line across the top for both halves, as on a story.
+  ///
+  /// The players are read a few times a second; the line glides between
+  /// those readings instead of jumping.
+  Widget _buildProgress() {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(12.w, 6.h, 12.w, 0),
+      child: ValueListenableBuilder<double>(
+        valueListenable: _progress,
+        builder:
+            (context, value, _) => TweenAnimationBuilder<double>(
+              tween: Tween(end: value),
+              // Starting over snaps back; it does not slide backwards.
+              duration: value == 0 ? Duration.zero : _syncEvery,
+              builder:
+                  (context, shown, _) => LinearProgressIndicator(
+                    key: const Key('watch-together-progress'),
+                    value: shown,
+                    minHeight: 3,
+                    borderRadius: BorderRadius.circular(2),
+                    backgroundColor: Colors.white24,
+                    color: Colors.white,
+                  ),
+            ),
+      ),
+    );
+  }
+
+  /// Close on the left, sound on the right: plain white, on the black above
+  /// the pair.
   Widget _buildTopBar() {
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 6.h),
+      padding: EdgeInsets.symmetric(horizontal: 4.w),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          _roundButton(
+          IconButton(
             key: const Key('watch-together-close'),
             tooltip: 'Close',
-            icon: Icons.close_rounded,
+            color: Colors.white,
+            iconSize: 28,
             onPressed: () => Navigator.of(context).maybePop(),
+            icon: const Icon(Icons.close_rounded),
           ),
-          Expanded(
-            child: Text(
-              'Watch together',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 16.sp,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          _roundButton(
+          IconButton(
             key: const Key('watch-together-sound'),
             tooltip: _muted ? 'Sound on' : 'Sound off',
-            icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            color: Colors.white,
+            disabledColor: Colors.white38,
+            iconSize: 26,
             onPressed: _timeline == null ? null : _toggleMute,
+            icon: Icon(
+              _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            ),
           ),
         ],
-      ),
-    );
-  }
-
-  /// A round see-through button, readable over any picture.
-  ///
-  /// The circle is drawn here: this app's Material 2 theme ignores an
-  /// IconButton's own style.
-  Widget _roundButton({
-    required Key key,
-    required String tooltip,
-    required IconData icon,
-    required VoidCallback? onPressed,
-  }) {
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        color: Colors.white24,
-        shape: BoxShape.circle,
-      ),
-      child: IconButton(
-        key: key,
-        tooltip: tooltip,
-        onPressed: onPressed,
-        icon: Icon(
-          icon,
-          color: onPressed == null ? Colors.white38 : Colors.white,
-        ),
       ),
     );
   }
 
   /// The pair, a spinner while it loads, or "try again" when it could not.
   Widget _buildBody() {
-    if (_failed) return _buildFailed();
+    if (_failed) return Center(child: _buildFailed());
     if (_timeline == null) {
-      return CircularProgressIndicator(color: context.reacti.brandFill);
+      return const Center(
+        child: SizedBox.square(
+          dimension: 28,
+          child: CircularProgressIndicator(
+            color: Colors.white,
+            strokeWidth: 2.5,
+          ),
+        ),
+      );
     }
     return GestureDetector(
       key: const Key('watch-together-pair'),
       behavior: HitTestBehavior.opaque,
       onTap: _onTapPair,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          _mediaAspect > 1 ? _buildWide() : _buildTall(),
-          if (!_playing)
-            DecoratedBox(
-              decoration: const BoxDecoration(
-                color: Colors.black45,
-                shape: BoxShape.circle,
-              ),
-              child: Padding(
-                padding: EdgeInsets.all(12.r),
-                child: Icon(
-                  _ended ? Icons.replay_rounded : Icons.play_arrow_rounded,
-                  key: const Key('watch-together-paused'),
-                  size: 40.sp,
-                  color: Colors.white,
-                ),
-              ),
+      // A flick down closes, as on any full-screen viewer.
+      onVerticalDragEnd: (details) {
+        if ((details.primaryVelocity ?? 0) > 300) {
+          Navigator.of(context).maybePop();
+        }
+      },
+      child: LayoutBuilder(
+        builder: (context, room) {
+          final layout = PairLayout(
+            box: room.biggest,
+            mediaAspect: _mediaAspect,
+            reactionAspect: _reaction.value.aspectRatio,
+          );
+          return Stack(
+            key: Key(
+              layout.wide ? 'watch-together-wide' : 'watch-together-tall',
             ),
-        ],
+            children: [
+              Positioned.fromRect(rect: layout.media, child: _buildMediaPane()),
+              Positioned.fromRect(
+                rect: layout.reaction,
+                child: _buildReactionPane(),
+              ),
+              if (!_playing)
+                Center(
+                  child: Icon(
+                    Icons.play_arrow_rounded,
+                    key: const Key('watch-together-paused'),
+                    size: 72.sp,
+                    color: Colors.white,
+                    shadows: const [
+                      Shadow(color: Colors.black54, blurRadius: 16),
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -580,46 +563,11 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     );
   }
 
-  /// Tall media: the two halves side by side, each a tall 9:16 pane.
-  Widget _buildTall() {
-    return AspectRatio(
-      key: const Key('watch-together-tall'),
-      aspectRatio: 9 / 8,
-      child: Row(
-        spacing: 6,
-        children: [
-          Expanded(child: _buildMediaPane()),
-          Expanded(child: _buildReactionPane()),
-        ],
-      ),
-    );
-  }
-
-  /// Wide media: the media in its own shape on top, the face below it.
-  Widget _buildWide() {
-    return Column(
-      key: const Key('watch-together-wide'),
-      mainAxisSize: MainAxisSize.min,
-      spacing: 6,
-      children: [
-        Flexible(
-          child: AspectRatio(
-            aspectRatio: _mediaAspect.clamp(1.0, 16 / 9),
-            child: _buildMediaPane(),
-          ),
-        ),
-        Flexible(
-          child: AspectRatio(aspectRatio: 4 / 3, child: _buildReactionPane()),
-        ),
-      ],
-    );
-  }
-
   Widget _buildMediaPane() {
     final media = _media;
     return _Pane(
       key: const Key('watch-together-media'),
-      label: widget.pair.mediaLabel,
+      dimmed: !_playing,
       child:
           media == null
               ? InboxCustomNetworkImage(
@@ -630,148 +578,91 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     );
   }
 
-  /// The face, ringed in the brand colour like a reaction in the chat.
+  /// The face. It carries a name only where that tells something: someone
+  /// else's face in a group.
   Widget _buildReactionPane() {
+    final pair = widget.pair;
     return _Pane(
       key: const Key('watch-together-reaction'),
-      label: widget.pair.reactionLabel,
-      ring: context.reacti.brandFill,
+      dimmed: !_playing,
+      label: pair.isGroup && !pair.viewerIsReactor ? pair.reactionLabel : null,
       child: _CoverVideo(controller: _reaction),
     );
   }
 
-  /// The time and one bar for both halves, then Replay and Share.
-  Widget _buildControls() {
-    final timeline = _timeline;
+  /// The one thing to do here besides watching: share the pair as a clip.
+  /// Nothing where this phone cannot make one.
+  Widget _buildShare() {
+    if (!clipMaker.available || widget.pair.reactionId == null) {
+      return const SizedBox.shrink();
+    }
     final colors = context.reacti;
-    final time = TextStyle(
-      color: Colors.white70,
-      fontSize: 12.sp,
-      fontFeatures: const [FontFeature.tabularFigures()],
+    return FilledButton.icon(
+      key: const Key('watch-together-share'),
+      onPressed: _timeline == null ? null : _share,
+      style: FilledButton.styleFrom(
+        backgroundColor: colors.brandFill,
+        foregroundColor: colors.onBrandFill,
+        disabledBackgroundColor: Colors.white12,
+        disabledForegroundColor: Colors.white38,
+        minimumSize: Size(0, 48.h),
+        padding: EdgeInsets.symmetric(horizontal: 28.w),
+        shape: const StadiumBorder(),
+        textStyle: TextStyle(fontSize: 16.sp, fontWeight: FontWeight.w700),
+      ),
+      icon: const Icon(Icons.ios_share_rounded, size: 20),
+      label: const Text('Share'),
     );
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 14.h,
-      children: [
-        ValueListenableBuilder<double>(
-          valueListenable: _progress,
-          builder:
-              (context, value, _) => Row(
-                spacing: 10.w,
-                children: [
-                  Text(_clock(value), style: time),
-                  Expanded(
-                    child: LinearProgressIndicator(
-                      key: const Key('watch-together-progress'),
-                      value: value,
-                      minHeight: 4,
-                      borderRadius: BorderRadius.circular(2),
-                      backgroundColor: Colors.white24,
-                      color: colors.brandFill,
-                    ),
-                  ),
-                  Text(_clock(1), style: time),
-                ],
-              ),
-        ),
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          spacing: 12.w,
-          children: [
-            _roundButton(
-              key: const Key('watch-together-replay'),
-              tooltip: 'Replay',
-              icon: Icons.replay_rounded,
-              onPressed: timeline == null ? null : () => unawaited(_restart()),
-            ),
-            if (clipMaker.available && widget.pair.reactionId != null)
-              Expanded(
-                child: FilledButton.icon(
-                  key: const Key('watch-together-share'),
-                  onPressed: timeline == null ? null : _share,
-                  style: FilledButton.styleFrom(
-                    backgroundColor: colors.brandFill,
-                    foregroundColor: colors.onBrandFill,
-                    minimumSize: Size.fromHeight(50.h),
-                    shape: const StadiumBorder(),
-                    textStyle: TextStyle(
-                      fontSize: 16.sp,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  icon: const Icon(Icons.ios_share_rounded),
-                  label: const Text('Share this moment'),
-                ),
-              ),
-          ],
-        ),
-      ],
-    );
-  }
-
-  /// The time at [fraction] of the pair, as "0:05".
-  String _clock(double fraction) {
-    final total = _timeline?.length.inMilliseconds ?? 0;
-    final seconds = (total * fraction / 1000).round();
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
   }
 }
 
-/// One half of the pair: [child] with rounded corners, a small [label] in
-/// its bottom corner when there is one, and a thin [ring] around it when a
-/// colour is given.
+/// One half of the pair: [child] with rounded corners, darkened a little
+/// while the pair is paused ([dimmed]), with a small [label] in its bottom
+/// corner when there is one.
 class _Pane extends StatelessWidget {
-  const _Pane({super.key, required this.child, this.label, this.ring});
+  const _Pane({
+    super.key,
+    required this.child,
+    required this.dimmed,
+    this.label,
+  });
 
   /// What fills the pane.
   final Widget child;
 
+  /// Whether the pane is darkened, so the play mark over it stands out.
+  final bool dimmed;
+
   /// Short text over the bottom-left corner; null shows none.
   final String? label;
-
-  /// The colour of a thin border around the pane; null draws none.
-  final Color? ring;
 
   @override
   Widget build(BuildContext context) {
     final text = label;
-    final ring = this.ring;
-    final corners = BorderRadius.circular(18.r);
     return ClipRRect(
-      borderRadius: corners,
+      borderRadius: BorderRadius.circular(20.r),
       child: Stack(
         fit: StackFit.expand,
         children: [
           child,
-          if (ring != null)
-            DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: corners,
-                border: Border.all(color: ring, width: 2),
-              ),
+          IgnorePointer(
+            child: AnimatedOpacity(
+              opacity: dimmed ? 1 : 0,
+              duration: const Duration(milliseconds: 150),
+              child: const ColoredBox(color: Colors.black38),
             ),
+          ),
           if (text != null && text.isNotEmpty)
             Positioned(
-              left: 8.w,
-              bottom: 8.h,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: Colors.black54,
-                  borderRadius: BorderRadius.circular(12.r),
-                ),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 10.w,
-                    vertical: 4.h,
-                  ),
-                  child: Text(
-                    text,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 13.sp,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+              left: 12.w,
+              bottom: 10.h,
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 13.sp,
+                  fontWeight: FontWeight.w600,
+                  shadows: const [Shadow(color: Colors.black87, blurRadius: 6)],
                 ),
               ),
             ),
