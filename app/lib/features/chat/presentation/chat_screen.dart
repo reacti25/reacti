@@ -345,7 +345,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   /// chat and seeing it move.
   void _openChat(Chat data) {
     final group = data.type == "group";
-    NavigationService.navigateToWithArgs(
+    NavigationService.openChat(
       group ? Routes.groupInboxRoute : Routes.inboxRoute,
       {
         if (!group) 'id': data.id,

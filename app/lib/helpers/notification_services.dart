@@ -112,7 +112,7 @@ class NotificationService {
       NavigationScreen.goToTab?.call(target.args['tab'] as int);
       return;
     }
-    NavigationService.navigateToWithArgs(target.route, target.args);
+    NavigationService.openChat(target.route, target.args);
   }
 
   /// Initialises the local-notifications plugin and Android channel.

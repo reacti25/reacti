@@ -246,7 +246,7 @@ class _FriendsScreenState extends State<FriendsScreen> {
                                 .getInboxMessage(id: friend.id!)
                                 .waitingForSuccess()
                                 .then((success) {
-                                  NavigationService.navigateToWithArgs(
+                                  NavigationService.openChat(
                                     Routes.inboxRoute,
                                     {
                                       'id': friend.id,

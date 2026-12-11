@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -410,48 +411,119 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Column(
-          children: [
-            _buildTopBar(),
-            Expanded(child: Center(child: _buildBody())),
-            _buildProgress(),
-            SizedBox(height: 24.h),
-          ],
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          if (_timeline != null && !_failed) _buildBackdrop(),
+          SafeArea(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 10.w),
+              child: Column(
+                children: [
+                  _buildTopBar(),
+                  Expanded(child: Center(child: _buildBody())),
+                  _buildControls(),
+                  SizedBox(height: 12.h),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// The media again, blurred and dimmed, behind everything: the room around
+  /// the pair takes the media's colours instead of plain black.
+  ///
+  /// Drawn tiny and stretched, so the blur has little to work on while two
+  /// videos play.
+  Widget _buildBackdrop() {
+    final media = _media;
+    return ExcludeSemantics(
+      child: DecoratedBox(
+        position: DecorationPosition.foreground,
+        decoration: const BoxDecoration(color: Colors.black54),
+        child: FittedBox(
+          fit: BoxFit.cover,
+          clipBehavior: Clip.hardEdge,
+          child: SizedBox(
+            width: 36,
+            height: 64,
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+              child:
+                  media == null
+                      ? InboxCustomNetworkImage(
+                        urls: widget.pair.mediaUrl,
+                        fit: BoxFit.cover,
+                      )
+                      : _CoverVideo(controller: media),
+            ),
+          ),
         ),
       ),
     );
   }
 
-  /// Close on the left; Share (where clips can be made) and sound on the
-  /// right.
+  /// Close on the left, the screen's name, sound on the right.
   Widget _buildTopBar() {
-    return Row(
-      children: [
-        IconButton(
-          key: const Key('watch-together-close'),
-          tooltip: 'Close',
-          onPressed: () => Navigator.of(context).maybePop(),
-          icon: const Icon(Icons.close_rounded, color: Colors.white),
-        ),
-        const Spacer(),
-        if (clipMaker.available && widget.pair.reactionId != null)
-          IconButton(
-            key: const Key('watch-together-share'),
-            tooltip: 'Share',
-            onPressed: _timeline == null ? null : _share,
-            icon: const Icon(Icons.ios_share_rounded, color: Colors.white),
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: 6.h),
+      child: Row(
+        children: [
+          _roundButton(
+            key: const Key('watch-together-close'),
+            tooltip: 'Close',
+            icon: Icons.close_rounded,
+            onPressed: () => Navigator.of(context).maybePop(),
           ),
-        IconButton(
-          key: const Key('watch-together-sound'),
-          tooltip: _muted ? 'Sound on' : 'Sound off',
-          onPressed: _timeline == null ? null : _toggleMute,
-          icon: Icon(
-            _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
-            color: Colors.white,
+          Expanded(
+            child: Text(
+              'Watch together',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 16.sp,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
           ),
+          _roundButton(
+            key: const Key('watch-together-sound'),
+            tooltip: _muted ? 'Sound on' : 'Sound off',
+            icon: _muted ? Icons.volume_off_rounded : Icons.volume_up_rounded,
+            onPressed: _timeline == null ? null : _toggleMute,
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// A round see-through button, readable over any picture.
+  ///
+  /// The circle is drawn here: this app's Material 2 theme ignores an
+  /// IconButton's own style.
+  Widget _roundButton({
+    required Key key,
+    required String tooltip,
+    required IconData icon,
+    required VoidCallback? onPressed,
+  }) {
+    return DecoratedBox(
+      decoration: const BoxDecoration(
+        color: Colors.white24,
+        shape: BoxShape.circle,
+      ),
+      child: IconButton(
+        key: key,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        icon: Icon(
+          icon,
+          color: onPressed == null ? Colors.white38 : Colors.white,
         ),
-      ],
+      ),
     );
   }
 
@@ -459,7 +531,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   Widget _buildBody() {
     if (_failed) return _buildFailed();
     if (_timeline == null) {
-      return const CircularProgressIndicator(color: Colors.white);
+      return CircularProgressIndicator(color: context.reacti.brandFill);
     }
     return GestureDetector(
       key: const Key('watch-together-pair'),
@@ -470,11 +542,20 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
         children: [
           _mediaAspect > 1 ? _buildWide() : _buildTall(),
           if (!_playing)
-            Icon(
-              _ended ? Icons.replay_rounded : Icons.play_arrow_rounded,
-              key: const Key('watch-together-paused'),
-              size: 64.sp,
-              color: Colors.white,
+            DecoratedBox(
+              decoration: const BoxDecoration(
+                color: Colors.black45,
+                shape: BoxShape.circle,
+              ),
+              child: Padding(
+                padding: EdgeInsets.all(12.r),
+                child: Icon(
+                  _ended ? Icons.replay_rounded : Icons.play_arrow_rounded,
+                  key: const Key('watch-together-paused'),
+                  size: 40.sp,
+                  color: Colors.white,
+                ),
+              ),
             ),
         ],
       ),
@@ -505,7 +586,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
       key: const Key('watch-together-tall'),
       aspectRatio: 9 / 8,
       child: Row(
-        spacing: 2,
+        spacing: 6,
         children: [
           Expanded(child: _buildMediaPane()),
           Expanded(child: _buildReactionPane()),
@@ -519,7 +600,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     return Column(
       key: const Key('watch-together-wide'),
       mainAxisSize: MainAxisSize.min,
-      spacing: 2,
+      spacing: 6,
       children: [
         Flexible(
           child: AspectRatio(
@@ -549,69 +630,145 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     );
   }
 
+  /// The face, ringed in the brand colour like a reaction in the chat.
   Widget _buildReactionPane() {
     return _Pane(
       key: const Key('watch-together-reaction'),
       label: widget.pair.reactionLabel,
+      ring: context.reacti.brandFill,
       child: _CoverVideo(controller: _reaction),
     );
   }
 
-  /// One thin bar for both halves, in the brand colour.
-  Widget _buildProgress() {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 12.h),
-      child: ValueListenableBuilder<double>(
-        valueListenable: _progress,
-        builder:
-            (context, value, _) => LinearProgressIndicator(
-              key: const Key('watch-together-progress'),
-              value: value,
-              minHeight: 3,
-              borderRadius: BorderRadius.circular(2),
-              backgroundColor: Colors.white24,
-              color: context.reacti.brandFill,
-            ),
-      ),
+  /// The time and one bar for both halves, then Replay and Share.
+  Widget _buildControls() {
+    final timeline = _timeline;
+    final colors = context.reacti;
+    final time = TextStyle(
+      color: Colors.white70,
+      fontSize: 12.sp,
+      fontFeatures: const [FontFeature.tabularFigures()],
     );
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 14.h,
+      children: [
+        ValueListenableBuilder<double>(
+          valueListenable: _progress,
+          builder:
+              (context, value, _) => Row(
+                spacing: 10.w,
+                children: [
+                  Text(_clock(value), style: time),
+                  Expanded(
+                    child: LinearProgressIndicator(
+                      key: const Key('watch-together-progress'),
+                      value: value,
+                      minHeight: 4,
+                      borderRadius: BorderRadius.circular(2),
+                      backgroundColor: Colors.white24,
+                      color: colors.brandFill,
+                    ),
+                  ),
+                  Text(_clock(1), style: time),
+                ],
+              ),
+        ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          spacing: 12.w,
+          children: [
+            _roundButton(
+              key: const Key('watch-together-replay'),
+              tooltip: 'Replay',
+              icon: Icons.replay_rounded,
+              onPressed: timeline == null ? null : () => unawaited(_restart()),
+            ),
+            if (clipMaker.available && widget.pair.reactionId != null)
+              Expanded(
+                child: FilledButton.icon(
+                  key: const Key('watch-together-share'),
+                  onPressed: timeline == null ? null : _share,
+                  style: FilledButton.styleFrom(
+                    backgroundColor: colors.brandFill,
+                    foregroundColor: colors.onBrandFill,
+                    minimumSize: Size.fromHeight(50.h),
+                    shape: const StadiumBorder(),
+                    textStyle: TextStyle(
+                      fontSize: 16.sp,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  icon: const Icon(Icons.ios_share_rounded),
+                  label: const Text('Share this moment'),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// The time at [fraction] of the pair, as "0:05".
+  String _clock(double fraction) {
+    final total = _timeline?.length.inMilliseconds ?? 0;
+    final seconds = (total * fraction / 1000).round();
+    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
   }
 }
 
-/// One half of the pair: [child] clipped to the pane, with a small [label]
-/// in its top corner when there is one.
+/// One half of the pair: [child] with rounded corners, a small [label] in
+/// its bottom corner when there is one, and a thin [ring] around it when a
+/// colour is given.
 class _Pane extends StatelessWidget {
-  const _Pane({super.key, required this.child, this.label});
+  const _Pane({super.key, required this.child, this.label, this.ring});
 
   /// What fills the pane.
   final Widget child;
 
-  /// Short text over the top-left corner; null shows none.
+  /// Short text over the bottom-left corner; null shows none.
   final String? label;
+
+  /// The colour of a thin border around the pane; null draws none.
+  final Color? ring;
 
   @override
   Widget build(BuildContext context) {
     final text = label;
-    return ClipRect(
+    final ring = this.ring;
+    final corners = BorderRadius.circular(18.r);
+    return ClipRRect(
+      borderRadius: corners,
       child: Stack(
         fit: StackFit.expand,
         children: [
           child,
+          if (ring != null)
+            DecoratedBox(
+              decoration: BoxDecoration(
+                borderRadius: corners,
+                border: Border.all(color: ring, width: 2),
+              ),
+            ),
           if (text != null && text.isNotEmpty)
             Positioned(
-              left: 6.w,
-              top: 6.h,
+              left: 8.w,
+              bottom: 8.h,
               child: DecoratedBox(
                 decoration: BoxDecoration(
                   color: Colors.black54,
-                  borderRadius: BorderRadius.circular(10.r),
+                  borderRadius: BorderRadius.circular(12.r),
                 ),
                 child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 8.w, vertical: 3.h),
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 10.w,
+                    vertical: 4.h,
+                  ),
                   child: Text(
                     text,
                     style: TextStyle(
                       color: Colors.white,
-                      fontSize: 12.sp,
+                      fontSize: 13.sp,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
