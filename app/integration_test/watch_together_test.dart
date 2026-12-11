@@ -13,8 +13,10 @@
 // Driven by the testing lab (.github/workflows/testing-lab.yml). Plan:
 // docs/PLAN-watch-together-2026-12-10.md, step 1.
 
+import 'dart:convert';
+
+import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
@@ -27,9 +29,20 @@ import 'support/e2e_api.dart';
 import 'support/host.dart';
 import 'support/wait.dart';
 
-/// A real video from the app's own assets, for both the media and the
-/// reaction: the players only need files they can play.
-const _clipAsset = 'assets/demo/friend_moment.mp4';
+/// A real video WITH sound, for both the media and the reaction. The lab's
+/// server hands it out (e2e_backend.sh puts it under public/). Sound matters:
+/// the clip maker keeps the reaction's sound, and a silent file never runs
+/// that part of it (how a clip that hung on a real iPhone passed here).
+const _clipFile = 'lab_clip_with_sound.mp4';
+
+/// Downloads [address] whole.
+Future<List<int>> _download(String address) async {
+  final reply = await Dio().get<List<int>>(
+    address,
+    options: Options(responseType: ResponseType.bytes),
+  );
+  return reply.data!;
+}
 
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
@@ -38,7 +51,10 @@ void main() {
       'counts as watched', (tester) async {
     final bravo = await E2eUser.login(endpoints.url, userBEmail);
     final alpha = await E2eUser.login(endpoints.url, userAEmail);
-    final clip = (await rootBundle.load(_clipAsset)).buffer.asUint8List();
+    // endpoints.url is the server's /api address; files sit beside it.
+    final clip = await _download(
+      endpoints.url.replaceFirst(RegExp(r'/api/?$'), '/$_clipFile'),
+    );
 
     // alpha (this phone's account) sent a video; bravo opened it and their
     // reaction came back.
@@ -206,6 +222,15 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
     (arrived.value.duration - expected).inMilliseconds.abs(),
     lessThan(500),
     reason: 'clip ${arrived.value.duration}, expected about $expected',
+  );
+
+  // The reaction's sound came along: the file holds an AAC sound track
+  // ("mp4a" names one inside an mp4).
+  final bytes = await _download('${clip!['file']}');
+  expect(
+    latin1.decode(bytes).contains('mp4a'),
+    isTrue,
+    reason: 'the clip has no sound track',
   );
 
   // Back from the "choose who" screen the sheet is still up.

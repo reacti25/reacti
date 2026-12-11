@@ -50,6 +50,10 @@ nohup php artisan reverb:start --host=0.0.0.0 --port=8080 --debug > ../e2e-rever
 # lab's answers requests for part of a file, which the iPhone's video player
 # needs and PHP's own server ignores (see lab_server.php).
 cp ../.github/scripts/lab_server.php server.php
+# A video WITH a sound track for the watch_together journey (the app's own
+# demo video is silent, and the clip maker's sound path is where real phones
+# differ). Served like any other file under public/.
+cp ../.github/scripts/lab_clip_with_sound.mp4 public/lab_clip_with_sound.mp4
 nohup php artisan serve --host=0.0.0.0 --port=8000 > ../e2e-api.log 2>&1 &
 
 wait_for http://127.0.0.1:8000/api/check

@@ -120,14 +120,15 @@ final class ClipMaker {
     // the media when it is a photo.
     var still = CIImage(color: .black).cropped(to: canvas)
     still = markImage(recipe).composited(over: still)
-    var film: FrameSource?
+    var opened: FrameSource?
     if recipe.mediaIsVideo {
-      film = try await FrameSource(asset: AVURLAsset(url: media), from: recipe.mediaStart)
+      opened = try await FrameSource(asset: AVURLAsset(url: media), from: recipe.mediaStart)
     } else {
       guard let photo = CIImage(contentsOf: media, options: [.applyOrientationProperty: true])
       else { throw ClipError.read }
       still = place(photo, in: recipe.media, canvas: recipe.size).composited(over: still)
     }
+    let film = opened
     guard let flat = context.createCGImage(still, from: canvas) else { throw ClipError.write }
     let base = CIImage(cgImage: flat)
 
@@ -155,53 +156,75 @@ final class ClipMaker {
     guard writer.startWriting() else { throw ClipError.write }
     // Times in the file count from the reaction's first kept frame.
     writer.startSession(atSourceTime: recipe.reactionStart)
-    do {
-      let frames = max(1, Int((recipe.length.seconds * 30).rounded(.up)))
-      for index in 0..<frames {
-        try Task.checkCancellation()
-        let moment = CMTime(value: CMTimeValue(index), timescale: 30)
-        let time = recipe.reactionStart + moment
-        // Sound is fed up to each picture, so neither track runs ahead and
-        // makes the writer wait for the other.
-        try await sound?.feed(upTo: time, writer: writer)
-
-        var image = base
-        if let frame = film?.frame(at: recipe.mediaStart + moment) {
-          image = place(frame, in: recipe.media, canvas: recipe.size).composited(over: image)
-        }
-        if let frame = face.frame(at: time) {
-          image = place(frame, in: recipe.reaction, canvas: recipe.size).composited(over: image)
-        }
-
-        try await waitUntilReady(pictures, writer: writer)
-        var buffer: CVPixelBuffer?
-        if let pool = adaptor.pixelBufferPool {
-          CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
-        }
-        guard let buffer else { throw ClipError.write }
-        context.render(image, to: buffer, bounds: canvas, colorSpace: CGColorSpaceCreateDeviceRGB())
-        guard adaptor.append(buffer, withPresentationTime: time) else { throw ClipError.write }
-        if index % 6 == 0 { progress(Double(index + 1) / Double(frames)) }
+    // Each track is fed on its own, whenever the writer asks for that
+    // track. Feeding one and waiting for it before touching the other locks
+    // up on a real iPhone: its encoder holds pictures back for a moment, the
+    // writer then refuses more sound until pictures arrive, and nobody is
+    // left to bring them. (The simulator's encoder holds nothing back.)
+    let frames = max(1, Int((recipe.length.seconds * 30).rounded(.up)))
+    let tally = FeedTally()
+    var index = 0
+    feed(pictures, tally: tally) {
+      guard index < frames else { return false }
+      let moment = CMTime(value: CMTimeValue(index), timescale: 30)
+      let time = recipe.reactionStart + moment
+      var image = base
+      if let frame = film?.frame(at: recipe.mediaStart + moment) {
+        image = ClipMaker.place(frame, in: recipe.media, canvas: recipe.size)
+          .composited(over: image)
       }
-      try await sound?.feed(upTo: .positiveInfinity, writer: writer)
+      if let frame = face.frame(at: time) {
+        image = ClipMaker.place(frame, in: recipe.reaction, canvas: recipe.size)
+          .composited(over: image)
+      }
+      var buffer: CVPixelBuffer?
+      if let pool = adaptor.pixelBufferPool {
+        CVPixelBufferPoolCreatePixelBuffer(nil, pool, &buffer)
+      }
+      guard let buffer else { throw ClipError.write }
+      context.render(image, to: buffer, bounds: canvas, colorSpace: CGColorSpaceCreateDeviceRGB())
+      guard adaptor.append(buffer, withPresentationTime: time) else { throw ClipError.write }
+      index += 1
+      if index % 6 == 0 { progress(Double(index) / Double(frames)) }
+      return true
+    }
+    if let sound { feed(sound.input, tally: tally) { try sound.appendNext() } }
+    do {
+      try await tally.wait(on: writer)
     } catch {
       writer.cancelWriting()
+      // Frees a feed that is still waiting on a file.
+      face.stop()
+      film?.stop()
+      sound?.stop()
       throw error
     }
-    pictures.markAsFinished()
     writer.endSession(atSourceTime: recipe.reactionStart + recipe.length)
     await writer.finishWriting()
     guard writer.status == .completed else { throw ClipError.write }
   }
 
-  /// Waits until [input] takes more data. The writer asks for a pause now
-  /// and then while it encodes.
-  fileprivate static func waitUntilReady(_ input: AVAssetWriterInput, writer: AVAssetWriter)
-    async throws
-  {
-    while !input.isReadyForMoreMediaData {
-      guard writer.status == .writing else { throw ClipError.write }
-      try await Task.sleep(nanoseconds: 2_000_000)
+  /// Hands [input] what [next] makes, whenever the writer asks for more of
+  /// it, until [next] answers false (nothing left) or throws. [tally] hears
+  /// each step and the end.
+  private static func feed(
+    _ input: AVAssetWriterInput, tally: FeedTally, next: @escaping () throws -> Bool
+  ) {
+    tally.opened()
+    input.requestMediaDataWhenReady(on: DispatchQueue(label: "reacti.clip.feed")) {
+      while input.isReadyForMoreMediaData {
+        do {
+          if try next() {
+            tally.stepped()
+            continue
+          }
+          input.markAsFinished()
+          return tally.closed(nil)
+        } catch {
+          input.markAsFinished()
+          return tally.closed(error)
+        }
+      }
     }
   }
 
@@ -265,6 +288,8 @@ private enum ClipError: String, Error {
   case read
   /// The clip could not be drawn or written.
   case write
+  /// Making the clip stopped moving and was given up.
+  case stuck
 }
 
 /// The recipe sent by Dart (ClipRecipe.toMap plus the two files and a key).
@@ -377,6 +402,51 @@ private final class FrameSource {
     }
     return current
   }
+
+  /// Gives up reading; a read that is waiting on the file returns.
+  func stop() { reader.cancelReading() }
+}
+
+/// What the feeds of a clip's tracks report, from the writer's own queues,
+/// to the task that waits for them.
+private final class FeedTally {
+  private let lock = NSLock()
+  private var open = 0
+  private var steps = 0
+  private var failure: Error?
+
+  /// A track started being fed.
+  func opened() { lock.withLock { open += 1 } }
+
+  /// A track took one more piece.
+  func stepped() { lock.withLock { steps += 1 } }
+
+  /// A track is done; [error] when it broke.
+  func closed(_ error: Error?) {
+    lock.withLock {
+      open -= 1
+      failure = failure ?? error
+    }
+  }
+
+  /// Returns when every track is done. Throws what a track threw, a
+  /// cancellation, `write` when the writer broke, or `stuck` when nothing
+  /// moved for twenty seconds (a piece takes a few thousandths of one), so
+  /// the person sees "try again" instead of a ring that never ends.
+  func wait(on writer: AVAssetWriter) async throws {
+    var seen = 0
+    var quiet = 0
+    while true {
+      let (open, steps, failure) = lock.withLock { (self.open, self.steps, self.failure) }
+      if let failure { throw failure }
+      if open == 0 { return }
+      guard writer.status == .writing else { throw ClipError.write }
+      quiet = steps == seen ? quiet + 1 : 0
+      seen = steps
+      if quiet > 400 { throw ClipError.stuck }
+      try await Task.sleep(nanoseconds: 50_000_000)
+    }
+  }
 }
 
 /// Reads the reaction's sound for the part of it the clip keeps, and feeds
@@ -386,8 +456,6 @@ private final class SoundSource {
   let input: AVAssetWriterInput
   private let reader: AVAssetReader
   private let output: AVAssetReaderTrackOutput
-  private var pending: CMSampleBuffer?
-  private var finished = false
 
   /// Nil when [asset] has no sound track: the clip is then silent.
   init?(asset: AVAsset, recipe: Recipe) async throws {
@@ -422,22 +490,15 @@ private final class SoundSource {
     self.reader = reader
     self.output = output
     self.input = input
-    pending = output.copyNextSampleBuffer()
   }
 
-  /// Hands the writer every piece of sound that starts at or before [time],
-  /// and closes the track when the sound runs out.
-  func feed(upTo time: CMTime, writer: AVAssetWriter) async throws {
-    while !finished {
-      guard let sample = pending else {
-        input.markAsFinished()
-        finished = true
-        return
-      }
-      guard CMSampleBufferGetPresentationTimeStamp(sample) <= time else { return }
-      try await ClipMaker.waitUntilReady(input, writer: writer)
-      guard input.append(sample) else { throw ClipError.write }
-      pending = output.copyNextSampleBuffer()
-    }
+  /// Hands the writer the next piece of sound; false when it ran out.
+  func appendNext() throws -> Bool {
+    guard let sample = output.copyNextSampleBuffer() else { return false }
+    guard input.append(sample) else { throw ClipError.write }
+    return true
   }
+
+  /// Gives up reading; a read that is waiting on the file returns.
+  func stop() { reader.cancelReading() }
 }
