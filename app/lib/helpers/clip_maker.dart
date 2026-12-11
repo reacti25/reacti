@@ -8,8 +8,9 @@ class ClipFailure implements Exception {
   /// A failure for [reason].
   const ClipFailure(this.reason);
 
-  /// One of `cancelled` (the person stopped it), `download`, `read`, `write`
-  /// or `failed` (anything else).
+  /// One of `cancelled` (the person stopped it), `download`, `read`, `write`,
+  /// `stuck` (it stopped moving and was given up) or `failed` (anything
+  /// else).
   final String reason;
 
   /// Whether the person stopped it themselves: nothing to show or retry.

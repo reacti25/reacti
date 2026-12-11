@@ -129,7 +129,7 @@ allowlist for every event.
 | `reactionSent` | `reaction_sent` | `scope`, `upload_ms` (int), `size_bucket`, `result`, `failure_reason` (send-failure enum; only on failure), `error_type` (as on `message_sent`) |
 | `reactionViewed` | `reaction_viewed` | `scope` |
 | `watchTogetherOpened` | `watch_together_opened` | `scope`, `media_kind`, `viewer_role` (`sender`/`reactor`), `exact_timing` |
-| `clipMade` | `clip_made` | `scope`, `media_kind`, `elapsed_ms` (int), `result` (`success`\|`failure`), `failure_reason` (enum: `download`\|`read`\|`write`\|`failed`; only on failure) |
+| `clipMade` | `clip_made` | `scope`, `media_kind`, `elapsed_ms` (int), `result` (`success`\|`failure`), `failure_reason` (enum: `download`\|`read`\|`write`\|`stuck`\|`failed`; only on failure) |
 | `clipShared` | `clip_shared` | `scope`, `share_target` (`reacti`\|`system`\|`save`), `invite_line` (bool), `share_app` (the app the phone's share list picked, iPhone only) |
 | `markViewedToReaction` | `mark_viewed_to_reaction` | `scope`, `elapsed_ms` (int, mark-viewed→reaction uploaded) |
 | `markViewedResult` | `mark_viewed_result` | `scope`, `result` (`success`\|`failure`), `failure_reason` (send-failure enum: `unauthorized`\|`http_4xx`\|`http_5xx`\|`timeout`\|`network`\|`unknown`; only on failure) — emitted from the view-inbox/view-group rx layer so a failed mark-viewed (which silently aborts the reaction flow) is observable |
