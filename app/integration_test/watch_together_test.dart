@@ -231,9 +231,18 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   );
   await arrived.setVolume(0);
   await arrived.play();
-  await tester.pump(const Duration(seconds: 2));
+  // The lab draws a frame only when pumped: step through the screen's
+  // slide-in and a moment of the clip, and keep drawing while the host
+  // takes its picture.
+  Future<void> draw(int seconds) async {
+    for (var i = 0; i < seconds * 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+  }
+
+  await draw(2);
   askHost('screenshot shared-clip');
-  await tester.pump(const Duration(seconds: 3));
+  await draw(4);
   navigator.pop();
   await tester.pump(const Duration(seconds: 1));
 
