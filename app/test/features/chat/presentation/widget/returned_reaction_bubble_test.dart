@@ -194,4 +194,41 @@ void main() {
     await tester.tap(find.byKey(const Key('reaction-watch-together')));
     expect(opened, 1);
   });
+
+  testWidgets('with "Watch together" the three actions share one line: it is '
+      'the pill, and Replay steps back to a round button that still works', (
+    tester,
+  ) async {
+    var replays = 0;
+    await pumpInApp(
+      tester,
+      SingleChildScrollView(
+        child: ReturnedReactionBubble(
+          outgoing: true,
+          name: null,
+          subtitle: '18:41',
+          video: clip,
+          onReplay: () => replays++,
+          onFullScreen: () {},
+          onWatchTogether: () {},
+        ),
+      ),
+    );
+    final together = find.byKey(const Key('reaction-watch-together'));
+    final replay = find.byKey(const Key('reaction-replay'));
+    final fullScreen = find.byKey(const Key('reaction-full-screen'));
+
+    expect(find.text('Replay'), findsNothing);
+    expect(find.byTooltip('Replay'), findsOneWidget);
+    expect(tester.getCenter(replay).dy, tester.getCenter(together).dy);
+    expect(tester.getCenter(fullScreen).dy, tester.getCenter(together).dy);
+    expect(
+      tester.getCenter(together).dx,
+      lessThan(tester.getCenter(replay).dx),
+    );
+
+    await tester.ensureVisible(replay);
+    await tester.tap(replay);
+    expect(replays, 1);
+  });
 }

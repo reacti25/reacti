@@ -6,7 +6,7 @@ import '../../../../theme/reacti_scale.dart';
 
 /// A reaction, drawn as the moment the app is built for: a header ("Maya's
 /// reaction", or "Your reaction" for the one I sent), the clip in a large
-/// circle with a lime ring and glow, and a lime "Replay" button.
+/// circle with a lime ring and glow, and one line of actions under it.
 ///
 /// Both sides of a chat use it, so my own reaction looks like the one I get
 /// back: a friend's sits on the left, mine ([outgoing]) on the right.
@@ -24,7 +24,8 @@ class ReturnedReactionBubble extends StatelessWidget {
   /// media it answers, [onReplay] restarts the clip (null hides the button),
   /// and [onFullScreen] opens the clip full screen (null hides that button).
   /// [onWatchTogether] opens the clip beside the media it answers (null
-  /// hides that button).
+  /// hides that button); where it is offered it is the lime pill, and
+  /// "Replay" becomes a small round button.
   /// [outgoing] marks my own reaction: titled "Your reaction" and laid out
   /// against the right edge. [onOriginalTap] runs when the [original]
   /// thumbnail is tapped (jump to that message), and [trailing] is a small
@@ -177,96 +178,173 @@ class ReturnedReactionBubble extends StatelessWidget {
     );
   }
 
-  /// The lime "Replay" pill, the full-screen button and "Watch together".
-  /// They wrap onto a second line where the column is narrow (a group's
-  /// reaction cluster).
+  /// The actions under the circle, on one line: one lime pill for the best
+  /// thing to do with this reaction, then small round buttons for the rest.
+  ///
+  /// The pill is "Watch together" where the reaction offers it; "Replay"
+  /// then steps back to a round button. Otherwise the pill is "Replay". The
+  /// line shrinks a little rather than wrap where the column is narrow (a
+  /// group's reaction cluster).
   Widget _buildActions(BuildContext context) {
-    final reacti = context.reacti;
-    return Wrap(
-      spacing: 8.w,
-      runSpacing: 8.h,
-      crossAxisAlignment: WrapCrossAlignment.center,
-      alignment: outgoing ? WrapAlignment.end : WrapAlignment.start,
-      children: [
-        if (onReplay != null)
-          Material(
-            color: reacti.brandFill,
-            shape: const StadiumBorder(),
-            child: InkWell(
+    final together = onWatchTogether;
+    final replay = onReplay;
+    final fullScreen = onFullScreen;
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: outgoing ? Alignment.centerRight : Alignment.centerLeft,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        spacing: 8.w,
+        children: [
+          if (together != null)
+            _MainAction(
+              key: const Key('reaction-watch-together'),
+              label: 'Watch together',
+              onTap: together,
+              icon: const _PairGlyph(),
+            )
+          else if (replay != null)
+            _MainAction(
               key: const Key('reaction-replay'),
-              customBorder: const StadiumBorder(),
-              onTap: onReplay,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 9.h),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6.w,
-                  children: [
-                    Icon(
-                      Icons.replay_rounded,
-                      size: 18.sp,
-                      color: reacti.onBrandFill,
-                    ),
-                    Text(
-                      'Replay',
-                      style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                        color: reacti.onBrandFill,
-                      ),
-                    ),
-                  ],
-                ),
+              label: 'Replay',
+              onTap: replay,
+              icon: Icon(
+                Icons.replay_rounded,
+                size: 18.sp,
+                color: context.reacti.onBrandFill,
               ),
             ),
-          ),
-        if (onFullScreen != null)
-          Material(
-            color: reacti.card,
-            shape: const CircleBorder(),
-            child: IconButton(
+          if (together != null && replay != null)
+            _QuietAction(
+              key: const Key('reaction-replay'),
+              tooltip: 'Replay',
+              icon: Icons.replay_rounded,
+              onTap: replay,
+            ),
+          if (fullScreen != null)
+            _QuietAction(
               key: const Key('reaction-full-screen'),
               tooltip: 'Full screen',
-              onPressed: onFullScreen,
-              icon: Icon(
-                Icons.open_in_full_rounded,
-                size: 18.sp,
-                color: reacti.iconPrimary,
-              ),
+              icon: Icons.open_in_full_rounded,
+              onTap: fullScreen,
             ),
-          ),
-        if (onWatchTogether != null)
-          Material(
-            color: reacti.card,
-            shape: const StadiumBorder(),
-            child: InkWell(
-              key: const Key('reaction-watch-together'),
-              customBorder: const StadiumBorder(),
-              onTap: onWatchTogether,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: 14.w, vertical: 9.h),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  spacing: 6.w,
-                  children: [
-                    Icon(
-                      Icons.vertical_split_rounded,
-                      size: 18.sp,
-                      color: reacti.iconPrimary,
-                    ),
-                    Text(
-                      'Watch together',
-                      style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                        color: reacti.textPrimary,
-                      ),
-                    ),
-                  ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The one lime pill under a reaction: [icon], then [label].
+class _MainAction extends StatelessWidget {
+  const _MainAction({
+    super.key,
+    required this.label,
+    required this.icon,
+    required this.onTap,
+  });
+
+  /// What the pill says.
+  final String label;
+
+  /// The small picture before the label.
+  final Widget icon;
+
+  /// Runs the action.
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final reacti = context.reacti;
+    return Material(
+      color: reacti.brandFill,
+      shape: const StadiumBorder(),
+      child: InkWell(
+        customBorder: const StadiumBorder(),
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 9.h),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 7.w,
+            children: [
+              icon,
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 15.sp,
+                  fontWeight: FontWeight.w600,
+                  color: reacti.onBrandFill,
                 ),
               ),
-            ),
+            ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small round button beside the pill. Its thin edge keeps it visible on
+/// a white card (a group) as well as on the chat's own background.
+class _QuietAction extends StatelessWidget {
+  const _QuietAction({
+    super.key,
+    required this.tooltip,
+    required this.icon,
+    required this.onTap,
+  });
+
+  /// What a long press and a screen reader say.
+  final String tooltip;
+
+  /// The picture in the circle.
+  final IconData icon;
+
+  /// Runs the action.
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final reacti = context.reacti;
+    return Material(
+      color: reacti.card,
+      shape: CircleBorder(side: BorderSide(color: reacti.hairline)),
+      child: IconButton(
+        tooltip: tooltip,
+        onPressed: onTap,
+        constraints: BoxConstraints.tightFor(width: 38.w, height: 38.w),
+        padding: EdgeInsets.zero,
+        icon: Icon(icon, size: 18.sp, color: reacti.iconPrimary),
+      ),
+    );
+  }
+}
+
+/// The mark of "Watch together": a tall picture beside a round face, the
+/// two things the screen it opens plays side by side.
+class _PairGlyph extends StatelessWidget {
+  const _PairGlyph();
+
+  @override
+  Widget build(BuildContext context) {
+    final color = context.reacti.onBrandFill;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      spacing: 2.sp,
+      children: [
+        Container(
+          width: 8.sp,
+          height: 13.sp,
+          decoration: BoxDecoration(
+            color: color,
+            borderRadius: BorderRadius.circular(2.5.sp),
+          ),
+        ),
+        Container(
+          width: 10.sp,
+          height: 10.sp,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
       ],
     );
   }
