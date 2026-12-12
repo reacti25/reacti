@@ -92,6 +92,12 @@ Split in two pull requests so Achia can try it on her iPhone early. 2a works ful
 - The link carries a small tag saying it came from a clip, so the insights site can count installs that started from a shared clip.
 - Nothing is added when the clip is sent inside Reacti or saved to Photos.
 
+**Added on 2026-12-12 (picked by Achia from the ideas list)**
+
+- **Drag the progress line.** A finger on the line moves both halves to that moment: a tap jumps there, a drag looks for it. The pair waits while the finger is down and carries on after.
+- **The face stays in frame.** The phone's own face finder (iPhone: Apple's Vision; Android: its built-in finder) looks at three moments of the reaction once, and the reaction's half is cut around the face instead of around the middle, on screen and in the clip. No face found means the middle, as before. Nothing leaves the phone.
+- **The end card.** The clip ends on a still picture for a second and a half: the logo, "Made with Reacti" and reacti.io. Drawn once in Dart (`clip_end_card.dart`) and handed to both phones' video tools, so it looks the same on both.
+
 **Tests for step 2**
 
 - Recipe: unit tests for tall, wide and photo media.

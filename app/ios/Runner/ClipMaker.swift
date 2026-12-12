@@ -3,6 +3,7 @@ import CoreImage
 import Flutter
 import Photos
 import UIKit
+import Vision
 
 /// Makes the shared clip: one tall video with a media and the reaction to it,
 /// side by side, in step (lib/helpers/clip_maker.dart).
@@ -12,7 +13,11 @@ import UIKit
 /// nothing about looks or timing. It reads both files frame by frame, draws
 /// each frame of the clip with Core Image and writes an H.264 and AAC mp4.
 /// The reaction's sound is kept; the media's own sound is left out, because
-/// the reaction's microphone already recorded it.
+/// the reaction's microphone already recorded it. The clip ends on a still
+/// picture, the end card, which Dart drew (lib/helpers/clip_end_card.dart).
+///
+/// It also answers where the face is in a reaction ("findFace"), so the
+/// screen and the clip can cut the reaction around the face.
 final class ClipMaker {
   private let channel: FlutterMethodChannel
 
@@ -52,6 +57,14 @@ final class ClipMaker {
     case "cancel":
       job?.cancel()
       result(nil)
+    case "findFace":
+      guard let url = (call.arguments as? String).flatMap(URL.init(string:)) else {
+        return result(nil)
+      }
+      Task {
+        let face = await Self.findFace(in: url)
+        DispatchQueue.main.async { result(face) }
+      }
     case "saveToPhotos":
       guard let path = call.arguments as? String else { return result(false) }
       Self.saveToPhotos(URL(fileURLWithPath: path)) { saved in
@@ -162,20 +175,28 @@ final class ClipMaker {
     // writer then refuses more sound until pictures arrive, and nobody is
     // left to bring them. (The simulator's encoder holds nothing back.)
     let frames = max(1, Int((recipe.length.seconds * 30).rounded(.up)))
+    // After the pair the clip holds the end card, silent, for its time.
+    let card = recipe.endCard.map { place($0, in: canvas, canvas: recipe.size) }
+    let cardFrames = card == nil ? 0 : Int((recipe.endCardLength.seconds * 30).rounded())
     let tally = FeedTally()
     var index = 0
     feed(pictures, tally: tally) {
-      guard index < frames else { return false }
+      guard index < frames + cardFrames else { return false }
       let moment = CMTime(value: CMTimeValue(index), timescale: 30)
       let time = recipe.reactionStart + moment
       var image = base
-      if let frame = film?.frame(at: recipe.mediaStart + moment) {
-        image = ClipMaker.place(frame, in: recipe.media, canvas: recipe.size)
-          .composited(over: image)
-      }
-      if let frame = face.frame(at: time) {
-        image = ClipMaker.place(frame, in: recipe.reaction, canvas: recipe.size)
-          .composited(over: image)
+      if index >= frames, let card {
+        image = card
+      } else {
+        if let frame = film?.frame(at: recipe.mediaStart + moment) {
+          image = ClipMaker.place(frame, in: recipe.media, canvas: recipe.size)
+            .composited(over: image)
+        }
+        if let frame = face.frame(at: time) {
+          image = ClipMaker.place(
+            frame, in: recipe.reaction, canvas: recipe.size, keeping: recipe.reactionCrop
+          ).composited(over: image)
+        }
       }
       var buffer: CVPixelBuffer?
       if let pool = adaptor.pixelBufferPool {
@@ -185,7 +206,7 @@ final class ClipMaker {
       context.render(image, to: buffer, bounds: canvas, colorSpace: CGColorSpaceCreateDeviceRGB())
       guard adaptor.append(buffer, withPresentationTime: time) else { throw ClipError.write }
       index += 1
-      if index % 6 == 0 { progress(Double(index) / Double(frames)) }
+      if index % 6 == 0 { progress(Double(index) / Double(frames + cardFrames)) }
       return true
     }
     if let sound { feed(sound.input, tally: tally) { try sound.appendNext() } }
@@ -199,7 +220,9 @@ final class ClipMaker {
       sound?.stop()
       throw error
     }
-    writer.endSession(atSourceTime: recipe.reactionStart + recipe.length)
+    writer.endSession(
+      atSourceTime: recipe.reactionStart
+        + CMTime(value: CMTimeValue(frames + cardFrames), timescale: 30))
     await writer.finishWriting()
     guard writer.status == .completed else { throw ClipError.write }
   }
@@ -231,9 +254,24 @@ final class ClipMaker {
   /// [image] scaled to fill [rect] and cut at its edges, as the screen's
   /// halves are. [rect] counts from the top-left corner of a picture of size
   /// [canvas]; Core Image counts from the bottom-left.
-  private static func place(_ image: CIImage, in rect: CGRect, canvas: CGSize) -> CIImage {
+  ///
+  /// [part], when given, is the piece of [image] to show, as fractions of it
+  /// from its top-left corner (the recipe's `reactionCrop`): only that piece
+  /// is placed. Without it the cut is around the middle.
+  private static func place(
+    _ image: CIImage, in rect: CGRect, canvas: CGSize, keeping part: CGRect? = nil
+  ) -> CIImage {
     let target = CGRect(
       x: rect.minX, y: canvas.height - rect.maxY, width: rect.width, height: rect.height)
+    var image = image
+    if let part {
+      let whole = image.extent
+      image = image.cropped(
+        to: CGRect(
+          x: whole.minX + part.minX * whole.width,
+          y: whole.minY + (1 - part.maxY) * whole.height,
+          width: part.width * whole.width, height: part.height * whole.height))
+    }
     let source = image.extent
     let scale = max(target.width / source.width, target.height / source.height)
     let centre = CGAffineTransform(
@@ -266,6 +304,41 @@ final class ClipMaker {
     guard let image = CIImage(image: drawn) else { return CIImage.empty() }
     return image.transformed(
       by: CGAffineTransform(translationX: band.minX, y: recipe.size.height - band.maxY))
+  }
+
+  /// Where the face is in the video at [url]: the middle of the biggest
+  /// face, as `[x, y]` fractions of the upright picture from its top-left
+  /// corner. Nil when no face shows or the video cannot be read.
+  ///
+  /// Three moments of the video are looked at with Apple's Vision and their
+  /// answers averaged, so one turned head does not decide. The pictures are
+  /// read small and from the nearest stored frame: quick, and plenty for
+  /// finding a face.
+  private static func findFace(in url: URL) async -> [Double]? {
+    let asset = AVURLAsset(url: url)
+    guard let length = try? await asset.load(.duration).seconds, length > 0 else { return nil }
+    let reader = AVAssetImageGenerator(asset: asset)
+    reader.appliesPreferredTrackTransform = true
+    reader.maximumSize = CGSize(width: 480, height: 480)
+    var found: [CGPoint] = []
+    for part in [0.25, 0.5, 0.75] {
+      let moment = CMTime(seconds: length * part, preferredTimescale: 600)
+      guard let picture = try? await reader.image(at: moment).image else { continue }
+      let request = VNDetectFaceRectanglesRequest()
+      try? VNImageRequestHandler(cgImage: picture).perform([request])
+      let faces = request.results ?? []
+      guard let face = faces.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else {
+        continue
+      }
+      // Vision counts from the bottom-left corner, in fractions.
+      found.append(CGPoint(x: face.boundingBox.midX, y: 1 - face.boundingBox.midY))
+    }
+    guard !found.isEmpty else { return nil }
+    let count = Double(found.count)
+    return [
+      Double(found.map(\.x).reduce(0, +)) / count,
+      Double(found.map(\.y).reduce(0, +)) / count,
+    ]
   }
 
   /// Adds the video at [file] to the Photos library. Asks once for
@@ -306,10 +379,16 @@ private struct Recipe {
   let reaction: CGRect
   let mark: CGRect
   let markText: String
-  /// Where each file starts playing, and how long the clip is.
+  /// Where each file starts playing, and how long the pair plays.
   let reactionStart: CMTime
   let mediaStart: CMTime
   let length: CMTime
+  /// The piece of the reaction's picture to show, as fractions of it from
+  /// its top-left corner; nil shows what is around its middle.
+  let reactionCrop: CGRect?
+  /// The picture the clip ends on and for how long; nil ends with the pair.
+  let endCard: CIImage?
+  let endCardLength: CMTime
 
   init?(_ arguments: Any?) {
     guard let map = arguments as? [String: Any],
@@ -338,6 +417,12 @@ private struct Recipe {
     self.reactionStart = CMTime(value: CMTimeValue(reactionStartMs), timescale: 1000)
     self.mediaStart = CMTime(value: CMTimeValue(mediaStartMs), timescale: 1000)
     self.length = CMTime(value: CMTimeValue(lengthMs), timescale: 1000)
+    self.reactionCrop = Self.rect(map["reactionCrop"]).flatMap { $0.isEmpty ? nil : $0 }
+    let endCardMs = map["endCardMs"] as? Int ?? 0
+    self.endCard =
+      endCardMs > 0
+      ? (map["endCard"] as? FlutterStandardTypedData).flatMap { CIImage(data: $0.data) } : nil
+    self.endCardLength = CMTime(value: CMTimeValue(endCardMs), timescale: 1000)
   }
 
   /// A rect from `[left, top, width, height]`.

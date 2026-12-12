@@ -63,6 +63,53 @@ void main() {
     expect(layout.reaction.height, layout.media.height);
   });
 
+  group('coverCrop', () {
+    test('a picture of the same shape shows whole', () {
+      expect(
+        coverCrop(sourceAspect: 9 / 16, targetAspect: 9 / 16),
+        const Rect.fromLTWH(0, 0, 1, 1),
+      );
+    });
+
+    test('a tall face in a wide place keeps its middle by default', () {
+      final kept = coverCrop(sourceAspect: 9 / 16, targetAspect: 9 / 8);
+
+      expect(kept.width, 1);
+      expect(kept.height, closeTo(0.5, 1e-9));
+      expect(kept.top, closeTo(0.25, 1e-9));
+    });
+
+    test('the kept part moves to a face that sits low, and stops at the '
+        "picture's edge", () {
+      final low = coverCrop(
+        sourceAspect: 9 / 16,
+        targetAspect: 9 / 8,
+        focus: const Offset(0.5, 0.7),
+      );
+      // Centred on the face: from 0.45 to 0.95 of the height.
+      expect(low.top, closeTo(0.45, 1e-9));
+
+      final lowest = coverCrop(
+        sourceAspect: 9 / 16,
+        targetAspect: 9 / 8,
+        focus: const Offset(0.5, 0.95),
+      );
+      expect(lowest.bottom, closeTo(1, 1e-9));
+    });
+
+    test('a wide picture in a tall place loses its sides, around the face', () {
+      final kept = coverCrop(
+        sourceAspect: 16 / 9,
+        targetAspect: 8 / 9,
+        focus: const Offset(0.3, 0.5),
+      );
+
+      expect(kept.height, 1);
+      expect(kept.width, closeTo(0.5, 1e-9));
+      expect(kept.left, closeTo(0.05, 1e-9));
+    });
+  });
+
   test('the pair stays inside the box for any shapes', () {
     for (final box in [_box, const Size(320, 400), const Size(720, 976)]) {
       for (final media in [0.3, 9 / 16, 1.0, 1.01, 4 / 3, 16 / 9, 3.0]) {

@@ -5,11 +5,16 @@ import android.app.Activity
 import android.content.ContentValues
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.PointF
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.media.FaceDetector
+import android.media.MediaMetadataRetriever
+import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.os.Handler
@@ -27,6 +32,7 @@ import androidx.media3.common.audio.AudioProcessor
 import androidx.media3.common.util.Size
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.effect.BitmapOverlay
+import androidx.media3.effect.Crop
 import androidx.media3.effect.OverlayEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.effect.StaticOverlaySettings
@@ -43,6 +49,8 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import kotlin.concurrent.thread
+import kotlin.math.max
 
 /**
  * Makes the shared clip: one tall video with a media and the reaction to it,
@@ -54,7 +62,12 @@ import java.io.File
  * nothing about looks or timing. Google's Media3 Transformer reads both files
  * straight from their addresses, draws the two side by side and writes an
  * H.264 and AAC mp4. The reaction's sound is kept; the media's own sound is
- * left out, because the reaction's microphone already recorded it.
+ * left out, because the reaction's microphone already recorded it. The clip
+ * ends on a still picture, the end card, which Dart drew
+ * (lib/helpers/clip_end_card.dart).
+ *
+ * It also answers where the face is in a reaction ("findFace"), so the screen
+ * and the clip can cut the reaction around the face.
  *
  * Everything here runs on the main thread, where the channel's calls arrive
  * and where Transformer wants to be used; Transformer does the heavy work on
@@ -97,6 +110,14 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
                 cancel()
                 result.success(null)
             }
+            "findFace" -> {
+                val url = call.arguments as? String ?: return result.success(null)
+                // Reading a video's pictures takes a moment: not on the main thread.
+                thread {
+                    val face = findFace(url)
+                    main.post { result.success(face) }
+                }
+            }
             "saveToPhotos" -> save(call.arguments as? String, result)
             else -> result.notImplemented()
         }
@@ -117,6 +138,9 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
         // a kept clip; one left by a killed app is overwritten here.
         val draft = File(folder, "${recipe.key}.part")
         draft.delete()
+        // Transformer reads pictures from files: the end card is written out
+        // for it, over the one from the clip before.
+        val card = recipe.endCard?.let { File(folder, "end-card.png").apply { writeBytes(it) } }
 
         val transformer = Transformer.Builder(activity.applicationContext)
             .setVideoMimeType(MimeTypes.VIDEO_H264)
@@ -144,7 +168,7 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
             .build()
         job = Job(transformer, draft, result)
         try {
-            transformer.start(composition(recipe), draft.path)
+            transformer.start(composition(recipe, card), draft.path)
         } catch (error: RuntimeException) {
             // A recipe Transformer refuses outright (it checks its input
             // before it starts): a failure like any other, not a crash.
@@ -167,14 +191,32 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
      * The two files as Transformer plays them: the reaction first (it sets
      * the clip's frames, length and sound), the media second, each already
      * the size of its place in the picture, and the mark drawn over both.
+     *
+     * With an end card (its picture in [card]) the reaction is followed by a
+     * still that only adds the card's time to the clip; the card itself is
+     * drawn over the whole picture for that time ([EndCard]). The media's
+     * last picture stays under it, unseen.
      */
-    private fun composition(recipe: Recipe): Composition {
+    private fun composition(recipe: Recipe, card: File?): Composition {
         val reaction = EditedMediaItem.Builder(
             MediaItem.Builder()
                 .setUri(recipe.reactionUrl)
                 .setClippingConfiguration(clip(recipe.reactionStartMs, recipe.lengthMs))
                 .build(),
-        ).setEffects(fill(recipe.reaction)).build()
+        ).setEffects(fill(recipe.reaction, recipe.reactionCrop)).build()
+        val first = mutableListOf(reaction)
+        val overlays = mutableListOf<TextureOverlay>(mark(recipe))
+        val picture = recipe.endCard?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+        if (card != null && picture != null) {
+            first += EditedMediaItem.Builder(
+                MediaItem.Builder().setUri(Uri.fromFile(card))
+                    .setImageDurationMs(recipe.endCardMs).build(),
+            ).setFrameRate(30).setEffects(fill(recipe.reaction)).build()
+            // A few frames early rather than late: the reaction's file may
+            // end a hair before its stated length, and the still behind the
+            // card is not for showing.
+            overlays += EndCard(picture, fromUs = (recipe.lengthMs - 100) * 1000)
+        }
 
         val file = MediaItem.Builder().setUri(recipe.mediaUrl)
         val mediaBuilder = if (recipe.mediaIsVideo) {
@@ -192,10 +234,9 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
         }
         val media = mediaBuilder.setEffects(fill(recipe.media)).build()
 
-        val overlays: List<TextureOverlay> = listOf(mark(recipe))
         val drawnOverAll: List<Effect> = listOf(OverlayEffect(overlays))
         return Composition.Builder(
-            EditedMediaItemSequence.withAudioAndVideoFrom(listOf(reaction)),
+            EditedMediaItemSequence.withAudioAndVideoFrom(first),
             EditedMediaItemSequence.withVideoFrom(listOf(media)),
         )
             .setVideoCompositorSettings(Layout(recipe))
@@ -213,14 +254,28 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
     /**
      * Scales a file's picture to fill [rect] and cuts what sticks out, as the
      * screen's halves do. The picture leaves this exactly [rect]'s size.
+     *
+     * [part], when given, is the piece of the picture to show, as
+     * `[left, top, width, height]` fractions of it from its top-left corner
+     * (the recipe's `reactionCrop`): the rest is cut away first. Without it
+     * the cut is around the middle.
      */
-    private fun fill(rect: Rect): Effects {
-        val effects: List<Effect> = listOf(
-            Presentation.createForWidthAndHeight(
-                rect.width(),
-                rect.height(),
-                Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
-            ),
+    private fun fill(rect: Rect, part: FloatArray? = null): Effects {
+        val effects = mutableListOf<Effect>()
+        if (part != null) {
+            val (left, top, width, height) = part
+            // Media3 counts a picture from -1 to 1 each way, with up as plus.
+            effects += Crop(
+                2 * left - 1,
+                2 * (left + width) - 1,
+                1 - 2 * (top + height),
+                1 - 2 * top,
+            )
+        }
+        effects += Presentation.createForWidthAndHeight(
+            rect.width(),
+            rect.height(),
+            Presentation.LAYOUT_SCALE_TO_FIT_WITH_CROP,
         )
         return Effects(emptyList<AudioProcessor>(), effects)
     }
@@ -240,6 +295,58 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
         val baseline = band.height() / 2f - (paint.ascent() + paint.descent()) / 2f
         Canvas(bitmap).drawText(recipe.markText, band.width() / 2f, baseline, paint)
         return BitmapOverlay.createStaticBitmapOverlay(bitmap, recipe.placeOn(band))
+    }
+
+    /**
+     * Where the face is in the video at [url]: its middle, as `[x, y]`
+     * fractions of the upright picture from its top-left corner. Null when
+     * no face shows or the video cannot be read.
+     *
+     * Three moments of the video are looked at and their answers averaged,
+     * so one turned head does not decide.
+     */
+    private fun findFace(url: String): List<Double>? {
+        val reader = MediaMetadataRetriever()
+        return try {
+            if (url.startsWith("http")) reader.setDataSource(url, HashMap()) else reader.setDataSource(url)
+            val lengthMs = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: return null
+            val found = listOf(0.25, 0.5, 0.75).mapNotNull { part ->
+                reader.getFrameAtTime((lengthMs * part * 1000).toLong())?.let(::faceIn)
+            }
+            if (found.isEmpty()) null else listOf(found.map { it.x }.average(), found.map { it.y }.average())
+        } catch (error: Exception) {
+            null
+        } finally {
+            reader.release()
+        }
+    }
+
+    /**
+     * The middle of the face in [picture], in fractions of it from its
+     * top-left corner; null when none is found.
+     *
+     * ponytail: Android's own built-in face finder. It needs no download and
+     * no new library, but it only knows a face that looks at the camera in
+     * fair light; a missed face just leaves the cut around the middle.
+     * Google's ML Kit is the upgrade if faces are missed too often.
+     */
+    private fun faceIn(picture: Bitmap): PointF? {
+        // The finder wants a small picture of an even width, in this colour
+        // format.
+        val scale = 320f / max(picture.width, picture.height)
+        val width = (picture.width * scale).toInt() and 1.inv()
+        val height = (picture.height * scale).toInt()
+        if (width < 2 || height < 2) return null
+        val small = Bitmap.createScaledBitmap(picture, width, height, true)
+            .copy(Bitmap.Config.RGB_565, false)
+        val faces = arrayOfNulls<FaceDetector.Face>(1)
+        if (FaceDetector(width, height, 1).findFaces(small, faces) == 0) return null
+        val face = faces[0] ?: return null
+        val eyes = PointF().also(face::getMidPoint)
+        // The finder answers the point between the eyes; the middle of a
+        // face is a little under it.
+        return PointF(eyes.x / width, (eyes.y + face.eyesDistance() * 0.4f) / height)
     }
 
     /** The error code Dart gets for a failed export. */
@@ -332,6 +439,21 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
             recipe.placeOn(if (inputId == 0) recipe.reaction else recipe.media)
     }
 
+    /**
+     * The end card, drawn over the whole picture: unseen while the pair
+     * plays, shown from [fromUs] (the clip's own clock, in millionths of a
+     * second) on.
+     */
+    private class EndCard(private val picture: Bitmap, private val fromUs: Long) : BitmapOverlay() {
+        private val shown = StaticOverlaySettings.Builder().build()
+        private val unseen = StaticOverlaySettings.Builder().setAlphaScale(0f).build()
+
+        override fun getBitmap(presentationTimeUs: Long): Bitmap = picture
+
+        override fun getOverlaySettings(presentationTimeUs: Long): OverlaySettings =
+            if (presentationTimeUs >= fromUs) shown else unseen
+    }
+
     /** The recipe sent by Dart (ClipRecipe.toMap plus the two files and a key). */
     private class Recipe(
         /** Names the finished file; letters, digits and dashes only. */
@@ -347,10 +469,19 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
         val reaction: Rect,
         val mark: Rect,
         val markText: String,
-        /** Where each file starts playing, and how long the clip is. */
+        /** Where each file starts playing, and how long the pair plays. */
         val reactionStartMs: Long,
         val mediaStartMs: Long,
         val lengthMs: Long,
+        /**
+         * The piece of the reaction's picture to show, as
+         * `[left, top, width, height]` fractions of it from its top-left
+         * corner; null shows what is around its middle.
+         */
+        val reactionCrop: FloatArray?,
+        /** The picture the clip ends on (a PNG) and for how long; null ends with the pair. */
+        val endCard: ByteArray?,
+        val endCardMs: Long,
     ) {
         /**
          * Settings that put a picture already [rect]'s size onto [rect].
@@ -372,6 +503,7 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
                 val key = map["key"] as? String ?: return null
                 if (key.isEmpty() || !key.all { it.isLetterOrDigit() || it == '-' }) return null
                 val lengthMs = whole("lengthMs")?.takeIf { it > 0 } ?: return null
+                val endCardMs = whole("endCardMs") ?: 0L
                 return Recipe(
                     key = key,
                     mediaUrl = map["mediaUrl"] as? String ?: return null,
@@ -386,7 +518,20 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
                     reactionStartMs = whole("reactionStartMs") ?: return null,
                     mediaStartMs = whole("mediaStartMs") ?: return null,
                     lengthMs = lengthMs,
+                    reactionCrop = part(map["reactionCrop"]),
+                    endCard = (map["endCard"] as? ByteArray)?.takeIf { endCardMs > 0 },
+                    endCardMs = endCardMs,
                 )
+            }
+
+            /**
+             * A piece of a picture from `[left, top, width, height]` in
+             * fractions of it; null unless it has a size.
+             */
+            private fun part(value: Any?): FloatArray? {
+                val numbers = (value as? List<*>)?.map { (it as? Number)?.toFloat() ?: return null }
+                if (numbers == null || numbers.size != 4) return null
+                return numbers.toFloatArray().takeIf { it[2] > 0f && it[3] > 0f }
             }
 
             /** A rect from `[left, top, width, height]`; null unless it has a size. */

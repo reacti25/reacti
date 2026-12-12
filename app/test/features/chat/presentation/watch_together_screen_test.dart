@@ -37,6 +37,13 @@ class _NoClipMaker extends ClipMaker {
   bool get available => false;
 }
 
+/// A clip maker on a phone that found the face low in the reaction's
+/// picture.
+class _FaceFindingClipMaker extends _NoClipMaker {
+  @override
+  Future<Offset?> findFace(String url) async => const Offset(0.5, 0.8);
+}
+
 /// A clip maker that can make clips here and never finishes one.
 class _WaitingClipMaker extends ClipMaker {
   @override
@@ -51,6 +58,9 @@ class _WaitingClipMaker extends ClipMaker {
     required ClipRecipe recipe,
     void Function(double fraction)? onProgress,
   }) => Completer<String>().future;
+
+  @override
+  Future<Offset?> findFace(String url) async => null;
 
   @override
   Future<void> cancel() async {}
@@ -77,6 +87,25 @@ class _SizedVideoPlatform extends FakeVideoPlayerPlatform {
       size: size,
     ),
   );
+}
+
+/// A wide media video and a tall reaction: players are made reaction first.
+class _TallFaceVideoPlatform extends _SizedVideoPlatform {
+  _TallFaceVideoPlatform() : super(const Size(16, 9));
+
+  int? _reactionPlayer;
+
+  @override
+  Stream<VideoEvent> videoEventsFor(int playerId) {
+    _reactionPlayer ??= playerId;
+    return Stream<VideoEvent>.value(
+      VideoEvent(
+        eventType: VideoEventType.initialized,
+        duration: const Duration(seconds: 5),
+        size: playerId == _reactionPlayer ? const Size(9, 16) : size,
+      ),
+    );
+  }
 }
 
 /// Tall videos that can be told they reached their end, and that remember
@@ -302,6 +331,73 @@ void main() {
       await _close(tester);
     });
 
+    testWidgets('dragging the progress line moves both halves to that moment, '
+        'and the pair carries on when the finger lifts', (tester) async {
+      final platform = _EndingVideoPlatform();
+      VideoPlayerPlatform.instance = platform;
+      await _open(tester, _pairFor()!);
+      final playsBefore = platform.plays;
+      platform.seeks.clear();
+      final line = tester.getRect(
+        find.byKey(const Key('watch-together-scrub')),
+      );
+
+      // Down at a quarter of the line, dragged to its middle.
+      final finger = await tester.startGesture(
+        Offset(line.left + line.width / 4, line.center.dy),
+      );
+      await tester.pump();
+      // Held: the pair waits without the "paused" mark over it.
+      expect(find.byKey(const Key('watch-together-paused')), findsNothing);
+      await finger.moveTo(Offset(line.left + line.width / 3, line.center.dy));
+      await finger.moveTo(line.center);
+      await tester.pump();
+      await finger.up();
+      await tester.pump();
+      await tester.pump();
+
+      // The videos are five seconds long: the middle is 2.5 s, in both.
+      expect(platform.seeks.length, greaterThanOrEqualTo(2));
+      expect(
+        platform.seeks.sublist(platform.seeks.length - 2),
+        everyElement(const Duration(milliseconds: 2500)),
+      );
+      expect(
+        tester
+            .widget<LinearProgressIndicator>(
+              find.byKey(const Key('watch-together-progress')),
+            )
+            .value,
+        closeTo(0.5, 0.01),
+      );
+      expect(platform.plays, greaterThan(playsBefore));
+
+      await _close(tester);
+    });
+
+    testWidgets('a tap on the progress line jumps there, and a paused pair '
+        'stays paused', (tester) async {
+      final platform = _EndingVideoPlatform();
+      VideoPlayerPlatform.instance = platform;
+      await _open(tester, _pairFor()!);
+      await tester.tap(find.byKey(const Key('watch-together-pair')));
+      await tester.pump();
+      final playsBefore = platform.plays;
+      final line = tester.getRect(
+        find.byKey(const Key('watch-together-scrub')),
+      );
+
+      await tester.tapAt(Offset(line.left + line.width * 0.8, line.center.dy));
+      await tester.pump();
+      await tester.pump();
+
+      expect(platform.seeks.last, const Duration(seconds: 4));
+      expect(platform.plays, playsBefore);
+      expect(find.byKey(const Key('watch-together-paused')), findsOneWidget);
+
+      await _close(tester);
+    });
+
     testWidgets('a flick down closes the screen', (tester) async {
       await tester.pumpWidget(
         ScreenUtilInit(
@@ -412,6 +508,41 @@ void main() {
         find.byKey(const Key('watch-together-reaction')),
       );
       expect(media.dy, lessThan(face.dy));
+
+      await _close(tester);
+    });
+
+    testWidgets('the face half is cut around the face once the phone found '
+        'it', (tester) async {
+      VideoPlayerPlatform.instance = _SizedVideoPlatform(const Size(16, 9));
+      final real = clipMaker;
+      addTearDown(() => clipMaker = real);
+      Alignment cut() =>
+          tester
+                  .widget<FittedBox>(
+                    find.descendant(
+                      of: find.byKey(const Key('watch-together-reaction')),
+                      matching: find.byType(FittedBox),
+                    ),
+                  )
+                  .alignment
+              as Alignment;
+
+      // No face found: the middle of the picture.
+      await _open(tester, _pairFor()!);
+      expect(cut(), Alignment.center);
+      await _close(tester);
+
+      // Under wide media the face's place is wide too, so the fake's wide
+      // "face" video loses nothing; a tall one loses top and bottom.
+      VideoPlayerPlatform.instance = _TallFaceVideoPlatform();
+      clipMaker = _FaceFindingClipMaker();
+      await _open(tester, _pairFor()!);
+      // The picture glides over to the face.
+      await tester.pump(const Duration(milliseconds: 400));
+
+      expect(cut().x, 0);
+      expect(cut().y, greaterThan(0.3));
 
       await _close(tester);
     });

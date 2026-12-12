@@ -129,7 +129,7 @@ class WatchTogetherPair {
 /// recorded it.
 ///
 /// The screen is the pair and little else: Close, Sound, one thin line of
-/// progress and Share.
+/// progress, which a finger can drag to any moment, and Share.
 ///
 /// The screen owns its two players. It does not use the chat's cached ones,
 /// which allow a single video at a time; it pauses those while it is open.
@@ -190,10 +190,31 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
 
   /// Width over height of the media; decides beside (tall) or above (wide).
   double _mediaAspect = 9 / 16;
+
+  /// Where the face is in the reaction's picture, once the phone found it
+  /// ([ClipMaker.findFace]); the reaction's half is cut around it. Null cuts
+  /// around the middle.
+  Offset? _face;
   bool _failed = false;
   bool _playing = false;
   bool _muted = false;
   bool _comparing = false;
+
+  /// Whether a finger is on the progress line.
+  bool _scrubbing = false;
+
+  /// Whether the pair carries on once the finger lifts: it was playing when
+  /// the finger came down.
+  bool _resumeAfterScrub = false;
+
+  /// The finger coming down, still being handled: the lift waits for it.
+  Future<void>? _scrubStart;
+
+  /// The moment of the pair asked for and not yet shown, 0 to 1.
+  double? _wanted;
+
+  /// The moves to [_wanted] under way; null when the players are at rest.
+  Future<void>? _move;
 
   /// How much of the pair has played, 0 to 1.
   final ValueNotifier<double> _progress = ValueNotifier(0);
@@ -203,6 +224,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     super.initState();
     _trackOpened();
     _load();
+    _findFace();
   }
 
   @override
@@ -233,6 +255,13 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
         Props.exactTiming: pair.offsetMs != null,
       });
     } catch (_) {}
+  }
+
+  /// Looks for the face while the players load. It never holds the screen
+  /// up: the half glides over to the face when the answer comes.
+  Future<void> _findFace() async {
+    final face = await clipMaker.findFace(widget.pair.reactionUrl);
+    if (face != null && mounted) setState(() => _face = face);
   }
 
   /// Reads the photo's shape from the very image the chat already loaded.
@@ -349,10 +378,60 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
       recipe: ClipRecipe(
         mediaAspect: _mediaAspect,
         reactionAspect: _reaction.value.aspectRatio,
+        reactionFocus: _face,
         timeline: timeline,
       ),
     );
     if (mounted && wasPlaying) await _play();
+  }
+
+  /// A finger came down on the progress line at [fraction] of its width:
+  /// holds the pair still and shows that moment.
+  void _onScrubDown(double fraction) {
+    if (_timeline == null || _scrubbing) return;
+    _resumeAfterScrub = _playing;
+    setState(() => _scrubbing = true);
+    _moveTo(fraction);
+    _scrubStart = _playing ? _pause() : null;
+  }
+
+  /// The finger lifted: the pair carries on from where it was left, if it
+  /// was playing before.
+  Future<void> _onScrubUp() async {
+    if (!_scrubbing) return;
+    await _scrubStart;
+    await _move;
+    if (!mounted) return;
+    setState(() => _scrubbing = false);
+    if (_resumeAfterScrub) await _play();
+  }
+
+  /// Shows moment [fraction] (0 to 1) of the pair in both halves.
+  ///
+  /// A finger asks for far more moves than a player can make. They are not
+  /// queued: while one is under way only the newest is kept, so the picture
+  /// stays with the finger instead of trailing behind it.
+  void _moveTo(double fraction) {
+    final timeline = _timeline;
+    if (timeline == null) return;
+    final to = fraction.clamp(0.0, 1.0);
+    _progress.value = to;
+    _wanted = to;
+    _move ??= _makeMoves(timeline).whenComplete(() => _move = null);
+  }
+
+  /// Moves both players to [_wanted] until nothing newer was asked for.
+  Future<void> _makeMoves(PairTimeline timeline) async {
+    try {
+      for (var to = _wanted; to != null; to = _wanted) {
+        _wanted = null;
+        final at = timeline.length * to;
+        await _reaction.seekTo(timeline.reactionAt(at));
+        await _media?.seekTo(timeline.mediaAt(at));
+      }
+    } catch (_) {
+      // A player closed under us (the screen is going away): nothing to do.
+    }
   }
 
   Future<void> _toggleMute() async {
@@ -428,27 +507,55 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   /// One thin line across the top for both halves, as on a story.
   ///
   /// The players are read a few times a second; the line glides between
-  /// those readings instead of jumping.
+  /// those readings instead of jumping. A finger on the line (or anywhere in
+  /// the strip around it, which is easier to hit) moves the pair to that
+  /// moment: a tap jumps there, a drag looks for it. The line grows a little
+  /// while it is held.
   Widget _buildProgress() {
+    final line = ValueListenableBuilder<double>(
+      valueListenable: _progress,
+      builder:
+          (context, value, _) => TweenAnimationBuilder<double>(
+            tween: Tween(end: value),
+            // Starting over snaps back, and a finger is followed at once.
+            duration: value == 0 || _scrubbing ? Duration.zero : _syncEvery,
+            builder:
+                (context, shown, _) => LinearProgressIndicator(
+                  key: const Key('watch-together-progress'),
+                  value: shown,
+                  borderRadius: BorderRadius.circular(4),
+                  backgroundColor: Colors.white24,
+                  color: Colors.white,
+                ),
+          ),
+    );
     return Padding(
-      padding: EdgeInsets.fromLTRB(12.w, 6.h, 12.w, 0),
-      child: ValueListenableBuilder<double>(
-        valueListenable: _progress,
-        builder:
-            (context, value, _) => TweenAnimationBuilder<double>(
-              tween: Tween(end: value),
-              // Starting over snaps back; it does not slide backwards.
-              duration: value == 0 ? Duration.zero : _syncEvery,
-              builder:
-                  (context, shown, _) => LinearProgressIndicator(
-                    key: const Key('watch-together-progress'),
-                    value: shown,
-                    minHeight: 3,
-                    borderRadius: BorderRadius.circular(2),
-                    backgroundColor: Colors.white24,
-                    color: Colors.white,
-                  ),
+      padding: EdgeInsets.symmetric(horizontal: 12.w),
+      child: LayoutBuilder(
+        builder: (context, room) {
+          double fractionAt(Offset place) => place.dx / room.maxWidth;
+          return GestureDetector(
+            key: const Key('watch-together-scrub'),
+            behavior: HitTestBehavior.opaque,
+            onHorizontalDragDown:
+                (details) => _onScrubDown(fractionAt(details.localPosition)),
+            onHorizontalDragUpdate:
+                (details) => _moveTo(fractionAt(details.localPosition)),
+            onHorizontalDragEnd: (_) => _onScrubUp(),
+            // A tap: the finger lifted without dragging.
+            onHorizontalDragCancel: _onScrubUp,
+            child: SizedBox(
+              height: 24,
+              child: Center(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  height: _scrubbing ? 7 : 3,
+                  child: line,
+                ),
+              ),
             ),
+          );
+        },
       ),
     );
   }
@@ -526,7 +633,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
                 rect: layout.reaction,
                 child: _buildReactionPane(),
               ),
-              if (!_playing)
+              if (!_playing && !_scrubbing)
                 Center(
                   child: Icon(
                     Icons.play_arrow_rounded,
@@ -567,7 +674,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     final media = _media;
     return _Pane(
       key: const Key('watch-together-media'),
-      dimmed: !_playing,
+      dimmed: !_playing && !_scrubbing,
       child:
           media == null
               ? InboxCustomNetworkImage(
@@ -584,9 +691,9 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     final pair = widget.pair;
     return _Pane(
       key: const Key('watch-together-reaction'),
-      dimmed: !_playing,
+      dimmed: !_playing && !_scrubbing,
       label: pair.isGroup && !pair.viewerIsReactor ? pair.reactionLabel : null,
-      child: _CoverVideo(controller: _reaction),
+      child: _CoverVideo(controller: _reaction, focus: _face),
     );
   }
 
@@ -673,23 +780,58 @@ class _Pane extends StatelessWidget {
 }
 
 /// A video that fills its pane, cropped at the edges rather than squeezed.
+///
+/// The part that shows is the one around [focus] ([coverCrop]); when the
+/// focus changes the picture glides there instead of jumping.
 class _CoverVideo extends StatelessWidget {
-  const _CoverVideo({required this.controller});
+  const _CoverVideo({required this.controller, this.focus});
 
   /// The player to draw; already initialized.
   final VideoPlayerController controller;
 
+  /// What to keep in view, as fractions of the video's picture from its
+  /// top-left corner; null keeps the middle.
+  final Offset? focus;
+
   @override
   Widget build(BuildContext context) {
     final size = controller.value.size;
-    return FittedBox(
-      fit: BoxFit.cover,
-      clipBehavior: Clip.hardEdge,
-      child: SizedBox(
-        width: size.width,
-        height: size.height,
-        child: VideoPlayer(controller),
-      ),
+    return LayoutBuilder(
+      builder: (context, room) {
+        final kept = coverCrop(
+          sourceAspect: size.aspectRatio,
+          targetAspect: room.biggest.aspectRatio,
+          focus: focus ?? const Offset(0.5, 0.5),
+        );
+        return TweenAnimationBuilder<Alignment>(
+          tween: AlignmentTween(
+            end: Alignment(
+              _along(kept.left, 1 - kept.width),
+              _along(kept.top, 1 - kept.height),
+            ),
+          ),
+          duration: const Duration(milliseconds: 350),
+          curve: Curves.easeOut,
+          builder:
+              (context, alignment, child) => FittedBox(
+                fit: BoxFit.cover,
+                alignment: alignment,
+                clipBehavior: Clip.hardEdge,
+                child: child,
+              ),
+          child: SizedBox(
+            width: size.width,
+            height: size.height,
+            child: VideoPlayer(controller),
+          ),
+        );
+      },
     );
   }
+
+  /// How far along the part that is cut away the picture sits, as an
+  /// alignment counts it: -1 shows the start, 1 the end. [cut] is how much
+  /// is cut away in all and [before] how much of that comes first.
+  static double _along(double before, double cut) =>
+      cut <= 0 ? 0 : before / cut * 2 - 1;
 }

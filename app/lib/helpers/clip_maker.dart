@@ -1,7 +1,10 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../features/chat/logic/clip_recipe.dart';
+import 'clip_end_card.dart';
 
 /// Why a clip could not be made.
 class ClipFailure implements Exception {
@@ -45,8 +48,9 @@ class ClipMaker {
   ///
   /// [key] names the kept file (letters, digits and dashes). [mediaUrl] is
   /// the photo or video ([mediaIsVideo] says which) and [reactionUrl] the
-  /// reaction; [recipe] says where each sits and what plays when.
-  /// [onProgress] gets 0 to 1 while it works. Throws [ClipFailure].
+  /// reaction; [recipe] says where each sits and what plays when. The clip
+  /// ends on the end card ([clipEndCard]). [onProgress] gets 0 to 1 while it
+  /// works. Throws [ClipFailure].
   Future<String> make({
     required String key,
     required String mediaUrl,
@@ -67,6 +71,7 @@ class ClipMaker {
         'mediaUrl': mediaUrl,
         'mediaIsVideo': mediaIsVideo,
         'reactionUrl': reactionUrl,
+        'endCard': await clipEndCard(),
       });
       if (path == null) throw const ClipFailure('failed');
       return path;
@@ -77,6 +82,42 @@ class ClipMaker {
     } finally {
       _channel.setMethodCallHandler(null);
     }
+  }
+
+  /// Where the face is in the video at [url]: its middle, as fractions of
+  /// the picture from the top-left corner. Null when no face was found or
+  /// the phone could not look.
+  ///
+  /// The phone's own face finder looks at a few moments of the video
+  /// (iPhone: Apple's Vision; Android: its built-in finder). An answer is
+  /// remembered, so the screen and the clip made from it agree and nothing
+  /// is looked up twice.
+  ///
+  /// ponytail: remembered for as long as the app runs, a few numbers per
+  /// reaction watched. Cap it if a session ever watches thousands.
+  Future<Offset?> findFace(String url) => _faces[url] ??= _lookForFace(url);
+
+  final Map<String, Future<Offset?>> _faces = {};
+
+  Future<Offset?> _lookForFace(String url) async {
+    Offset? face;
+    try {
+      final found =
+          available
+              ? await _channel.invokeMethod<List<Object?>>('findFace', url)
+              : null;
+      if (found != null && found.length == 2) {
+        face = Offset(
+          (found[0]! as num).toDouble().clamp(0.0, 1.0),
+          (found[1]! as num).toDouble().clamp(0.0, 1.0),
+        );
+      }
+    } catch (_) {
+      // No face finder here, or it broke: the middle of the picture is used.
+    }
+    // "Not found" may be a bad connection: look again next time.
+    if (face == null) unawaited(_faces.remove(url));
+    return face;
   }
 
   /// Stops the clip being made; its [make] then throws a cancelled
