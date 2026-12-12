@@ -8,7 +8,7 @@
 //
 // Plan: docs/PLAN-watch-together-2026-12-10.md, step 2.1.
 
-import 'dart:ui' show Rect, Size;
+import 'dart:ui' show Offset, Rect, Size;
 
 import 'pair_layout.dart';
 import 'pair_timeline.dart';
@@ -20,7 +20,8 @@ import 'pair_timeline.dart';
 /// sits in its middle as on screen ([PairLayout]): tall media beside the
 /// face, wide media above it. Right under the pair a thin band shows
 /// [markText]. The top and bottom of the frame stay empty: that is where
-/// other apps put their own buttons over a story.
+/// other apps put their own buttons over a story. After the pair the clip
+/// holds one still picture for [endCardMs] (lib/helpers/clip_end_card.dart).
 ///
 /// ```dart
 /// final recipe = ClipRecipe(mediaAspect: 9 / 16, timeline: timeline);
@@ -29,11 +30,14 @@ import 'pair_timeline.dart';
 /// ```
 class ClipRecipe {
   /// Lays out the pair for media and a reaction whose width over height are
-  /// [mediaAspect] and [reactionAspect], timed by [timeline].
+  /// [mediaAspect] and [reactionAspect], timed by [timeline]. The reaction is
+  /// cut around [reactionFocus], where the face is in its picture (fractions
+  /// from the top-left corner); null cuts around the middle.
   ClipRecipe({
     required double mediaAspect,
     required this.timeline,
     double reactionAspect = 9 / 16,
+    Offset? reactionFocus,
   }) {
     final layout = PairLayout(
       box: Size(width.toDouble(), height - 2 * _margin - _band),
@@ -44,6 +48,11 @@ class ClipRecipe {
     media = _whole(layout.media.translate(0, _margin));
     reaction = _whole(layout.reaction.translate(0, _margin));
     mark = Rect.fromLTWH(0, reaction.bottom, width.toDouble(), _band);
+    reactionCrop = coverCrop(
+      sourceAspect: reactionAspect,
+      targetAspect: reaction.width / reaction.height,
+      focus: reactionFocus ?? const Offset(0.5, 0.5),
+    );
   }
 
   /// The clip's picture, in pixels: 9:16, small enough to make quickly and
@@ -56,6 +65,10 @@ class ClipRecipe {
   /// What the band under the pair says. Apps that drop a share's text keep
   /// the video, so the address anyone can type is in the picture itself.
   static const String markText = 'reacti.io';
+
+  /// How long the clip holds its last picture, the end card, after the pair.
+  /// Long enough to read two short lines, short enough not to be skipped.
+  static const int endCardMs = 1500;
 
   /// Height of the band that holds [markText].
   static const double _band = 64;
@@ -78,9 +91,14 @@ class ClipRecipe {
   /// The band right under the pair, for [markText].
   late final Rect mark;
 
+  /// The part of the reaction's picture that fills [reaction], as fractions
+  /// of that picture ([coverCrop]).
+  late final Rect reactionCrop;
+
   /// The recipe as the phone's video tool reads it: each rect as
   /// `[left, top, width, height]` from the top-left corner, times in
-  /// milliseconds.
+  /// milliseconds. `reactionCrop` alone is in fractions of the reaction's own
+  /// picture, not in pixels.
   Map<String, Object?> toMap() => {
     'width': width,
     'height': height,
@@ -91,6 +109,13 @@ class ClipRecipe {
     'reactionStartMs': timeline.reactionAt(Duration.zero).inMilliseconds,
     'mediaStartMs': timeline.mediaAt(Duration.zero).inMilliseconds,
     'lengthMs': timeline.length.inMilliseconds,
+    'reactionCrop': [
+      reactionCrop.left,
+      reactionCrop.top,
+      reactionCrop.width,
+      reactionCrop.height,
+    ],
+    'endCardMs': endCardMs,
   };
 
   /// [rect] on whole pixels.

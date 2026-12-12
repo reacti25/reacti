@@ -7,8 +7,13 @@
 // simulator too, which has no camera. That a real recording carries its
 // timing number is checked in patent_loop_test.dart.
 //
+// A tap on the progress line must move both halves to that moment, and the
+// phone's face finder must answer (the lab's video has no face in it, so the
+// answer itself is only printed).
+//
 // The journey goes on to Share: the clip is made on the device and sent into
-// the smoke group, where it must arrive as a normal tall video.
+// the smoke group, where it must arrive as a normal tall video that ends on
+// the end card.
 //
 // Driven by the testing lab (.github/workflows/testing-lab.yml). Plan:
 // docs/PLAN-watch-together-2026-12-10.md, step 1.
@@ -19,7 +24,9 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
+import 'package:reacti_app/features/chat/logic/clip_recipe.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
+import 'package:reacti_app/helpers/clip_maker.dart';
 import 'package:reacti_app/main.dart' as app;
 import 'package:reacti_app/networks/endpoints.dart' as endpoints;
 import 'package:video_player/video_player.dart';
@@ -136,6 +143,23 @@ void main() {
     askHost('screenshot pair');
     await _draw(tester, 3);
 
+    await jumpToTheMiddle(tester);
+
+    // The phone's own face finder ran on the reaction and answered, face or
+    // no face.
+    final face = await clipMaker.findFace(
+      tester
+          .widget<VideoPlayer>(
+            find.descendant(
+              of: find.byKey(const Key('watch-together-reaction')),
+              matching: find.byType(VideoPlayer),
+            ),
+          )
+          .controller
+          .dataSource,
+    );
+    debugPrint('watch_together: the face finder answered $face');
+
     // Watching it here is watching it: bravo's "watched" mark fills.
     await waitFor(
       () async => (await bravo.conversation(alpha.id)).any(
@@ -163,10 +187,67 @@ Future<void> _draw(WidgetTester tester, int seconds) async {
   }
 }
 
+/// The player inside the half of the pair keyed [half].
+VideoPlayerController _playerOf(WidgetTester tester, String half) =>
+    tester
+        .widget<VideoPlayer>(
+          find.descendant(
+            of: find.byKey(Key(half)),
+            matching: find.byType(VideoPlayer),
+          ),
+        )
+        .controller;
+
+/// On "Watch together": pauses the pair, taps the middle of the progress
+/// line and waits for both halves to be at the pair's middle, then lets the
+/// pair carry on.
+Future<void> jumpToTheMiddle(WidgetTester tester) async {
+  final reaction = _playerOf(tester, 'watch-together-reaction');
+  final media = _playerOf(tester, 'watch-together-media');
+  // The camera ran 0.2 s before the media appeared (mediaOffsetMs: -200):
+  // the pair is the reaction without that part.
+  const lead = Duration(milliseconds: 200);
+  final half = (reaction.value.duration - lead) * 0.5;
+
+  await tester.tap(find.byKey(const Key('watch-together-pair')));
+  await pumpUntilFound(tester, find.byKey(const Key('watch-together-paused')));
+  await tester.tapAt(
+    tester.getCenter(find.byKey(const Key('watch-together-scrub'))),
+  );
+  bool near(Duration at, Duration wanted) =>
+      (at - wanted).inMilliseconds.abs() < 400;
+  await waitFor(
+    () async =>
+        near(reaction.value.position, half + lead) &&
+        near(media.value.position, half),
+    what:
+        'both halves at the middle after a tap on the line '
+        '(wanted reaction ${half + lead} and media $half)',
+    tester: tester,
+  );
+  expect(
+    tester
+        .widget<LinearProgressIndicator>(
+          find.byKey(const Key('watch-together-progress')),
+        )
+        .value,
+    closeTo(0.5, 0.05),
+  );
+
+  await tester.tap(find.byKey(const Key('watch-together-pair')));
+  await waitFor(
+    () async =>
+        find.byKey(const Key('watch-together-paused')).evaluate().isEmpty,
+    what: 'the pair to carry on',
+    tester: tester,
+  );
+}
+
 /// From "Watch together": makes the clip of the pair on screen and sends it
 /// into the smoke group with "Send in Reacti". What arrives must be a normal
 /// video (not a reaction): tall, playable, and as long as the part of the
-/// reaction the pair plays. Leaves the app back on "Watch together".
+/// reaction the pair plays plus the end card. Leaves the app back on "Watch
+/// together".
 Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   final groupId = await alpha.groupId(smokeGroupName);
   final before = {for (final m in await alpha.groupMessages(groupId)) m['id']};
@@ -222,7 +303,8 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   expect(clip!['message_type'], isNot('reaction'));
 
   // The file that arrived is the recipe's tall picture, and lasts as long
-  // as the reaction minus the 0.2 s the camera ran before the media.
+  // as the reaction minus the 0.2 s the camera ran before the media, plus
+  // the end card.
   final arrived = VideoPlayerController.networkUrl(
     Uri.parse('${clip!['file']}'),
   );
@@ -233,7 +315,10 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   // that. Any player shows it upright.
   expect(arrived.value.size.shortestSide, 720);
   expect(arrived.value.size.longestSide, 1280);
-  final expected = reaction.value.duration - const Duration(milliseconds: 200);
+  final expected =
+      reaction.value.duration -
+      const Duration(milliseconds: 200) +
+      const Duration(milliseconds: ClipRecipe.endCardMs);
   expect(
     (arrived.value.duration - expected).inMilliseconds.abs(),
     lessThan(500),
@@ -276,6 +361,15 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   // drawing while the host takes its picture.
   await _draw(tester, 2);
   askHost('screenshot shared-clip');
+  await _draw(tester, 4);
+  // And of how it ends: the clip runs out and stays on its last picture,
+  // the end card (watch_together-shared-clip-end.png).
+  await arrived.seekTo(
+    arrived.value.duration - const Duration(milliseconds: 1000),
+  );
+  await arrived.play();
+  await _draw(tester, 3);
+  askHost('screenshot shared-clip-end');
   await _draw(tester, 4);
   navigator.pop();
   await tester.pump(const Duration(seconds: 1));

@@ -6,7 +6,7 @@
 // Plan: docs/PLAN-watch-together-2026-12-10.md, steps 1.4 and 2.1.
 
 import 'dart:math' as math;
-import 'dart:ui' show Rect, Size;
+import 'dart:ui' show Offset, Rect, Size;
 
 /// The two halves of a pair inside a box.
 ///
@@ -74,4 +74,41 @@ class PairLayout {
 
   /// Where the reaction sits.
   late final Rect reaction;
+}
+
+/// The part of a picture that shows when it fills a place of another shape
+/// edge to edge: what is left after the cut, as fractions of the picture
+/// (0 to 1, from its top-left corner).
+///
+/// [sourceAspect] and [targetAspect] are width over height of the picture
+/// and of the place. The kept part is centred on [focus] (fractions of the
+/// picture, by default its middle) as far as the picture's edges allow, so
+/// a face that sits low in its frame is not cut at the chin.
+///
+/// ```dart
+/// // A tall 9:16 face in a square place: 56% of its height shows.
+/// coverCrop(sourceAspect: 9 / 16, targetAspect: 1);
+/// // Rect.fromLTWH(0, 0.22, 1, 0.56), the middle
+/// coverCrop(
+///   sourceAspect: 9 / 16,
+///   targetAspect: 1,
+///   focus: const Offset(0.5, 0.7),
+/// ); // Rect.fromLTWH(0, 0.42, 1, 0.56), around the face
+/// ```
+Rect coverCrop({
+  required double sourceAspect,
+  required double targetAspect,
+  Offset focus = const Offset(0.5, 0.5),
+}) {
+  // A picture wider than its place loses its sides; a taller one, its top
+  // and bottom.
+  final wider = sourceAspect > targetAspect;
+  final width = wider ? targetAspect / sourceAspect : 1.0;
+  final height = wider ? 1.0 : sourceAspect / targetAspect;
+  return Rect.fromLTWH(
+    (focus.dx - width / 2).clamp(0.0, 1 - width),
+    (focus.dy - height / 2).clamp(0.0, 1 - height),
+    width,
+    height,
+  );
 }

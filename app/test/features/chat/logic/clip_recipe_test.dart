@@ -1,7 +1,7 @@
 // Tests for ClipRecipe: where the two halves and the mark sit in the shared
 // clip's 720 by 1280 picture, and the timing handed to the phone's video tool.
 
-import 'dart:ui' show Rect;
+import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/logic/clip_recipe.dart';
@@ -75,6 +75,31 @@ void main() {
     expect(map['reactionStartMs'], 300);
     expect(map['mediaStartMs'], 0);
     expect(map['lengthMs'], 19700);
+    // The end card's time, and the whole face: both halves have its shape
+    // here bar a hair of rounding.
+    expect(map['endCardMs'], 1500);
+    final kept = map['reactionCrop']! as List<double>;
+    expect(kept[0], closeTo(0.125, 0.001));
+    expect(kept[1], 0);
+    expect(kept[2], closeTo(0.75, 0.001));
+    expect(kept[3], 1);
+  });
+
+  test('under wide media the face is cut around where it is', () {
+    final middle = ClipRecipe(mediaAspect: 16 / 9, timeline: _timeline);
+    final low = ClipRecipe(
+      mediaAspect: 16 / 9,
+      timeline: _timeline,
+      reactionFocus: const Offset(0.5, 0.75),
+    );
+
+    // The face's place is wider than the face: some height is cut away.
+    expect(middle.reactionCrop.height, lessThan(1));
+    expect(middle.reactionCrop.center.dy, closeTo(0.5, 1e-9));
+    expect(low.reactionCrop.top, greaterThan(middle.reactionCrop.top));
+    expect(low.reactionCrop.bottom, lessThanOrEqualTo(1));
+    // Only the cut moves; the place in the clip's picture does not.
+    expect(low.reaction, middle.reaction);
   });
 
   test('a media that was already running starts where it was', () {

@@ -86,6 +86,19 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
     super.dispose();
   }
 
+  /// The name the finished clip is kept under on the phone.
+  ///
+  /// "v2": a change to the recipe gets a new number, so clips kept under the
+  /// old look are not handed out again. The last two numbers say where the
+  /// face is cut: a clip made before the phone found the face is not handed
+  /// out once it has.
+  String get _key {
+    final pair = widget.pair;
+    final cut = widget.recipe.reactionCrop;
+    return 'v2-${pair.isGroup ? 'g' : 's'}${pair.reactionId}'
+        '-${(cut.left * 100).round()}-${(cut.top * 100).round()}';
+  }
+
   /// Makes the clip (or finds the kept one) and counts how it went.
   Future<void> _make() async {
     final pair = widget.pair;
@@ -94,9 +107,7 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
     String? failure;
     try {
       final path = await clipMaker.make(
-        // "v1": a change to the recipe gets a new number, so clips kept
-        // under the old look are not handed out again.
-        key: 'v1-${pair.isGroup ? 'g' : 's'}${pair.reactionId}',
+        key: _key,
         mediaUrl: pair.mediaUrl,
         mediaIsVideo: pair.mediaIsVideo,
         reactionUrl: pair.reactionUrl,
