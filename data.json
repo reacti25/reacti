@@ -1,44 +1,70 @@
 {
-  "generatedAt": "2026-12-13T17:27:20Z",
+  "generatedAt": "2026-12-13T17:39:48Z",
   "runs": [
     {
-      "id": 49140507762,
+      "id": 49141824889,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "11a71426500237191780625753b3149ac2a12679",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-13T17:27:13Z",
-      "updatedAt": "2026-12-13T17:27:16Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49140507762",
+      "createdAt": "2026-12-13T17:39:40Z",
+      "updatedAt": "2026-12-13T17:39:43Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49141824889",
       "durationSec": 3
+    },
+    {
+      "id": 49140523385,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "8c52c050eca55904a58f0e31b1441d294db266cc",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-13T17:27:22Z",
+      "updatedAt": "2026-12-13T17:27:47Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49140523385",
+      "durationSec": 25
+    },
+    {
+      "id": 49140507762,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "11a71426500237191780625753b3149ac2a12679",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-13T17:27:13Z",
+      "updatedAt": "2026-12-13T17:27:24Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49140507762",
+      "durationSec": 11
     },
     {
       "id": 49140381077,
       "name": "Insights site",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "11a71426500237191780625753b3149ac2a12679",
       "displayTitle": "Insights site",
       "createdAt": "2026-12-13T17:26:00Z",
-      "updatedAt": "2026-12-13T17:26:03Z",
+      "updatedAt": "2026-12-13T17:27:27Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49140381077",
-      "durationSec": 3
+      "durationSec": 87
     },
     {
       "id": 49140332370,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "fix/backend-safety-2026-12",
       "headSha": "333a1c2ee85c47d26cc270da25cacae9b3032077",
       "displayTitle": "fix(backend): safer upload names, keep auth cache on deploy, cap wrong codes, schedule one-time cleanup",
       "createdAt": "2026-12-13T17:25:32Z",
-      "updatedAt": "2026-12-13T17:25:42Z",
+      "updatedAt": "2026-12-13T17:39:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49140332370",
-      "durationSec": 10
+      "durationSec": 845
     },
     {
       "id": 49140332348,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-13T07:17:47Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49081023746",
       "durationSec": 15
-    },
-    {
-      "id": 49081023740,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/face-focus",
-      "headSha": "eaba5e09ca5a6d242b41776ab181ced7320b588b",
-      "displayTitle": "feat(chat): the cameraman, every reaction framed around its face",
-      "createdAt": "2026-12-13T07:17:32Z",
-      "updatedAt": "2026-12-13T07:17:54Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49081023740",
-      "durationSec": 22
-    },
-    {
-      "id": 49081023730,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/face-focus",
-      "headSha": "eaba5e09ca5a6d242b41776ab181ced7320b588b",
-      "displayTitle": "feat(chat): the cameraman, every reaction framed around its face",
-      "createdAt": "2026-12-13T07:17:32Z",
-      "updatedAt": "2026-12-13T07:18:02Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49081023730",
-      "durationSec": 30
     }
   ]
 }
