@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
@@ -84,40 +82,25 @@ class ClipMaker {
     }
   }
 
-  /// Where the face is in the video at [url]: its middle, as fractions of
-  /// the picture from the top-left corner. Null when no face was found or
-  /// the phone could not look.
+  /// Where the face is through the video at [source] (an address or a file
+  /// on the phone), as [FaceFraming.fromRaw] reads it: how many moments were
+  /// looked at, then the time and the face's box for each moment that showed
+  /// one. Null when the phone could not look at all (no face finder here, or
+  /// the video could not be read), which is not the same as "no face".
   ///
-  /// The phone's own face finder looks at a few moments of the video
-  /// (iPhone: Apple's Vision; Android: its built-in finder). An answer is
-  /// remembered, so the screen and the clip made from it agree and nothing
-  /// is looked up twice.
-  ///
-  /// ponytail: remembered for as long as the app runs, a few numbers per
-  /// reaction watched. Cap it if a session ever watches thousands.
-  Future<Offset?> findFace(String url) => _faces[url] ??= _lookForFace(url);
-
-  final Map<String, Future<Offset?>> _faces = {};
-
-  Future<Offset?> _lookForFace(String url) async {
-    Offset? face;
+  /// The phone's own face finder does the looking, twice a second (iPhone:
+  /// Apple's Vision; Android: Google's ML Kit). Nothing leaves the phone.
+  Future<List<double>?> trackFace(String source) async {
+    if (!available) return null;
     try {
-      final found =
-          available
-              ? await _channel.invokeMethod<List<Object?>>('findFace', url)
-              : null;
-      if (found != null && found.length == 2) {
-        face = Offset(
-          (found[0]! as num).toDouble().clamp(0.0, 1.0),
-          (found[1]! as num).toDouble().clamp(0.0, 1.0),
-        );
-      }
+      final found = await _channel.invokeMethod<List<Object?>>(
+        'trackFace',
+        source,
+      );
+      return found?.map((value) => (value! as num).toDouble()).toList();
     } catch (_) {
-      // No face finder here, or it broke: the middle of the picture is used.
+      return null;
     }
-    // "Not found" may be a bad connection: look again next time.
-    if (face == null) unawaited(_faces.remove(url));
-    return face;
   }
 
   /// Stops the clip being made; its [make] then throws a cancelled

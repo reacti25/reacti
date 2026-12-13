@@ -54,6 +54,15 @@ cp ../.github/scripts/lab_server.php server.php
 # demo video is silent, and the clip maker's sound path is where real phones
 # differ). Served like any other file under public/.
 cp ../.github/scripts/lab_clip_with_sound.mp4 public/lab_clip_with_sound.mp4
+# A reaction with a real face in it, for the same journey: the face glides
+# from the top-left to the bottom-right, so each phone's own face finder can
+# be checked on a real face that moves (face framing). It is stored lying on
+# its side with a "turn me" note, as an Android phone stores a front-camera
+# recording, and has a quiet tone for a sound track. The face is NASA's
+# portrait of astronaut Eileen Collins (public domain; the test picture
+# "astronaut" of the scikit-image library), moved across a grey background
+# with ffmpeg.
+cp ../.github/scripts/lab_face_clip.mp4 public/lab_face_clip.mp4
 nohup php artisan serve --host=0.0.0.0 --port=8000 > ../e2e-api.log 2>&1 &
 
 wait_for http://127.0.0.1:8000/api/check

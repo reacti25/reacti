@@ -16,8 +16,9 @@ import Vision
 /// the reaction's microphone already recorded it. The clip ends on a still
 /// picture, the end card, which Dart drew (lib/helpers/clip_end_card.dart).
 ///
-/// It also answers where the face is in a reaction ("findFace"), so the
-/// screen and the clip can cut the reaction around the face.
+/// It also answers where the face is through a reaction ("trackFace"), so
+/// the chat, Watch together and the clip can frame the reaction around the
+/// face (lib/features/chat/logic/face_framing.dart).
 final class ClipMaker {
   private let channel: FlutterMethodChannel
 
@@ -57,13 +58,16 @@ final class ClipMaker {
     case "cancel":
       job?.cancel()
       result(nil)
-    case "findFace":
-      guard let url = (call.arguments as? String).flatMap(URL.init(string:)) else {
+    case "trackFace":
+      guard let source = call.arguments as? String,
+        // An address on the server, or a file on the phone.
+        let url = source.hasPrefix("http") ? URL(string: source) : URL(fileURLWithPath: source)
+      else {
         return result(nil)
       }
       Task {
-        let face = await Self.findFace(in: url)
-        DispatchQueue.main.async { result(face) }
+        let faces = await Self.trackFace(in: url)
+        DispatchQueue.main.async { result(faces) }
       }
     case "saveToPhotos":
       guard let path = call.arguments as? String else { return result(false) }
@@ -306,39 +310,71 @@ final class ClipMaker {
       by: CGAffineTransform(translationX: band.minX, y: recipe.size.height - band.maxY))
   }
 
-  /// Where the face is in the video at [url]: the middle of the biggest
-  /// face, as `[x, y]` fractions of the upright picture from its top-left
-  /// corner. Nil when no face shows or the video cannot be read.
+  /// Where the face is through the video at [url], for the framing rules in
+  /// Dart (face_framing.dart): how many moments were looked at, then for
+  /// each moment that showed a face its time in milliseconds and the face's
+  /// box, as left, top, width and height in fractions of the upright picture
+  /// from its top-left corner. Nil when the video cannot be read at all,
+  /// which is not the same as "no face".
   ///
-  /// Three moments of the video are looked at with Apple's Vision and their
-  /// answers averaged, so one turned head does not decide. The pictures are
-  /// read small and from the nearest stored frame: quick, and plenty for
-  /// finding a face.
-  private static func findFace(in url: URL) async -> [Double]? {
-    let asset = AVURLAsset(url: url)
+  /// A moment every half second is looked at with Apple's Vision (at least 6
+  /// moments, at most 48). Vision finds a face at any angle and one that is
+  /// partly hidden. Two people watching together are framed together: the
+  /// box holds the biggest face and any other at least half its size.
+  /// Nothing leaves the phone.
+  ///
+  /// A video on the server is saved to the phone first and deleted after:
+  /// reading dozens of pictures over the network one by one is slow and
+  /// uneven.
+  private static func trackFace(in url: URL) async -> [Double]? {
+    var file = url
+    if !url.isFileURL {
+      let name = "face-\(UUID().uuidString)"
+      guard
+        let fetched = try? await fetch(url, into: FileManager.default.temporaryDirectory, name: name)
+      else { return nil }
+      file = fetched
+    }
+    defer { if !url.isFileURL { try? FileManager.default.removeItem(at: file) } }
+    let asset = AVURLAsset(url: file)
     guard let length = try? await asset.load(.duration).seconds, length > 0 else { return nil }
     let reader = AVAssetImageGenerator(asset: asset)
     reader.appliesPreferredTrackTransform = true
-    reader.maximumSize = CGSize(width: 480, height: 480)
-    var found: [CGPoint] = []
-    for part in [0.25, 0.5, 0.75] {
-      let moment = CMTime(seconds: length * part, preferredTimescale: 600)
-      guard let picture = try? await reader.image(at: moment).image else { continue }
+    reader.maximumSize = CGSize(width: 640, height: 640)
+    // Without this the nearest stored frame is answered, often a whole
+    // second away, and neighbouring moments would show the same picture.
+    let near = CMTime(value: 1, timescale: 10)
+    reader.requestedTimeToleranceBefore = near
+    reader.requestedTimeToleranceAfter = near
+    let moments = min(48, max(6, Int(length * 2)))
+    var looked = 0.0
+    var faces: [Double] = []
+    for index in 0..<moments {
+      let wanted = CMTime(
+        seconds: length * (Double(index) + 0.5) / Double(moments), preferredTimescale: 600)
+      guard let read = try? await reader.image(at: wanted) else { continue }
       let request = VNDetectFaceRectanglesRequest()
-      try? VNImageRequestHandler(cgImage: picture).perform([request])
-      let faces = request.results ?? []
-      guard let face = faces.max(by: { $0.boundingBox.width < $1.boundingBox.width }) else {
+      #if targetEnvironment(simulator)
+        // The simulator's graphics chip refuses Vision; its processor does not.
+        request.usesCPUOnly = true
+      #endif
+      // A moment Vision could not look at is not a moment without a face.
+      guard (try? VNImageRequestHandler(cgImage: read.image).perform([request])) != nil else {
         continue
       }
+      looked += 1
+      let boxes = (request.results ?? []).map(\.boundingBox)
+      guard let biggest = boxes.map({ $0.width * $0.height }).max() else { continue }
+      let box = boxes.filter { $0.width * $0.height >= biggest / 2 }.reduce(CGRect.null) {
+        $0.union($1)
+      }
       // Vision counts from the bottom-left corner, in fractions.
-      found.append(CGPoint(x: face.boundingBox.midX, y: 1 - face.boundingBox.midY))
+      faces += [
+        read.actualTime.seconds * 1000, Double(box.minX), Double(1 - box.maxY),
+        Double(box.width), Double(box.height),
+      ]
     }
-    guard !found.isEmpty else { return nil }
-    let count = Double(found.count)
-    return [
-      Double(found.map(\.x).reduce(0, +)) / count,
-      Double(found.map(\.y).reduce(0, +)) / count,
-    ]
+    return looked == 0 ? nil : [looked] + faces
   }
 
   /// Adds the video at [file] to the Photos library. Asks once for

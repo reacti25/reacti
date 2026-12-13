@@ -7,9 +7,12 @@
 // simulator too, which has no camera. That a real recording carries its
 // timing number is checked in patent_loop_test.dart.
 //
-// A tap on the progress line must move both halves to that moment, and the
-// phone's face finder must answer (the lab's video has no face in it, so the
-// answer itself is only printed).
+// The reaction is a video of a real face that glides from the top-left to
+// the bottom-right of the picture. The phone's own face finder must find it
+// and follow it, and the reaction circle in the chat must show it framed
+// around the face (face framing, docs/PLAN-face-framing-2026-12-12.md).
+//
+// A tap on the progress line must move both halves to that moment.
 //
 // The journey goes on to Share: the clip is made on the device and sent into
 // the smoke group, where it must arrive as a normal tall video that ends on
@@ -25,6 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';
 import 'package:reacti_app/features/chat/logic/clip_recipe.dart';
+import 'package:reacti_app/features/chat/presentation/widget/face_framed_video.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
 import 'package:reacti_app/helpers/clip_maker.dart';
 import 'package:reacti_app/main.dart' as app;
@@ -36,11 +40,17 @@ import 'support/e2e_api.dart';
 import 'support/host.dart';
 import 'support/wait.dart';
 
-/// A real video WITH sound, for both the media and the reaction. The lab's
-/// server hands it out (e2e_backend.sh puts it under public/). Sound matters:
-/// the clip maker keeps the reaction's sound, and a silent file never runs
-/// that part of it (how a clip that hung on a real iPhone passed here).
+/// A real video WITH sound, for the media. The lab's server hands it out
+/// (e2e_backend.sh puts it under public/). Sound matters: the clip maker
+/// keeps the reaction's sound, and a silent file never runs that part of it
+/// (how a clip that hung on a real iPhone passed here).
 const _clipFile = 'lab_clip_with_sound.mp4';
+
+/// The reaction: six seconds of a real face gliding from the top-left to the
+/// bottom-right of a tall picture, with a sound track too, stored lying on
+/// its side with a "turn me" note as an Android phone stores a recording
+/// (see e2e_backend.sh).
+const _faceFile = 'lab_face_clip.mp4';
 
 /// Downloads [address] whole.
 Future<List<int>> _download(String address) async {
@@ -59,9 +69,9 @@ void main() {
     final bravo = await E2eUser.login(endpoints.url, userBEmail);
     final alpha = await E2eUser.login(endpoints.url, userAEmail);
     // endpoints.url is the server's /api address; files sit beside it.
-    final clip = await _download(
-      endpoints.url.replaceFirst(RegExp(r'/api/?$'), '/$_clipFile'),
-    );
+    final files = endpoints.url.replaceFirst(RegExp(r'/api/?$'), '');
+    final clip = await _download('$files/$_clipFile');
+    final face = await _download('$files/$_faceFile');
 
     // alpha (this phone's account) sent a video; bravo opened it and their
     // reaction came back.
@@ -69,7 +79,7 @@ void main() {
     await bravo.markViewed(mediaId);
     final reactionId = await bravo.sendReaction(
       alpha.id,
-      clip,
+      face,
       replyTo: mediaId,
       mediaOffsetMs: -200,
     );
@@ -88,6 +98,9 @@ void main() {
     await pumpUntilFound(tester, button);
     await tester.ensureVisible(button);
     await tester.pump(const Duration(seconds: 1));
+
+    await seeTheCircleFramed(tester, reactionId);
+
     await tester.tap(button);
 
     // Both halves are on screen...
@@ -145,20 +158,9 @@ void main() {
 
     await jumpToTheMiddle(tester);
 
-    // The phone's own face finder ran on the reaction and answered, face or
-    // no face.
-    final face = await clipMaker.findFace(
-      tester
-          .widget<VideoPlayer>(
-            find.descendant(
-              of: find.byKey(const Key('watch-together-reaction')),
-              matching: find.byType(VideoPlayer),
-            ),
-          )
-          .controller
-          .dataSource,
+    await followTheFace(
+      _playerOf(tester, 'watch-together-reaction').dataSource,
     );
-    debugPrint('watch_together: the face finder answered $face');
 
     // Watching it here is watching it: bravo's "watched" mark fills.
     await waitFor(
@@ -197,6 +199,68 @@ VideoPlayerController _playerOf(WidgetTester tester, String half) =>
           ),
         )
         .controller;
+
+/// In the chat: the circle of the reaction [reactionId] must come to show
+/// the picture moved in on the face. The face in the lab's reaction is
+/// small, so a circle that found it lays the picture out bigger than a plain
+/// fill would; one that did not keeps the plain fill for ever.
+Future<void> seeTheCircleFramed(WidgetTester tester, int reactionId) async {
+  final circle = find.descendant(
+    of: find.byWidgetPredicate(
+      (w) => w is ReceiverMessageWidget && w.messageId == reactionId,
+    ),
+    matching: find.byType(FaceFramedVideo),
+  );
+  final picture = find.descendant(
+    of: circle,
+    matching: find.byKey(const Key('face-framed-picture')),
+  );
+  await waitFor(
+    () async =>
+        picture.evaluate().isNotEmpty &&
+        tester.getSize(picture).width > tester.getSize(circle).width * 1.2,
+    what: 'the reaction circle to move in on the face',
+    tester: tester,
+    // The phone downloads the reaction and looks at it twice a second.
+    timeout: const Duration(minutes: 3),
+  );
+  // A picture of the framed circle for a person to look at
+  // (watch_together-face-circle.png in the lab's files).
+  await _draw(tester, 1);
+  askHost('screenshot face-circle');
+  await _draw(tester, 3);
+}
+
+/// The phone's own face finder must find the face in the reaction at
+/// [address] in most of the moments it looks at, and see it go from the
+/// top-left towards the bottom-right, as it does.
+Future<void> followTheFace(String address) async {
+  final answer = await clipMaker.trackFace(address);
+  debugPrint('watch_together: the face finder answered $answer');
+  expect(answer, isNotNull, reason: 'the phone could not look at the video');
+  final looked = answer!.first;
+  final sightings = (answer.length - 1) ~/ 5;
+  expect(looked, greaterThanOrEqualTo(6));
+  expect(
+    sightings,
+    greaterThanOrEqualTo(looked * 0.6),
+    reason: 'a face in $sightings of $looked moments',
+  );
+  // Each sighting is a time and a box: left, top, width, height.
+  Offset middle(int sighting) {
+    final at = 1 + sighting * 5;
+    return Offset(
+      answer[at + 1] + answer[at + 3] / 2,
+      answer[at + 2] + answer[at + 4] / 2,
+    );
+  }
+
+  final first = middle(0), last = middle(sightings - 1);
+  expect(first.dx, lessThan(0.45), reason: 'starts on the left: $first');
+  expect(first.dy, lessThan(0.45), reason: 'starts at the top: $first');
+  expect(last.dx, greaterThan(0.5), reason: 'ends on the right: $last');
+  expect(last.dy, greaterThan(0.5), reason: 'ends at the bottom: $last');
+}
 
 /// On "Watch together": pauses the pair, taps the middle of the progress
 /// line and waits for both halves to be at the pair's middle, then lets the

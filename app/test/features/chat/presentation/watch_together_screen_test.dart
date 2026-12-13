@@ -8,9 +8,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/logic/clip_recipe.dart';
+import 'package:reacti_app/features/chat/logic/face_framing.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/watch_together_screen.dart';
 import 'package:reacti_app/helpers/clip_maker.dart';
+import 'package:reacti_app/helpers/face_framings.dart';
 import 'package:reacti_app/helpers/feature_flags.dart';
 import 'package:reacti_app/helpers/video_controller_cache.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
@@ -37,12 +39,23 @@ class _NoClipMaker extends ClipMaker {
   bool get available => false;
 }
 
-/// A clip maker on a phone that found the face low in the reaction's
-/// picture.
-class _FaceFindingClipMaker extends _NoClipMaker {
+/// A finder of framings that answers [framing] at once, without a phone.
+class _Framings extends FaceFramings {
+  _Framings([this.framing]);
+
+  /// What every reaction is framed as; null is "no face".
+  final FaceFraming? framing;
+
   @override
-  Future<Offset?> findFace(String url) async => const Offset(0.5, 0.8);
+  Future<FaceFraming?> of(String source) async => framing;
 }
+
+/// The framing of a face that stays low in the reaction's picture.
+FaceFraming get _lowFace =>
+    FaceFraming.fromRaw([
+      6,
+      for (var i = 0; i < 6; i++) ...[i * 500, 0.25, 0.65, 0.5, 0.3],
+    ])!;
 
 /// A clip maker that can make clips here and never finishes one.
 class _WaitingClipMaker extends ClipMaker {
@@ -58,9 +71,6 @@ class _WaitingClipMaker extends ClipMaker {
     required ClipRecipe recipe,
     void Function(double fraction)? onProgress,
   }) => Completer<String>().future;
-
-  @override
-  Future<Offset?> findFace(String url) async => null;
 
   @override
   Future<void> cancel() async {}
@@ -203,6 +213,9 @@ void main() {
     await initTestGetStorage();
     FeatureFlags.debugInstance = FeatureFlags.withSource(_FlagSource(true));
     realPlatform = installFakeVideoPlayerPlatform();
+    // No phone here to look for faces: every reaction shows its middle
+    // unless a test says where the face is.
+    faceFramings = _Framings();
   });
 
   tearDown(() {
@@ -512,37 +525,37 @@ void main() {
       await _close(tester);
     });
 
-    testWidgets('the face half is cut around the face once the phone found '
-        'it', (tester) async {
+    testWidgets('the face half is framed around the face once the phone '
+        'found it', (tester) async {
       VideoPlayerPlatform.instance = _SizedVideoPlatform(const Size(16, 9));
-      final real = clipMaker;
-      addTearDown(() => clipMaker = real);
-      Alignment cut() =>
+      final pane = find.byKey(const Key('watch-together-reaction'));
+      // How far the middle of the reaction's whole picture sits under the
+      // middle of its place: 0 shows the middle of the picture.
+      double pictureBelowMiddle() =>
           tester
-                  .widget<FittedBox>(
-                    find.descendant(
-                      of: find.byKey(const Key('watch-together-reaction')),
-                      matching: find.byType(FittedBox),
-                    ),
-                  )
-                  .alignment
-              as Alignment;
+              .getCenter(
+                find.descendant(
+                  of: pane,
+                  matching: find.byKey(const Key('face-framed-picture')),
+                ),
+              )
+              .dy -
+          tester.getCenter(pane).dy;
 
       // No face found: the middle of the picture.
       await _open(tester, _pairFor()!);
-      expect(cut(), Alignment.center);
+      expect(pictureBelowMiddle(), closeTo(0, 0.01));
       await _close(tester);
 
-      // Under wide media the face's place is wide too, so the fake's wide
-      // "face" video loses nothing; a tall one loses top and bottom.
+      // Under wide media the face's place is wide too, so a tall reaction
+      // loses top and bottom; with a low face it loses more of its top.
       VideoPlayerPlatform.instance = _TallFaceVideoPlatform();
-      clipMaker = _FaceFindingClipMaker();
+      faceFramings = _Framings(_lowFace);
       await _open(tester, _pairFor()!);
       // The picture glides over to the face.
       await tester.pump(const Duration(milliseconds: 400));
 
-      expect(cut().x, 0);
-      expect(cut().y, greaterThan(0.3));
+      expect(pictureBelowMiddle(), lessThan(-10));
 
       await _close(tester);
     });

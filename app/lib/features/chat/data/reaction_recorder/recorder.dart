@@ -90,6 +90,12 @@ class ReactionRecorder {
   /// while the first clip is still being captured.
   bool _isRecording = false;
 
+  /// Whether the camera is in use for a reaction right now: warming up or
+  /// recording. Read-only, for background work that should wait its turn
+  /// rather than compete with the recording (face framing); reading it
+  /// changes nothing here.
+  bool get busy => _isRecording || _warm != null;
+
   /// Why the most recent [record] call returned null, for analytics:
   /// `camera_unavailable` | `permission_denied` | `init_error` |
   /// `recording_error` | `other`, or null when the last call succeeded.

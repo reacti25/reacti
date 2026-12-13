@@ -8,8 +8,9 @@
 //
 // Plan: docs/PLAN-watch-together-2026-12-10.md, step 2.1.
 
-import 'dart:ui' show Offset, Rect, Size;
+import 'dart:ui' show Rect, Size;
 
+import 'face_framing.dart';
 import 'pair_layout.dart';
 import 'pair_timeline.dart';
 
@@ -31,13 +32,13 @@ import 'pair_timeline.dart';
 class ClipRecipe {
   /// Lays out the pair for media and a reaction whose width over height are
   /// [mediaAspect] and [reactionAspect], timed by [timeline]. The reaction is
-  /// cut around [reactionFocus], where the face is in its picture (fractions
-  /// from the top-left corner); null cuts around the middle.
+  /// cut around its face as [reactionFraming] says, with one still frame for
+  /// the whole clip; null cuts around the middle.
   ClipRecipe({
     required double mediaAspect,
     required this.timeline,
     double reactionAspect = 9 / 16,
-    Offset? reactionFocus,
+    FaceFraming? reactionFraming,
   }) {
     final layout = PairLayout(
       box: Size(width.toDouble(), height - 2 * _margin - _band),
@@ -48,11 +49,13 @@ class ClipRecipe {
     media = _whole(layout.media.translate(0, _margin));
     reaction = _whole(layout.reaction.translate(0, _margin));
     mark = Rect.fromLTWH(0, reaction.bottom, width.toDouble(), _band);
-    reactionCrop = coverCrop(
-      sourceAspect: reactionAspect,
-      targetAspect: reaction.width / reaction.height,
-      focus: reactionFocus ?? const Offset(0.5, 0.5),
-    );
+    final place = reaction.width / reaction.height;
+    reactionCrop =
+        reactionFraming?.still(
+          sourceAspect: reactionAspect,
+          targetAspect: place,
+        ) ??
+        coverCrop(sourceAspect: reactionAspect, targetAspect: place);
   }
 
   /// The clip's picture, in pixels: 9:16, small enough to make quickly and

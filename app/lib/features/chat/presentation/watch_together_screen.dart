@@ -10,14 +10,17 @@ import '../../../analytics/analytics_locator.dart';
 import '../../../analytics/events.dart';
 import '../../../common_widget/inbox_custom_network_image.dart';
 import '../../../helpers/clip_maker.dart';
+import '../../../helpers/face_framings.dart';
 import '../../../helpers/feature_flags.dart';
 import '../../../helpers/video_controller_cache.dart';
 import '../../../theme/app_theme.dart';
 import '../logic/clip_recipe.dart';
+import '../logic/face_framing.dart';
 import '../logic/pair_layout.dart';
 import '../logic/pair_timeline.dart';
 import 'clip_share_sheet.dart';
 import 'media_seal.dart';
+import 'widget/face_framed_video.dart';
 
 /// One media and the reaction to it, as "Watch together" needs them.
 class WatchTogetherPair {
@@ -191,10 +194,9 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   /// Width over height of the media; decides beside (tall) or above (wide).
   double _mediaAspect = 9 / 16;
 
-  /// Where the face is in the reaction's picture, once the phone found it
-  /// ([ClipMaker.findFace]); the reaction's half is cut around it. Null cuts
-  /// around the middle.
-  Offset? _face;
+  /// How to frame the reaction around its face, once the phone has looked
+  /// ([FaceFramings]). Null shows the middle.
+  FaceFraming? _framing;
   bool _failed = false;
   bool _playing = false;
   bool _muted = false;
@@ -224,7 +226,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     super.initState();
     _trackOpened();
     _load();
-    _findFace();
+    _findFraming();
   }
 
   @override
@@ -259,9 +261,9 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
 
   /// Looks for the face while the players load. It never holds the screen
   /// up: the half glides over to the face when the answer comes.
-  Future<void> _findFace() async {
-    final face = await clipMaker.findFace(widget.pair.reactionUrl);
-    if (face != null && mounted) setState(() => _face = face);
+  Future<void> _findFraming() async {
+    final framing = await faceFramings.of(widget.pair.reactionUrl);
+    if (framing != null && mounted) setState(() => _framing = framing);
   }
 
   /// Reads the photo's shape from the very image the chat already loaded.
@@ -378,7 +380,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
       recipe: ClipRecipe(
         mediaAspect: _mediaAspect,
         reactionAspect: _reaction.value.aspectRatio,
-        reactionFocus: _face,
+        reactionFraming: _framing,
         timeline: timeline,
       ),
     );
@@ -681,7 +683,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
                 urls: widget.pair.mediaUrl,
                 fit: BoxFit.cover,
               )
-              : _CoverVideo(controller: media),
+              : FaceFramedVideo(controller: media),
     );
   }
 
@@ -693,7 +695,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
       key: const Key('watch-together-reaction'),
       dimmed: !_playing && !_scrubbing,
       label: pair.isGroup && !pair.viewerIsReactor ? pair.reactionLabel : null,
-      child: _CoverVideo(controller: _reaction, focus: _face),
+      child: FaceFramedVideo(controller: _reaction, framing: _framing),
     );
   }
 
@@ -777,61 +779,4 @@ class _Pane extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A video that fills its pane, cropped at the edges rather than squeezed.
-///
-/// The part that shows is the one around [focus] ([coverCrop]); when the
-/// focus changes the picture glides there instead of jumping.
-class _CoverVideo extends StatelessWidget {
-  const _CoverVideo({required this.controller, this.focus});
-
-  /// The player to draw; already initialized.
-  final VideoPlayerController controller;
-
-  /// What to keep in view, as fractions of the video's picture from its
-  /// top-left corner; null keeps the middle.
-  final Offset? focus;
-
-  @override
-  Widget build(BuildContext context) {
-    final size = controller.value.size;
-    return LayoutBuilder(
-      builder: (context, room) {
-        final kept = coverCrop(
-          sourceAspect: size.aspectRatio,
-          targetAspect: room.biggest.aspectRatio,
-          focus: focus ?? const Offset(0.5, 0.5),
-        );
-        return TweenAnimationBuilder<Alignment>(
-          tween: AlignmentTween(
-            end: Alignment(
-              _along(kept.left, 1 - kept.width),
-              _along(kept.top, 1 - kept.height),
-            ),
-          ),
-          duration: const Duration(milliseconds: 350),
-          curve: Curves.easeOut,
-          builder:
-              (context, alignment, child) => FittedBox(
-                fit: BoxFit.cover,
-                alignment: alignment,
-                clipBehavior: Clip.hardEdge,
-                child: child,
-              ),
-          child: SizedBox(
-            width: size.width,
-            height: size.height,
-            child: VideoPlayer(controller),
-          ),
-        );
-      },
-    );
-  }
-
-  /// How far along the part that is cut away the picture sits, as an
-  /// alignment counts it: -1 shows the start, 1 the end. [cut] is how much
-  /// is cut away in all and [before] how much of that comes first.
-  static double _along(double before, double cut) =>
-      cut <= 0 ? 0 : before / cut * 2 - 1;
 }
