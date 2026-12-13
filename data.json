@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-13T19:24:54Z",
+  "generatedAt": "2026-12-13T19:25:08Z",
   "runs": [
     {
-      "id": 49153019405,
+      "id": 49153050001,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "67fce8425514c64fafa84ea412dbe6f791ff4eb6",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-13T19:24:45Z",
-      "updatedAt": "2026-12-13T19:24:48Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49153019405",
+      "createdAt": "2026-12-13T19:25:02Z",
+      "updatedAt": "2026-12-13T19:25:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49153050001",
       "durationSec": 3
+    },
+    {
+      "id": 49153039856,
+      "name": "pages build and deployment",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "gh-pages",
+      "headSha": "fb100b8e6522870134f534379a6bc620539a3c66",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-13T19:24:56Z",
+      "updatedAt": "2026-12-13T19:25:03Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49153039856",
+      "durationSec": 7
+    },
+    {
+      "id": 49153019405,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "67fce8425514c64fafa84ea412dbe6f791ff4eb6",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-13T19:24:45Z",
+      "updatedAt": "2026-12-13T19:24:58Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49153019405",
+      "durationSec": 13
     },
     {
       "id": 49152910156,
@@ -108,15 +134,15 @@
     {
       "id": 49152838299,
       "name": "pages build and deployment",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "cancelled",
       "headBranch": "gh-pages",
       "headSha": "10193d0f6a3a9ba62e8d4286feffc74a3c40206f",
       "displayTitle": "pages build and deployment",
       "createdAt": "2026-12-13T19:23:02Z",
-      "updatedAt": "2026-12-13T19:23:15Z",
+      "updatedAt": "2026-12-13T19:25:00Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49152838299",
-      "durationSec": 13
+      "durationSec": 118
     },
     {
       "id": 49152818040,
@@ -186,15 +212,15 @@
     {
       "id": 49152817945,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "67fce8425514c64fafa84ea412dbe6f791ff4eb6",
       "displayTitle": "fix(backend): safer upload names, keep auth cache on deploy, cap wron…",
       "createdAt": "2026-12-13T19:22:50Z",
-      "updatedAt": "2026-12-13T19:22:58Z",
+      "updatedAt": "2026-12-13T19:25:00Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49152817945",
-      "durationSec": 8
+      "durationSec": 130
     },
     {
       "id": 49152802557,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-13T13:42:10Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49116792720",
       "durationSec": 46
-    },
-    {
-      "id": 49116792718,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/backend-safety-2026-12",
-      "headSha": "d91e7cf313a047caf481b9e37faae479fca445ea",
-      "displayTitle": "fix(backend): safer upload names, keep auth cache on deploy, cap wrong codes, schedule one-time cleanup",
-      "createdAt": "2026-12-13T13:41:24Z",
-      "updatedAt": "2026-12-13T13:41:46Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49116792718",
-      "durationSec": 22
-    },
-    {
-      "id": 49116792701,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/backend-safety-2026-12",
-      "headSha": "d91e7cf313a047caf481b9e37faae479fca445ea",
-      "displayTitle": "fix(backend): safer upload names, keep auth cache on deploy, cap wrong codes, schedule one-time cleanup",
-      "createdAt": "2026-12-13T13:41:24Z",
-      "updatedAt": "2026-12-13T13:41:37Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49116792701",
-      "durationSec": 13
     }
   ]
 }
