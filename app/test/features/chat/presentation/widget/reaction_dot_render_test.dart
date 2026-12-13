@@ -8,7 +8,12 @@
 // no timers, and the trailing pump drains the controls' 5s auto-hide timer.
 
 import 'package:reacti_app/features/chat/presentation/widget/message_status_ticks.dart';
+import 'package:flick_video_player/flick_video_player.dart';
+import 'package:reacti_app/features/chat/logic/face_framing.dart';
+import 'package:reacti_app/features/chat/presentation/widget/face_framed_video.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sender_message_widget.dart';
+import 'package:reacti_app/helpers/face_framings.dart';
+import 'package:reacti_app/helpers/feature_flags.dart';
 import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -99,4 +104,68 @@ void main() {
     expect(find.byType(ReactionSeenDot), findsNothing);
     expect(find.byType(MessageStatusTicks), findsOneWidget);
   });
+
+  group('face framing of my own reaction circle', () {
+    late FaceFramings realFramings;
+    late _Framings framings;
+
+    setUp(() {
+      realFramings = faceFramings;
+      faceFramings = framings = _Framings();
+    });
+
+    tearDown(() {
+      FeatureFlags.debugResetInstance();
+      faceFramings = realFramings;
+    });
+
+    testWidgets('switch off: the plain player, and nothing is looked at', (
+      tester,
+    ) async {
+      FeatureFlags.debugInstance = FeatureFlags.withSource(_FlagSource(false));
+      await tester.pumpWidget(_wrap(_reaction(isLocal: false, isSeen: false)));
+      await tester.pump(const Duration(seconds: 6));
+
+      expect(find.byType(FlickVideoWithControls), findsOneWidget);
+      expect(find.byType(FaceFramedFlick), findsNothing);
+      expect(framings.asked, isEmpty);
+    });
+
+    testWidgets('switch on: the circle asks where the face is and frames it', (
+      tester,
+    ) async {
+      FeatureFlags.debugInstance = FeatureFlags.withSource(_FlagSource(true));
+      await tester.pumpWidget(_wrap(_reaction(isLocal: false, isSeen: false)));
+      await tester.pump(const Duration(seconds: 6));
+
+      expect(find.byType(FaceFramedFlick), findsOneWidget);
+      expect(find.byType(FlickVideoWithControls), findsNothing);
+      expect(framings.asked, ['fake/reaction.mp4']);
+    });
+  });
+}
+
+/// A flag source that answers [on] for every flag.
+class _FlagSource implements FlagSource {
+  _FlagSource(this.on);
+
+  final bool on;
+
+  @override
+  bool? cached(String key) => on;
+
+  @override
+  Future<void> reload(Iterable<String> keys) async {}
+}
+
+/// A finder of framings that finds no face and remembers what it was asked.
+class _Framings extends FaceFramings {
+  /// Every video asked about.
+  final List<String> asked = [];
+
+  @override
+  Future<FaceFraming?> of(String source) async {
+    asked.add(source);
+    return null;
+  }
 }

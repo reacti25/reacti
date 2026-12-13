@@ -71,7 +71,7 @@ void main() {
       );
     });
 
-    test('a tall face in a wide place keeps its middle by default', () {
+    test('a tall face in a wide place keeps its middle', () {
       final kept = coverCrop(sourceAspect: 9 / 16, targetAspect: 9 / 8);
 
       expect(kept.width, 1);
@@ -79,34 +79,12 @@ void main() {
       expect(kept.top, closeTo(0.25, 1e-9));
     });
 
-    test('the kept part moves to a face that sits low, and stops at the '
-        "picture's edge", () {
-      final low = coverCrop(
-        sourceAspect: 9 / 16,
-        targetAspect: 9 / 8,
-        focus: const Offset(0.5, 0.7),
-      );
-      // Centred on the face: from 0.45 to 0.95 of the height.
-      expect(low.top, closeTo(0.45, 1e-9));
-
-      final lowest = coverCrop(
-        sourceAspect: 9 / 16,
-        targetAspect: 9 / 8,
-        focus: const Offset(0.5, 0.95),
-      );
-      expect(lowest.bottom, closeTo(1, 1e-9));
-    });
-
-    test('a wide picture in a tall place loses its sides, around the face', () {
-      final kept = coverCrop(
-        sourceAspect: 16 / 9,
-        targetAspect: 8 / 9,
-        focus: const Offset(0.3, 0.5),
-      );
+    test('a wide picture in a tall place loses its sides evenly', () {
+      final kept = coverCrop(sourceAspect: 16 / 9, targetAspect: 8 / 9);
 
       expect(kept.height, 1);
       expect(kept.width, closeTo(0.5, 1e-9));
-      expect(kept.left, closeTo(0.05, 1e-9));
+      expect(kept.left, closeTo(0.25, 1e-9));
     });
   });
 

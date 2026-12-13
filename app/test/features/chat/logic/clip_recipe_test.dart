@@ -1,7 +1,7 @@
 // Tests for ClipRecipe: where the two halves and the mark sit in the shared
 // clip's 720 by 1280 picture, and the timing handed to the phone's video tool.
 
-import 'dart:ui' show Offset, Rect;
+import 'dart:ui' show Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/logic/clip_recipe.dart';

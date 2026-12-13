@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'pair_layout.dart';
+
 /// How to film a reaction so the face is in the picture: the cameraman.
 ///
 /// A reaction is recorded with no picture of oneself on screen, so the face
@@ -146,9 +148,11 @@ class FaceFraming {
     double targetAspect, {
     Size holding = Size.zero,
   }) {
-    final wider = sourceAspect > targetAspect;
-    final fillWidth = wider ? targetAspect / sourceAspect : 1.0;
-    final fillHeight = wider ? 1.0 : sourceAspect / targetAspect;
+    final fill = coverCrop(
+      sourceAspect: sourceAspect,
+      targetAspect: targetAspect,
+    );
+    final fillWidth = fill.width, fillHeight = fill.height;
     final wantedWidth = math.max(
       _faceWidth / _widestShare,
       holding.width + _faceWidth * _withMargin,
