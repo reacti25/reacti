@@ -44,6 +44,26 @@ that case, naming the rule.
    refuses them otherwise and refuses staging builds from any ref but
    develop.
 
+## Project skills: load the one that fits (from 2026-12-13)
+
+All live in `.claude/skills/`. `clean-code-standards` always comes first;
+the others add the stack-specific layer and never override it or the rules
+above. Third-party sources and licenses: `.claude/skills/licenses/README.md`.
+
+| When | Skill |
+|---|---|
+| Backend route, controller, service, migration, upload, push/broadcast | `laravel-backend` |
+| Any backend test, response-shape change | `laravel-testing` |
+| New app feature, screen state, data source, realtime, refactor | `flutter-architecture` |
+| Any app test, the patent harness, coverage | `flutter-testing` |
+| App error, layout overflow, analyze failure, native build break | `flutter-debugging` |
+| A screen's labels, tap targets, text size, contrast | `flutter-accessibility` |
+| App secrets, token storage, deep links, camera consent wording | `flutter-mobile-security` |
+| Before merging any branch that touches auth, uploads, chat access or secrets | `security-diff-review` |
+| A change to `.github/workflows/` | `ci-workflow-security` |
+| AndroidManifest, permissions, Gradle/AGP, Play submission | `android-app-health` |
+| Info.plist, privacy answers, TestFlight, App Store submission, release notes | `ios-release-health` |
+
 ## What this repo is
 
 A monorepo holding the Reacti messaging app. `app/` is the Flutter client,
@@ -129,9 +149,8 @@ existing code to these conventions in phases R0-R10.
 * `app/lib/networks/endpoints.dart` is the single source of truth for the API
   base URL. The fallback constant is `https://reacti.io/api` (production). To
   switch envs use `--dart-define=BASE_URL=...` rather than editing the file.
-* `app/lib/main.dart` currently overrides the certificate validator
-  (`MyHttpOverrides`) which weakens TLS in production. This is on the cleanup
-  list; do not extend it.
+* The old certificate override (`MyHttpOverrides`) is gone from
+  `app/lib/main.dart`, and `app/test/no_tls_override_test.dart` keeps it out.
 * `backend/.env` is *not* in the repo. Use `backend/.env.example` to learn
   which keys are expected. Real values come from Hostinger or your local dev.
 * `backend/composer.json` was reconstructed from `composer.lock` because the
