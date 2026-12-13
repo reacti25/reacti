@@ -390,9 +390,11 @@ jobs:
           echo "--- Running migrations ---"
           php artisan migrate --force --ansi
 
-          echo "--- Clearing then rebuilding Laravel caches ---"
+          echo "--- Rebuilding Laravel config, route, view and event caches ---"
           php artisan config:clear
-          php artisan cache:clear
+          # No cache:clear: the cache holds the JWT logout blacklist, pending
+          # sign-up codes and rate-limit counters. Clearing it on every deploy
+          # made logged-out tokens valid again.
           php artisan route:clear
           php artisan view:clear
           php artisan event:clear

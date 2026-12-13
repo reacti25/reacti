@@ -143,10 +143,13 @@ class AuthService
      * @param  string  $otp  The 4-digit OTP submitted by the client.
      * @return User The created user, with `token` and `is_new_user` set.
      *
-     * @throws ApiException 404 (no pending data) or 403 (wrong/expired OTP).
+     * @throws ApiException 404 (no pending data), 403 (wrong/expired OTP) or
+     *                      429 (too many wrong codes, see {@see OtpAttemptGuard}).
      */
     public function verifyEmail(string $email, string $otp): User
     {
+        OtpAttemptGuard::ensureNotLocked('register', $email);
+
         $cachedOtp = Cache::get("register_otp_{$email}");
         $cachedData = Cache::get("register_data_{$email}");
 
@@ -155,6 +158,7 @@ class AuthService
         }
 
         if ($cachedOtp != $otp) {
+            OtpAttemptGuard::recordWrong('register', $email);
             throw new ApiException('Invalid OTP. Please try again.', 403);
         }
 
@@ -180,6 +184,7 @@ class AuthService
         Cache::forget("register_otp_{$email}");
         Cache::forget("register_data_{$email}");
         Cache::forget("register_otp_time_{$email}");
+        OtpAttemptGuard::clear('register', $email);
 
         $token = JWTAuth::fromUser($user);
 
