@@ -66,10 +66,13 @@ class PasswordResetService
      * @param  string  $otp  The 4-digit OTP submitted by the client.
      * @return string The reset token the client must present to reset.
      *
-     * @throws ApiException 404 (no user) or 400 (expired/invalid OTP).
+     * @throws ApiException 404 (no user), 400 (expired/invalid OTP) or 429
+     *                      (too many wrong codes, see {@see OtpAttemptGuard}).
      */
     public function verifyOtp(string $email, string $otp): string
     {
+        OtpAttemptGuard::ensureNotLocked('reset', $email);
+
         $user = User::where('email', $email)->first();
 
         if (! $user) {
@@ -81,8 +84,11 @@ class PasswordResetService
         }
 
         if ($user->otp !== $otp) {
+            OtpAttemptGuard::recordWrong('reset', $email);
             throw new ApiException('Invalid OTP', 400);
         }
+
+        OtpAttemptGuard::clear('reset', $email);
 
         $token = Str::random(60);
 

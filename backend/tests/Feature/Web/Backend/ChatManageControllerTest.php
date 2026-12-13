@@ -195,7 +195,7 @@ class ChatManageControllerTest extends TestCase
             File::delete(public_path($chat->file));
         }
         $resp->assertOk()->assertJsonPath('success', true);
-        $this->assertMatchesRegularExpression('#^uploads/chat/\d+-holiday\.jpg$#', $chat->file);
+        $this->assertMatchesRegularExpression('#^uploads/chat/\d+-holiday-[A-Za-z0-9]{8}\.jpg$#', $chat->file);
     }
 
     /** A text body over 1000 chars fails validation with 422. */

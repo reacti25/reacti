@@ -6,6 +6,7 @@ use App\Analytics\Analytics;
 use App\Analytics\AnalyticsEvents;
 use App\Events\MessageDeletedEvent;
 use App\Events\OneTimeScreenshotEvent;
+use App\Helpers\Helper;
 use App\Models\Chat;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\UploadedFile;
@@ -137,9 +138,7 @@ class OneTimeMediaService
      */
     public function store(UploadedFile $file): string
     {
-        $ext = strtolower($file->getClientOriginalExtension()) ?: ($file->guessExtension() ?? 'bin');
-
-        return $file->storeAs(self::DIR.'/chat', Str::random(40).'.'.$ext, 'local');
+        return $file->storeAs(self::DIR.'/chat', Str::random(40).'.'.Helper::safeExtension($file), 'local');
     }
 
     /** Whether [$path] (a stored `file` value) is a private one-time file. */
