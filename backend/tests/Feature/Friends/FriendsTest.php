@@ -236,6 +236,33 @@ class FriendsTest extends TestCase
     }
 
     /**
+     * Another user's friend list shows public profile fields only, never
+     * those friends' email or phone.
+     */
+    #[Test]
+    public function user_friend_list_hides_email_and_phone(): void
+    {
+        $me = User::factory()->create();
+        $profile = User::factory()->create();
+        $friend = User::factory()->create(['email' => 'secret@example.com', 'phone' => '+12025550199']);
+        DB::table('friends')->insert([
+            'user_id' => $profile->id,
+            'friend_id' => $friend->id,
+            'became_friends_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $resp = $this->actingAs($me, 'api')->getJson("/api/friends/users/{$profile->id}/");
+
+        $resp->assertOk();
+        $resp->assertJsonPath('data.0.id', $friend->id);
+        $resp->assertJsonPath('data.0.email', null);
+        $resp->assertJsonPath('data.0.phone', null);
+        $this->assertStringNotContainsString('secret@example.com', $resp->getContent());
+    }
+
+    /**
      * If the profile owner has blocked me (row in `user_blocks` with
      * profile=user_id, me=block_user_id) the endpoint must refuse with
      * 403. This was previously broken because the controller queried a

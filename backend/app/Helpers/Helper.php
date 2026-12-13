@@ -40,7 +40,7 @@ class Helper
             return null;
         }
 
-        $imageName = time().'-'.Str::random(5).'.'.$file->getClientOriginalExtension(); // Unique name
+        $imageName = time().'-'.Str::random(5).'.'.self::safeExtension($file);
         $path = public_path('uploads/'.$folder);
 
         if (! file_exists($path)) {
@@ -53,12 +53,47 @@ class Helper
     }
 
     /**
+     * Extensions an upload may be stored with. Files land in public/, which the
+     * web server serves directly, so anything executable or scriptable (php,
+     * phtml, html, svg, js) must never get its own extension there.
+     */
+    private const SAFE_UPLOAD_EXTENSIONS = [
+        'jpg', 'jpeg', 'png', 'gif', 'webp', 'heic', 'heif',
+        'mp4', 'mov', 'm4v', 'webm', 'avi',
+        'mp3', 'wav', 'm4a', 'aac',
+        'pdf', 'txt', 'doc', 'docx', 'xls', 'xlsx', 'zip', 'rar',
+    ];
+
+    /**
+     * Pick the extension an uploaded file is stored with.
+     *
+     * The client's extension is kept when it is on the allow-list (so a normal
+     * photo or video is stored exactly as before). Otherwise the extension is
+     * guessed from the file's bytes, and if that is not allowed either the
+     * file is stored as `.bin`, which the web server only ever downloads.
+     *
+     * Example: a real JPEG uploaded as `x.php` is stored as `.jpg`.
+     *
+     * @param  UploadedFile  $file  The uploaded file.
+     * @return string A lower-case extension without the dot.
+     */
+    public static function safeExtension($file): string
+    {
+        foreach ([$file->getClientOriginalExtension(), $file->guessExtension()] as $ext) {
+            $ext = strtolower((string) $ext);
+            if (in_array($ext, self::SAFE_UPLOAD_EXTENSIONS, true)) {
+                return $ext;
+            }
+        }
+
+        return 'bin';
+    }
+
+    /**
      * Store an uploaded file under public/uploads/{folder} using a slugged name.
      *
-     * Preserves the original extension, falling back to a MIME-based guess
-     * for HEIC/HEIF/QuickTime files that report no extension. The base
-     * name is slugged for filesystem safety while the extension is left
-     * intact.
+     * The extension comes from {@see self::safeExtension()}, never straight
+     * from the client. The base name is slugged and gets a random suffix.
      *
      * @param  UploadedFile  $file  The uploaded file.
      * @param  string  $folder  Sub-folder under uploads/ to store the file in.
@@ -71,22 +106,9 @@ class Helper
             return null;
         }
 
-        // FIX: always use original extension
-        $ext = strtolower($file->getClientOriginalExtension());
-
-        // FIX: fallback for HEIC / HEIF / QuickTime
-        if (! $ext) {
-            $mime = $file->getMimeType();
-            $map = [
-                'image/heic' => 'heic',
-                'image/heif' => 'heif',
-                'video/quicktime' => 'mov',
-            ];
-            $ext = $map[$mime] ?? 'bin';
-        }
-
-        // FIX: DO NOT slug extension
-        $filename = Str::slug(pathinfo($name, PATHINFO_FILENAME)).'.'.$ext;
+        // Random suffix: callers build $name from time(), so two uploads in the
+        // same second would otherwise overwrite each other.
+        $filename = Str::slug(pathinfo($name, PATHINFO_FILENAME)).'-'.Str::random(8).'.'.self::safeExtension($file);
 
         $path = public_path("uploads/$folder");
         if (! file_exists($path)) {

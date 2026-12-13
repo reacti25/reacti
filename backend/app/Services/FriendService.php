@@ -230,8 +230,10 @@ class FriendService
             ->toArray();
 
         // users fatch with friendsIds
+        // No email or phone: these are someone else's friends, not the
+        // caller's. FriendListResource then answers null for both keys.
         $friends = User::whereIn('id', $friendIds)
-            ->select('id', 'first_name', 'last_name', 'username', 'email', 'phone', 'avatar')
+            ->select('id', 'first_name', 'last_name', 'username', 'avatar')
             ->paginate(15);
 
         return [$profileUser, $friends];
