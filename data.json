@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-13T06:13:14Z",
+  "generatedAt": "2026-12-13T06:41:22Z",
   "runs": [
     {
-      "id": 49075513668,
+      "id": 49077902114,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "e0137b893288f036995823020db82def4c03280f",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-13T06:41:13Z",
+      "updatedAt": "2026-12-13T06:41:17Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49077902114",
+      "durationSec": 4
+    },
+    {
+      "id": 49075530008,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "bf23397d0c8ccfea37509eef30e77cc7de31e588",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-13T06:13:16Z",
+      "updatedAt": "2026-12-13T06:13:42Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49075530008",
+      "durationSec": 26
+    },
+    {
+      "id": 49075513668,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "e0137b893288f036995823020db82def4c03280f",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-13T06:13:05Z",
-      "updatedAt": "2026-12-13T06:13:08Z",
+      "updatedAt": "2026-12-13T06:13:18Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49075513668",
-      "durationSec": 3
+      "durationSec": 13
     },
     {
       "id": 49075377154,
@@ -43,15 +69,15 @@
     {
       "id": 49075377113,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "feat/face-focus",
       "headSha": "d5fd1ada03b835d902848a364a051d665c8d03dd",
       "displayTitle": "feat(chat): the cameraman, every reaction framed around its face",
       "createdAt": "2026-12-13T06:11:26Z",
-      "updatedAt": "2026-12-13T06:11:29Z",
+      "updatedAt": "2026-12-13T06:41:12Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49075377113",
-      "durationSec": 3
+      "durationSec": 1786
     },
     {
       "id": 49075377079,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-12T10:02:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/48960971579",
       "durationSec": 12
-    },
-    {
-      "id": 48960971567,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/watch-together-button",
-      "headSha": "8b91c782861b26879bce6ff736fe0760fc6f4237",
-      "displayTitle": "feat(chat): one calm line of actions, drag the line, face in frame, end card",
-      "createdAt": "2026-12-12T10:02:46Z",
-      "updatedAt": "2026-12-12T16:15:18Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48960971567",
-      "durationSec": 22352
-    },
-    {
-      "id": 48958193112,
-      "name": "Synthetic Perf (staging)",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "3ffa62578fb02a4779045071e8c112a946599819",
-      "displayTitle": "Synthetic Perf (staging)",
-      "createdAt": "2026-12-12T09:32:04Z",
-      "updatedAt": "2026-12-12T09:32:12Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/48958193112",
-      "durationSec": 8
     }
   ]
 }
