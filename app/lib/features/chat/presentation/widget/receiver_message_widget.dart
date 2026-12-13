@@ -43,6 +43,7 @@ import '../full_screen_video_viewer.dart';
 import '../watch_together_screen.dart';
 import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
+import 'face_framed_video.dart';
 import 'forwarded_label.dart';
 import 'one_time_notice.dart';
 import 'one_time_stage.dart';
@@ -1444,6 +1445,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                 _buildPlayerStack(
                   fit: StackFit.expand,
                   showFullscreenToggle: false,
+                  // Reading a one-time file ahead of its one play is not
+                  // ours to do, so a one-time reaction keeps its middle.
+                  faceFramed:
+                      !widget.oneTime &&
+                      FeatureFlags.instance.isEnabled(Flags.faceFraming),
                 ),
                 // While it loops muted, a tap plays it with sound instead of
                 // pausing it.
@@ -1588,24 +1594,37 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// The cached [FlickVideoPlayer] and, for a one-time reaction that has not
   /// played yet, the black cover over it. [fit] sizes the player to its box
   /// ([StackFit.expand] fills the reaction circle); [showFullscreenToggle]
-  /// keeps or drops the controls' full-screen icon. Only called with a
-  /// non-null [_flickManager].
+  /// keeps or drops the controls' full-screen icon. [faceFramed] shows the
+  /// picture around the face ([FaceFramedFlick]) rather than its middle: for
+  /// the reaction circle, with the face framing switch on. Only called with
+  /// a non-null [_flickManager].
   Widget _buildPlayerStack({
     StackFit fit = StackFit.loose,
     bool showFullscreenToggle = true,
+    bool faceFramed = false,
   }) {
+    final controls = CustomFlickPortraitControls(
+      showFullscreenToggle: showFullscreenToggle,
+    );
     return Stack(
       fit: fit,
       children: [
         FlickVideoPlayer(
           key: ValueKey(_flickManager),
           flickManager: _flickManager!,
-          flickVideoWithControls: FlickVideoWithControls(
-            videoFit: BoxFit.cover,
-            controls: CustomFlickPortraitControls(
-              showFullscreenToggle: showFullscreenToggle,
-            ),
-          ),
+          flickVideoWithControls:
+              faceFramed
+                  ? FaceFramedFlick(
+                    controller:
+                        _flickManager!
+                            .flickVideoManager!
+                            .videoPlayerController!,
+                    controls: controls,
+                  )
+                  : FlickVideoWithControls(
+                    videoFit: BoxFit.cover,
+                    controls: controls,
+                  ),
         ),
         // A one-time reaction shows nothing of itself until it plays
         // (screenshots are blocked only from then on); taps still reach the

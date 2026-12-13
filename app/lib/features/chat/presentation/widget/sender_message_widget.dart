@@ -13,10 +13,12 @@ import '../../../../constants/text_font_style.dart';
 import 'package:showcaseview/showcaseview.dart' show TooltipPosition;
 
 import '../../../tour/first_run_tour.dart';
+import '../../../../helpers/feature_flags.dart';
 import '../../../../helpers/video_controller_cache.dart';
 import '../../../../theme/app_theme.dart';
 import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
+import 'face_framed_video.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
 import '../watch_together_screen.dart';
@@ -676,12 +678,24 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
           FlickVideoPlayer(
             key: ValueKey(manager),
             flickManager: manager,
-            flickVideoWithControls: const FlickVideoWithControls(
-              videoFit: BoxFit.cover,
-              controls: CustomFlickPortraitControls(
-                showFullscreenToggle: false,
-              ),
-            ),
+            // With the face framing switch on the picture is shown around
+            // the face rather than its middle. (My own one-time reaction is
+            // a tile and never gets here.)
+            flickVideoWithControls:
+                FeatureFlags.instance.isEnabled(Flags.faceFraming)
+                    ? FaceFramedFlick(
+                      controller:
+                          manager.flickVideoManager!.videoPlayerController!,
+                      controls: const CustomFlickPortraitControls(
+                        showFullscreenToggle: false,
+                      ),
+                    )
+                    : const FlickVideoWithControls(
+                      videoFit: BoxFit.cover,
+                      controls: CustomFlickPortraitControls(
+                        showFullscreenToggle: false,
+                      ),
+                    ),
           ),
         if (widget.isLocal && progress != null && progress < 1.0)
           ColoredBox(

@@ -5,6 +5,7 @@ import 'dart:ui' show Offset, Rect;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/logic/clip_recipe.dart';
+import 'package:reacti_app/features/chat/logic/face_framing.dart';
 import 'package:reacti_app/features/chat/logic/pair_timeline.dart';
 
 const _timeline = PairTimeline(
@@ -90,7 +91,11 @@ void main() {
     final low = ClipRecipe(
       mediaAspect: 16 / 9,
       timeline: _timeline,
-      reactionFocus: const Offset(0.5, 0.75),
+      // A face that stays low in the reaction's picture.
+      reactionFraming: FaceFraming.fromRaw([
+        6,
+        for (var i = 0; i < 6; i++) ...[i * 500, 0.2, 0.55, 0.6, 0.4],
+      ]),
     );
 
     // The face's place is wider than the face: some height is cut away.

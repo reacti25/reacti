@@ -46,12 +46,21 @@ import 'package:reacti_app/features/chat/presentation/widget/one_time_notice.dar
 import 'package:reacti_app/features/chat/presentation/widget/receiver_reply_quote.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
+import 'package:flick_video_player/flick_video_player.dart';
+import 'package:reacti_app/features/chat/logic/face_framing.dart';
+import 'package:reacti_app/features/chat/presentation/widget/custom_video_controls.dart';
+import 'package:reacti_app/features/chat/presentation/widget/face_framed_video.dart';
+import 'package:reacti_app/helpers/face_framings.dart';
+import 'package:reacti_app/helpers/feature_flags.dart';
+import 'package:reacti_app/helpers/video_controller_cache.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../../../support/fake_video_player_platform.dart';
 import '../../../support/test_storage.dart';
 
 /// Wraps [child] in the minimum tree a [ReceiverMessageWidget] needs to
@@ -516,4 +525,112 @@ void main() {
       expect(border.top.color, ReactiColors.light.brandAccent);
     });
   });
+
+  group('face framing of the reaction circle', () {
+    const address = 'https://example.invalid/framed-reaction.mp4';
+    late VideoPlayerPlatform realPlatform;
+    late FaceFramings realFramings;
+    late _Framings framings;
+
+    setUp(() {
+      realPlatform = installFakeVideoPlayerPlatform();
+      realFramings = faceFramings;
+      faceFramings = framings = _Framings();
+    });
+
+    tearDown(() async {
+      FeatureFlags.debugResetInstance();
+      faceFramings = realFramings;
+      await VideoControllerCache.clear();
+      VideoPlayerPlatform.instance = realPlatform;
+    });
+
+    /// Shows a returned reaction with the face framing switch [on] or off.
+    Future<void> show(
+      WidgetTester tester, {
+      required bool on,
+      bool oneTime = false,
+    }) async {
+      FeatureFlags.debugInstance = FeatureFlags.withSource(_FlagSource(on));
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: address,
+            fileType: 'video',
+            messageType: 'reaction',
+            oneTime: oneTime,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+
+    /// Takes the reaction off the screen and closes its player (the circle
+    /// plays by itself, in a loop), then lets the player's own five-second
+    /// timer run out, so no test leaves one behind.
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(VideoControllerCache.clear);
+      await tester.pump(const Duration(seconds: 6));
+    }
+
+    testWidgets('switch off: the plain player, and nothing is looked at', (
+      tester,
+    ) async {
+      await show(tester, on: false);
+
+      expect(find.byType(FlickVideoWithControls), findsOneWidget);
+      expect(find.byType(FaceFramedFlick), findsNothing);
+      expect(framings.asked, isEmpty);
+      await close(tester);
+    });
+
+    testWidgets('switch on: the circle asks where the face is and frames it', (
+      tester,
+    ) async {
+      await show(tester, on: true);
+
+      expect(find.byType(FaceFramedFlick), findsOneWidget);
+      expect(find.byType(FlickVideoWithControls), findsNothing);
+      expect(framings.asked, [address]);
+      // The player's own controls are still there, over the framed picture.
+      expect(find.byType(CustomFlickPortraitControls), findsOneWidget);
+      await close(tester);
+    });
+
+    testWidgets('a one-time reaction is never looked at, switch on or not', (
+      tester,
+    ) async {
+      await show(tester, on: true, oneTime: true);
+
+      expect(find.byType(FaceFramedFlick), findsNothing);
+      expect(framings.asked, isEmpty);
+      await close(tester);
+    });
+  });
+}
+
+/// A flag source that answers [on] for every flag.
+class _FlagSource implements FlagSource {
+  _FlagSource(this.on);
+
+  final bool on;
+
+  @override
+  bool? cached(String key) => on;
+
+  @override
+  Future<void> reload(Iterable<String> keys) async {}
+}
+
+/// A finder of framings that finds no face and remembers what it was asked.
+class _Framings extends FaceFramings {
+  /// Every video asked about.
+  final List<String> asked = [];
+
+  @override
+  Future<FaceFraming?> of(String source) async {
+    asked.add(source);
+    return null;
+  }
 }

@@ -49,6 +49,7 @@ import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.File
+import java.net.URL
 import kotlin.concurrent.thread
 import kotlin.math.max
 
@@ -66,8 +67,9 @@ import kotlin.math.max
  * ends on a still picture, the end card, which Dart drew
  * (lib/helpers/clip_end_card.dart).
  *
- * It also answers where the face is in a reaction ("findFace"), so the screen
- * and the clip can cut the reaction around the face.
+ * It also answers where the face is through a reaction ("trackFace"), so the
+ * chat, Watch together and the clip can frame the reaction around the face
+ * (lib/features/chat/logic/face_framing.dart).
  *
  * Everything here runs on the main thread, where the channel's calls arrive
  * and where Transformer wants to be used; Transformer does the heavy work on
@@ -110,12 +112,12 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
                 cancel()
                 result.success(null)
             }
-            "findFace" -> {
-                val url = call.arguments as? String ?: return result.success(null)
+            "trackFace" -> {
+                val source = call.arguments as? String ?: return result.success(null)
                 // Reading a video's pictures takes a moment: not on the main thread.
                 thread {
-                    val face = findFace(url)
-                    main.post { result.success(face) }
+                    val faces = trackFace(source)
+                    main.post { result.success(faces) }
                 }
             }
             "saveToPhotos" -> save(call.arguments as? String, result)
@@ -298,43 +300,72 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
     }
 
     /**
-     * Where the face is in the video at [url]: its middle, as `[x, y]`
-     * fractions of the upright picture from its top-left corner. Null when
-     * no face shows or the video cannot be read.
+     * Where the face is through the video at [source] (an address, or a file
+     * on the phone), for the framing rules in Dart (face_framing.dart): how
+     * many moments were looked at, then for each moment that showed a face
+     * its time in milliseconds and the face's box, as left, top, width and
+     * height in fractions of the upright picture from its top-left corner.
+     * Null when the video cannot be read at all, which is not the same as
+     * "no face".
      *
-     * Three moments of the video are looked at and their answers averaged,
-     * so one turned head does not decide.
+     * A moment every half second is looked at (at least 6 moments, at most
+     * 48). Nothing leaves the phone.
+     *
+     * A video on the server is saved to the cache folder first and deleted
+     * after: reading dozens of pictures over the network one by one is far
+     * slower.
      */
-    private fun findFace(url: String): List<Double>? {
+    private fun trackFace(source: String): List<Double>? {
+        val copy =
+            if (source.startsWith("http")) File(activity.cacheDir, "face-${System.nanoTime()}.mp4") else null
         val reader = MediaMetadataRetriever()
         return try {
-            if (url.startsWith("http")) reader.setDataSource(url, HashMap()) else reader.setDataSource(url)
+            copy?.outputStream()?.use { to -> URL(source).openStream().use { it.copyTo(to) } }
+            reader.setDataSource(copy?.path ?: source)
             val lengthMs = reader.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
                 ?.toLongOrNull() ?: return null
-            val found = listOf(0.25, 0.5, 0.75).mapNotNull { part ->
-                reader.getFrameAtTime((lengthMs * part * 1000).toLong())?.let(::faceIn)
+            if (lengthMs <= 0) return null
+            val moments = (lengthMs / 500).toInt().coerceIn(6, 48)
+            var looked = 0
+            val faces = mutableListOf<Double>()
+            for (index in 0 until moments) {
+                val ms = lengthMs * (index + 0.5) / moments
+                // The exact moment, not the nearest stored frame, which is
+                // often a whole second away.
+                val picture = reader.getFrameAtTime(
+                    (ms * 1000).toLong(),
+                    MediaMetadataRetriever.OPTION_CLOSEST,
+                ) ?: continue
+                looked++
+                val box = faceIn(picture)
+                picture.recycle()
+                if (box != null) faces += listOf(ms) + box
             }
-            if (found.isEmpty()) null else listOf(found.map { it.x }.average(), found.map { it.y }.average())
+            if (looked == 0) null else listOf(looked.toDouble()) + faces
         } catch (error: Exception) {
             null
         } finally {
             reader.release()
+            copy?.delete()
         }
     }
 
     /**
-     * The middle of the face in [picture], in fractions of it from its
-     * top-left corner; null when none is found.
+     * The box of the face in [picture], as left, top, width and height in
+     * fractions of it from its top-left corner; null when none is found.
      *
      * ponytail: Android's own built-in face finder. It needs no download and
-     * no new library, but it only knows a face that looks at the camera in
-     * fair light; a missed face just leaves the cut around the middle.
-     * Google's ML Kit is the upgrade if faces are missed too often.
+     * no new library, but it only knows one face that looks at the camera in
+     * fair light; a missed face just leaves the picture's middle showing.
+     * Google's ML Kit is the upgrade (far better with faces seen from below
+     * or half hidden); it adds about 7 MB to the app and a line to the Play
+     * Store's data form, so it waits for Achia's yes.
      */
-    private fun faceIn(picture: Bitmap): PointF? {
-        // The finder wants a small picture of an even width, in this colour
-        // format.
-        val scale = 320f / max(picture.width, picture.height)
+    private fun faceIn(picture: Bitmap): List<Double>? {
+        // The finder wants a picture of an even width, in this colour format.
+        // Not too small: it needs the eyes at least 20 dots apart, and a
+        // phone held far away shows a small face.
+        val scale = minOf(1f, 480f / max(picture.width, picture.height))
         val width = (picture.width * scale).toInt() and 1.inv()
         val height = (picture.height * scale).toInt()
         if (width < 2 || height < 2) return null
@@ -344,9 +375,18 @@ class ClipMaker(private val activity: Activity, messenger: BinaryMessenger) {
         if (FaceDetector(width, height, 1).findFaces(small, faces) == 0) return null
         val face = faces[0] ?: return null
         val eyes = PointF().also(face::getMidPoint)
-        // The finder answers the point between the eyes; the middle of a
-        // face is a little under it.
-        return PointF(eyes.x / width, (eyes.y + face.eyesDistance() * 0.4f) / height)
+        // The finder answers the point between the eyes and how far apart
+        // they are. A face is about two and a half eye-distances wide and
+        // three tall, and its middle a little under the eyes.
+        val faceWidth = face.eyesDistance() * 2.5
+        val faceHeight = face.eyesDistance() * 3.0
+        val middleY = eyes.y + face.eyesDistance() * 0.4
+        return listOf(
+            (eyes.x - faceWidth / 2) / width,
+            (middleY - faceHeight / 2) / height,
+            faceWidth / width,
+            faceHeight / height,
+        )
     }
 
     /** The error code Dart gets for a failed export. */

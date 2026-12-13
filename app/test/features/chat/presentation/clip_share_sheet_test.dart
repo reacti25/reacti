@@ -170,8 +170,8 @@ void main() {
     expect(find.byKey(const Key('clip-share-progress')), findsOneWidget);
     expect(find.byKey(const Key('clip-share-system')), findsNothing);
     // One kept clip per reaction, private and group ids kept apart.
-    // The tail says where the face is cut (here: the middle).
-    expect(maker.keys, ['v2-s42-13-0']);
+    // The tail says how the reaction is cut (here: around the middle).
+    expect(maker.keys, ['v2-s42-13-0-75']);
 
     maker.progress!(0.5);
     await tester.pump();
@@ -208,7 +208,7 @@ void main() {
       ),
     );
 
-    expect(maker.keys, ['v2-g42-13-0']);
+    expect(maker.keys, ['v2-g42-13-0-75']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
