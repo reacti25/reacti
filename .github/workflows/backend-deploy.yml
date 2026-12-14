@@ -22,6 +22,9 @@ name: Backend Deploy
 #   DEPLOY_SSH_USER          root
 #   DEPLOY_SSH_PRIVATE_KEY   contents of ed25519 private key (no passphrase)
 #
+# The server's public host keys are pinned in .github/ssh/known_hosts, which
+# must list DEPLOY_SSH_HOST exactly; that file says how to update it.
+#
 # Required GitHub Environment 'production' with Achia as required reviewer.
 #
 # See docs/hostinger-deploy-setup.md for the full one-time setup walkthrough.
@@ -103,15 +106,22 @@ jobs:
           rm -f public/.well-known/assetlinks.json.staging
 
       - name: Configure SSH for deploy
-        # Write the private key to the runner with safe permissions, and
-        # prime known_hosts so the first connection doesn't prompt.
+        # Write the private key to the runner with safe permissions, and trust
+        # only the server's pinned host keys (.github/ssh/known_hosts): every
+        # ssh/scp/rsync below uses StrictHostKeyChecking=yes, so a server that
+        # shows any other key is refused before anything is sent.
+        env:
+          SSH_HOST: ${{ secrets.DEPLOY_SSH_HOST }}
+          SSH_PRIVATE_KEY: ${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -p "${{ secrets.DEPLOY_SSH_PORT }}" -H "${{ secrets.DEPLOY_SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
-          
+          cp "$GITHUB_WORKSPACE/.github/ssh/known_hosts" ~/.ssh/known_hosts
+          ssh-keygen -F "$SSH_HOST" > /dev/null \
+            || { echo "::error::No pinned host key for the deploy host in .github/ssh/known_hosts"; exit 1; }
+
       - name: Rsync backend to VPS
         # --archive       preserves perms, timestamps, recurses
         # --compress      speeds up over WAN
@@ -124,7 +134,7 @@ jobs:
           SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
         run: |
           rsync -avz --delete-after \
-            -e "ssh -i ~/.ssh/deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=accept-new" \
+            -e "ssh -i ~/.ssh/deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=yes" \
             --exclude='.env' \
             --exclude='.env.*' \
             --exclude='storage/' \
@@ -177,10 +187,10 @@ jobs:
             "ANALYTICS_SAMPLE_RATE=${ANALYTICS_SAMPLE_RATE}" \
             "ANALYTICS_HASH_SALT=${ANALYTICS_HASH_SALT}"             "INSIGHTS_TOKEN=${INSIGHTS_TOKEN}" > "$RUNNER_TEMP/analytics.env"
 
-          scp -i ~/.ssh/deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          scp -i ~/.ssh/deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "$RUNNER_TEMP/analytics.env" "${SSH_USER}@${SSH_HOST}:/tmp/reacti-analytics.env"
 
-          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "${SSH_USER}@${SSH_HOST}" 'bash -se' <<'REMOTE'
           set -euo pipefail
           cd /home/reacti/htdocs/reacti.io
@@ -205,7 +215,7 @@ jobs:
           SSH_PORT: ${{ secrets.DEPLOY_SSH_PORT }}
           SSH_USER: ${{ secrets.DEPLOY_SSH_USER }}
         run: |
-          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=yes \
               "${SSH_USER}@${SSH_HOST}" 'bash -se' <<'REMOTE'
           set -euo pipefail
           cd /home/reacti/htdocs/reacti.io

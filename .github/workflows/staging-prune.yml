@@ -28,13 +28,24 @@ jobs:
   prune:
     runs-on: ubuntu-latest
     steps:
+      # Only the pinned host keys are needed from the repo.
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/ssh
+
+      # Trust only the server's pinned host keys; the ssh below refuses any other.
       - name: Configure SSH for staging
+        env:
+          SSH_HOST: ${{ secrets.STAGING_DEPLOY_SSH_HOST }}
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_DEPLOY_SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.STAGING_DEPLOY_SSH_PRIVATE_KEY }}" > ~/.ssh/staging_deploy_key
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/staging_deploy_key
           chmod 600 ~/.ssh/staging_deploy_key
-          ssh-keyscan -p "${{ secrets.STAGING_DEPLOY_SSH_PORT }}" -H "${{ secrets.STAGING_DEPLOY_SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
+          cp .github/ssh/known_hosts ~/.ssh/known_hosts
+          ssh-keygen -F "$SSH_HOST" > /dev/null \
+            || { echo "::error::No pinned host key for the staging host in .github/ssh/known_hosts"; exit 1; }
 
       - name: Run staging chat prune
         env:
@@ -43,6 +54,6 @@ jobs:
           SSH_USER: ${{ secrets.STAGING_DEPLOY_SSH_USER }}
           TARGET_PATH: ${{ secrets.STAGING_DEPLOY_TARGET_PATH }}
         run: |
-          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "${SSH_USER}@${SSH_HOST}" \
             "cd '${TARGET_PATH}' && php artisan chat:prune-stale-staging --no-interaction"

@@ -85,9 +85,9 @@ The model in this repo is `enforce-main-source-branch.yml`: the value goes
 through `env:` and the script uses `"$HEAD_REF"` quoted. Flag any of the
 above inside a `run:` block, a `github-script` `script:`, or a remote SSH
 heredoc. Also prefer `env:` over `${{ secrets.X }}` written directly into
-`run:` (e.g. `printf '%s\n' "${{ secrets.DEPLOY_SSH_PRIVATE_KEY }}"` in
-`backend-deploy.yml` and `staging-deploy.yml`): it keeps secrets out of the
-generated script file and out of shell parsing.
+`run:` (the deploy workflows pass the SSH key as `SSH_PRIVATE_KEY` through
+`env:`): it keeps secrets out of the generated script file and out of shell
+parsing.
 
 Remote heredocs: `<<'REMOTE'` is expanded on the server, `<<REMOTE` on the
 runner (`ios-testflight.yml` documents its choice). A runner-expanded value
@@ -141,19 +141,14 @@ First-party `actions/*` on major tags are lower risk. Resolve SHAs with
 
 ### 6. SSH host keys in deploys
 
-`ssh-keyscan` on a fresh runner plus `StrictHostKeyChecking=accept-new`
-trusts whatever answers at that address on every run: no host
-verification. Someone who can intercept or redirect the connection
-receives the rsynced code and any `.env` values the deploy uploads. A
-`|| true` after the scan also hides a failed scan. Re-fetching each run is
-usually done so the deploy keeps working after a backup restore
-regenerates the server's host keys (this happened on 2026-05-23).
-
-Fix direction (propose to Achia, do not apply to production directly): keep
-the server's public host key line in a secret or variable (e.g.
-`DEPLOY_SSH_KNOWN_HOSTS`), write it to `~/.ssh/known_hosts`, connect with
-`-o StrictHostKeyChecking=yes`, and add "update the known-hosts secret" to
-the restore runbook. Staging first.
+Every workflow that connects to the VPS trusts only the public host keys
+pinned in `.github/ssh/known_hosts` and connects with
+`StrictHostKeyChecking=yes`. Flag any `ssh-keyscan`, `accept-new`, `no`, or
+an ssh/scp/rsync that does not use the pinned file. After a backup restore
+regenerates the server's host keys (2026-05-23), deploys stop with "Host key
+verification failed": take the new public keys from the server itself
+(Hostinger browser terminal) and update that file through a normal PR,
+staging first. Never refill it from a network scan.
 
 ### 7. Scripts and caches
 
