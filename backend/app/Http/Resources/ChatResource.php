@@ -191,7 +191,8 @@ class ChatResource extends JsonResource
                         ? asset($this->sender->avatar)
                         : asset('default/default_image.jpg')
                 ),
-                'last_activity_at' => $this->safe($this->sender->last_activity_at ?? ''),
+                // Last seen goes through /presence, which applies the privacy setting.
+                'last_activity_at' => null,
             ],
 
             'receiver' => [
@@ -203,7 +204,7 @@ class ChatResource extends JsonResource
                         ? asset($this->receiver->avatar)
                         : asset('default/default_image.jpg')
                 ),
-                'last_activity_at' => $this->safe($this->receiver->last_activity_at ?? ''),
+                'last_activity_at' => null,
             ],
 
             'room' => [

@@ -21,7 +21,8 @@ class FindUserResource extends JsonResource
      * @param  Request  $request  The incoming HTTP request.
      * @return array<string, mixed> Array with keys:
      *                              - `id`, `username`, `first_name`, `last_name`
-     *                              - `email`, `phone`
+     *                              - `email`: always null (not shared)
+     *                              - `phone`: the matched number the caller sent
      *                              - `avatar`: absolute URL or null
      *                              - `is_friend`: true when the auth user already
      *                              has a friend row pointing at this user
@@ -42,7 +43,9 @@ class FindUserResource extends JsonResource
             'username' => $this->username,
             'first_name' => $this->first_name,
             'last_name' => $this->last_name,
-            'email' => $this->email,
+            // Never another user's email; the phone is the caller's own
+            // contact entry, which the app matches results back to.
+            'email' => null,
             'phone' => $this->phone,
             'avatar' => $this->avatar ? url($this->avatar) : null,
             'is_friend' => $isFriend,

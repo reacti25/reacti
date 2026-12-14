@@ -13,7 +13,7 @@ use Tymon\JWTAuth\Facades\JWTAuth;
  * POST /api/logout — AuthenticationController::logout.
  *
  * logout() invalidates the caller's JWT, optionally drops a device's
- * Firebase push token, and broadcasts UserOnlineEvent(online=false).
+ * Firebase push token.
  *
  * These tests authenticate with a *real* bearer token rather than
  * actingAs(): logout() resolves the token off the request via

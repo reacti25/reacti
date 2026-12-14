@@ -173,14 +173,15 @@ class ChatMessageResource extends JsonResource
                 'first_name' => $this->sender->first_name,
                 'last_name' => $this->sender->last_name,
                 'avatar' => $this->sender->avatar,
-                'last_activity_at' => $this->sender->last_activity_at,
+                // Last seen goes through /presence, which applies the privacy setting.
+                'last_activity_at' => null,
             ],
             'receiver' => [
                 'id' => $this->receiver->id,
                 'first_name' => $this->receiver->first_name,
                 'last_name' => $this->receiver->last_name,
                 'avatar' => $this->receiver->avatar,
-                'last_activity_at' => $this->receiver->last_activity_at,
+                'last_activity_at' => null,
             ],
             'room' => [
                 'id' => $this->room->id,

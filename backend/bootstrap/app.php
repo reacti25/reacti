@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AdminMiddleware;
+use App\Http\Middleware\RejectTokensFromBeforePasswordChange;
 use App\Http\Middleware\TrackApiMetrics;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
@@ -27,7 +28,7 @@ return Application::configure(basePath: dirname(__DIR__))
     )
     ->withBroadcasting(
         __DIR__.'/../routes/channels.php',
-        ['prefix' => 'api', 'middleware' => ['auth:api']],
+        ['prefix' => 'api', 'middleware' => [RejectTokensFromBeforePasswordChange::class, 'auth:api']],
     )
     ->withMiddleware(function (Middleware $middleware) {
 
@@ -45,6 +46,8 @@ return Application::configure(basePath: dirname(__DIR__))
         // Fire-and-forget; no-op when analytics is disabled.
         $middleware->appendToGroup('api', [
             TrackApiMetrics::class,
+            // A new password signs out the account's other devices.
+            RejectTokensFromBeforePasswordChange::class,
         ]);
 
         $middleware->alias([

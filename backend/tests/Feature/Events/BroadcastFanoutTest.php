@@ -4,7 +4,6 @@ namespace Tests\Feature\Events;
 
 use App\Events\Concerns\BroadcastsToConfiguredConnections;
 use App\Events\MessageReadEvent;
-use App\Events\UserOnlineEvent;
 use Illuminate\Support\Facades\File;
 use Illuminate\Support\Facades\Log;
 use PHPUnit\Framework\Attributes\Test;
@@ -26,10 +25,10 @@ class BroadcastFanoutTest extends TestCase
         }
 
         config(['broadcasting.fanout' => ['reverb', 'reverb_legacy']]);
-        $this->assertSame(['reverb', 'reverb_legacy'], (new UserOnlineEvent(1, true))->broadcastConnections());
+        $this->assertSame(['reverb', 'reverb_legacy'], (new MessageReadEvent(1, 2))->broadcastConnections());
 
         config(['broadcasting.fanout' => []]);
-        $this->assertSame([null], (new UserOnlineEvent(1, true))->broadcastConnections(), 'unset: the default connection only');
+        $this->assertSame([null], (new MessageReadEvent(1, 2))->broadcastConnections(), 'unset: the default connection only');
     }
 
     #[Test]
