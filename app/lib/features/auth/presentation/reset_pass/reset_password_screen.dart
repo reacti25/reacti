@@ -1,5 +1,3 @@
-import 'dart:developer';
-
 import 'package:reacti_app/common_widget/custom_form_field.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
@@ -62,8 +60,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   /// Builds the reset-password form wrapped in an [AuthProvider] consumer.
   @override
   Widget build(BuildContext context) {
-    // Debug trace of which account this screen is resetting.
-    log("Token is ======> ${widget.email}");
     return Scaffold(
       appBar: AppBar(
         title: Text(

@@ -18,7 +18,8 @@ final _logger = pkg_logger.Logger(
 /// Keys whose values are replaced with `<redacted>` before logging.
 ///
 /// Comparison is case-insensitive — matches `Authorization`/`authorization`,
-/// `OTP`/`otp`, etc. Exposed for testing.
+/// `OTP`/`otp`, etc. [isSensitiveKey] also covers any key that names a
+/// password or ends in `token` or `otp`. Exposed for testing.
 const Set<String> redactedKeys = {
   'authorization',
   'password',
@@ -27,17 +28,31 @@ const Set<String> redactedKeys = {
   'token',
   'access_token',
   'refresh_token',
+  'reset_password_token',
 };
 
-/// Returns a deep copy of [data] with values under [redactedKeys] replaced
-/// by `<redacted>`.
+/// Whether the value under [key] must never reach a log.
+///
+/// The list alone missed fields such as `current_password` and
+/// `reset_password_token`, so any key that names a password, or ends in
+/// `token` or `otp`, counts too. Case-insensitive.
+bool isSensitiveKey(String key) {
+  final k = key.toLowerCase();
+  return redactedKeys.contains(k) ||
+      k.contains('password') ||
+      k.endsWith('token') ||
+      k.endsWith('otp');
+}
+
+/// Returns a deep copy of [data] with values under sensitive keys (see
+/// [isSensitiveKey]) replaced by `<redacted>`.
 ///
 /// Walks `Map`s and `List`s recursively. Non-collection values are returned
 /// unchanged. The check is case-insensitive on map keys.
 dynamic redactSensitive(dynamic data) {
   if (data is Map) {
     return data.map((k, v) {
-      if (redactedKeys.contains(k.toString().toLowerCase())) {
+      if (isSensitiveKey(k.toString())) {
         return MapEntry(k, '<redacted>');
       }
       return MapEntry(k, redactSensitive(v));

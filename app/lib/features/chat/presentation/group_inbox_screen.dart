@@ -4,7 +4,6 @@ import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/group_mark_read_api.dart';
@@ -897,7 +896,6 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           return;
         }
         final messageData = json.decode(event.data);
-        log("Received data ============>  $messageData");
 
         // A one-timer's broadcast carries no link (it is one payload for every
         // member, and each member has their own): fetch this member's view.

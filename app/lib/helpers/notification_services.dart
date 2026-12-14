@@ -19,10 +19,11 @@ import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 ///
 /// Annotated with `@pragma('vm:entry-point')` because it must survive tree
 /// shaking — Firebase invokes it in a separate isolate. Currently it only
-/// logs the incoming [message].
+/// notes that a [message] arrived; its content (sender name, text) is never
+/// logged.
 @pragma('vm:entry-point')
 Future<void> handleBackgroundMessage(RemoteMessage message) async {
-  log("Background Message: ${message.notification?.title}");
+  log('Background message received');
 }
 
 /// Persists a refreshed FCM [token] and re-registers it with the backend.
@@ -101,7 +102,6 @@ class NotificationService {
   /// launched the app) or an unrecognised payload just opens the app normally.
   void handleMessage(RemoteMessage? message) {
     if (message == null) return;
-    log("Clicked: ${message.data}");
     final target = decodeNotificationRoute(
       Map<String, dynamic>.from(message.data),
     );

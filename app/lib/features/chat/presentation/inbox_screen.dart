@@ -4,7 +4,6 @@ import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
@@ -853,12 +852,6 @@ class _InboxScreenState extends State<InboxScreen>
           return;
         }
         final messageData = json.decode(event.data);
-        log("Received data =======> $messageData");
-
-        log("Media Type =============> ${messageData['chat']['media_type']}");
-        log(
-          "Is Blur Media =============> ${messageData['chat']['is_blurred']}",
-        );
 
         // Parse via the shared helper so the 1:1 and group realtime parses
         // can't silently drift — notably `message_type`, which gates the

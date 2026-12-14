@@ -54,10 +54,53 @@ void main() {
       expect(result['data']['logs'][0]['msg'], 'ok');
     });
 
+    test('redacts the reset token and every password field', () {
+      final result = redactSensitive({
+        'email': 'a@b.com',
+        'reset_password_token': 'reset-here',
+        'current_password': 'old-secret',
+        'new_password': 'new-secret',
+        'new_password_confirmation': 'new-secret',
+      });
+
+      expect(result['email'], 'a@b.com');
+      expect(result['reset_password_token'], '<redacted>');
+      expect(result['current_password'], '<redacted>');
+      expect(result['new_password'], '<redacted>');
+      expect(result['new_password_confirmation'], '<redacted>');
+    });
+
     test('leaves scalars and non-collection types alone', () {
       expect(redactSensitive('hello'), 'hello');
       expect(redactSensitive(42), 42);
       expect(redactSensitive(null), isNull);
+    });
+  });
+
+  group('isSensitiveKey', () {
+    test('covers the listed keys, any password, and any token or otp', () {
+      for (final key in [
+        'Authorization',
+        'OTP',
+        'signup_otp',
+        'fcm_token',
+        'Reset_Password_Token',
+        'old_password',
+      ]) {
+        expect(isSensitiveKey(key), isTrue, reason: key);
+      }
+    });
+
+    test('leaves ordinary fields readable', () {
+      for (final key in [
+        'email',
+        'message',
+        'chat_id',
+        'tokens_left',
+        'code',
+      ]) {
+        expect(isSensitiveKey(key), isFalse, reason: key);
+      }
     });
   });
 }
