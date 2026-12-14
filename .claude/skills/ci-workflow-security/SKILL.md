@@ -95,11 +95,11 @@ that came from input runs as code on the server.
 
 ### 3. Secrets exposure
 
-- Fork PRs get no secrets, but **same-repo branches do**: `flutter-ci.yml`
-  installs the Play upload keystore on `pull_request` builds when the secret
-  is present. Anyone who can push a branch can make a PR that reads it. Keep
-  push access tight, and prefer signing only on `push` to develop/main or in
-  the release workflows.
+- Fork PRs get no secrets, but **same-repo branches do**. `flutter-ci.yml`
+  installs the Play upload keystore only on pushes to develop/main and the
+  nightly run; pull request builds are debug-signed. Flag any step that
+  hands a signing or deploy secret to a `pull_request` job. A branch can
+  still edit the workflow it runs, so keep push access tight.
 - No `set -x`, `env` dumps, `cat` of key files, or `echo "$SECRET"` in
   logs. GitHub masks exact secret strings, not base64 or split versions.
 - Key material written to disk: `umask 077` or `chmod 600`, under
