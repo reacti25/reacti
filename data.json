@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-14T08:03:48Z",
+  "generatedAt": "2026-12-14T08:05:08Z",
   "runs": [
+    {
+      "id": 49240783764,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-14T08:05:00Z",
+      "updatedAt": "2026-12-14T08:05:03Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49240783764",
+      "durationSec": 3
+    },
+    {
+      "id": 49240774527,
+      "name": "Post-deploy Smoke Tests",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-14T08:04:56Z",
+      "updatedAt": "2026-12-14T08:04:59Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49240774527",
+      "durationSec": 3
+    },
+    {
+      "id": 49240614660,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "a76d2a7903a57bd94cee27bf82ceeb26eec2a673",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-14T08:03:50Z",
+      "updatedAt": "2026-12-14T08:04:23Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49240614660",
+      "durationSec": 33
+    },
     {
       "id": 49240590575,
       "name": "Backend CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
       "displayTitle": "chore(claude): add 11 project skills adapted for Reacti (#645)",
       "createdAt": "2026-12-14T08:03:41Z",
-      "updatedAt": "2026-12-14T08:03:41Z",
+      "updatedAt": "2026-12-14T08:04:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49240590575",
-      "durationSec": 0
+      "durationSec": 77
     },
     {
       "id": 49240590469,
@@ -23,9 +62,9 @@
       "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
       "displayTitle": "chore(claude): add 11 project skills adapted for Reacti (#645)",
       "createdAt": "2026-12-14T08:03:40Z",
-      "updatedAt": "2026-12-14T08:03:44Z",
+      "updatedAt": "2026-12-14T08:04:13Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49240590469",
-      "durationSec": 4
+      "durationSec": 33
     },
     {
       "id": 49240590463,
@@ -43,41 +82,41 @@
     {
       "id": 49240590346,
       "name": "Staging Deploy",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
       "displayTitle": "chore(claude): add 11 project skills adapted for Reacti (#645)",
       "createdAt": "2026-12-14T08:03:40Z",
-      "updatedAt": "2026-12-14T08:03:45Z",
+      "updatedAt": "2026-12-14T08:04:54Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49240590346",
-      "durationSec": 5
+      "durationSec": 74
     },
     {
       "id": 49240590300,
       "name": "Backwards Compatibility",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
       "displayTitle": "chore(claude): add 11 project skills adapted for Reacti (#645)",
       "createdAt": "2026-12-14T08:03:40Z",
-      "updatedAt": "2026-12-14T08:03:44Z",
+      "updatedAt": "2026-12-14T08:04:01Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49240590300",
-      "durationSec": 4
+      "durationSec": 21
     },
     {
       "id": 49240590284,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
       "displayTitle": "chore(claude): add 11 project skills adapted for Reacti (#645)",
       "createdAt": "2026-12-14T08:03:40Z",
-      "updatedAt": "2026-12-14T08:03:43Z",
+      "updatedAt": "2026-12-14T08:03:52Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49240590284",
-      "durationSec": 3
+      "durationSec": 12
     },
     {
       "id": 49239647527,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-13T17:25:52Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49140332314",
       "durationSec": 20
-    },
-    {
-      "id": 49140332310,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/backend-safety-2026-12",
-      "headSha": "333a1c2ee85c47d26cc270da25cacae9b3032077",
-      "displayTitle": "fix(backend): safer upload names, keep auth cache on deploy, cap wrong codes, schedule one-time cleanup",
-      "createdAt": "2026-12-13T17:25:32Z",
-      "updatedAt": "2026-12-13T17:26:06Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49140332310",
-      "durationSec": 34
-    },
-    {
-      "id": 49140332306,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/backend-safety-2026-12",
-      "headSha": "333a1c2ee85c47d26cc270da25cacae9b3032077",
-      "displayTitle": "fix(backend): safer upload names, keep auth cache on deploy, cap wrong codes, schedule one-time cleanup",
-      "createdAt": "2026-12-13T17:25:32Z",
-      "updatedAt": "2026-12-13T17:25:43Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49140332306",
-      "durationSec": 11
-    },
-    {
-      "id": 49140332303,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/backend-safety-2026-12",
-      "headSha": "333a1c2ee85c47d26cc270da25cacae9b3032077",
-      "displayTitle": "fix(backend): safer upload names, keep auth cache on deploy, cap wrong codes, schedule one-time cleanup",
-      "createdAt": "2026-12-13T17:25:32Z",
-      "updatedAt": "2026-12-13T18:57:03Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49140332303",
-      "durationSec": 5491
     }
   ]
 }
