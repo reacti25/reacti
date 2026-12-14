@@ -77,7 +77,7 @@ class VerifyForgetPassRx extends RxResponseInt<Map> {
       if (error.response?.statusCode == 400) {
         ToastUtil.showErrorMessage(apiErrorMessage(error));
         // ToastUtil.showShortToast(apiErrorMessage(error));
-      } else if (error.response?.data?['code'] == 403) {
+      } else if (error.response?.data case {'code': 403}) {
         errorMessage = apiErrorMessage(error);
       } else {
         // ToastUtil.showLongToast(apiErrorMessage(error));

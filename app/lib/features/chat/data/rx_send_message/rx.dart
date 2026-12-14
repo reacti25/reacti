@@ -13,6 +13,7 @@ import '../../../../helpers/push_primer.dart';
 import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../networks/rx_base.dart';
+import '../../../../networks/api_error.dart';
 import '../../../../networks/stream_cleaner.dart';
 import 'api.dart';
 
@@ -151,7 +152,7 @@ class SendMessageRx extends RxResponseInt<Map> {
         NavigationService.navigateToReplacementUntil(Routes.loginScreen);
       } else {
         ToastUtil.showErrorMessage(
-          error.response?.data["message"] ?? "An error occurred",
+          apiErrorMessage(error, fallback: "An error occurred"),
         );
       }
     }
