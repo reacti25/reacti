@@ -132,6 +132,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
         actions: [
           IconButton(
+            tooltip: _isSearching ? 'Close search' : 'Search',
             icon: Icon(_isSearching ? Icons.close : Icons.search),
             onPressed: _toggleSearch,
           ),

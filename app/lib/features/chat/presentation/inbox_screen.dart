@@ -20,6 +20,7 @@ import 'package:reacti_app/networks/api_access.dart';
 import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -201,6 +202,13 @@ class _InboxScreenState extends State<InboxScreen>
         cList[i] = cList[i].copyWith(sendFailed: true)..uploadProgress = null;
       }
     });
+    // The bubble changes on its own, which a screen reader does not notice:
+    // say it, on both platforms (a live region only reaches Android).
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      'Message not sent',
+      Directionality.of(context),
+    );
     getInboxMessageRx.getInboxMessage(id: widget.id);
   }
 

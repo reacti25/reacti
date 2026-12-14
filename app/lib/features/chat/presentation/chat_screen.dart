@@ -426,7 +426,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   Widget _buildFilterChips() {
     final unseen = totalUnread(allChats);
     return SizedBox(
-      height: 32.r,
+      height: ChatFilterPill.heightFor(context),
       child: ListView(
         scrollDirection: Axis.horizontal,
         padding: EdgeInsets.symmetric(horizontal: 16.w),

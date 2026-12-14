@@ -559,69 +559,74 @@ class _StagedAttachmentPreview extends StatelessWidget {
   /// Called when the × control is tapped to un-stage the attachment.
   final VoidCallback onRemove;
 
+  /// Side of the thumbnail, before `.w`/`.h` scaling.
+  static const double _thumb = 56;
+
+  /// Side of the round × mark, before `.sp` scaling (a 16 icon plus 2 each
+  /// side).
+  static const double _mark = 20;
+
+  /// The × mark's tap area: the 48 dp minimum, whatever the screen size.
+  static const double _hitArea = 48;
+
   @override
   Widget build(BuildContext context) {
-    return Padding(
+    // The × keeps its old place and size on the thumbnail's corner, but takes
+    // taps across 48x48. It sits in this outer Stack rather than on the
+    // thumbnail itself because a Stack only passes on taps inside its own
+    // box, and the thumbnail alone is too small to hold that area.
+    final markEnd = 6.w + _thumb.w + 6.w;
+    return Stack(
       key: const Key('staged_attachment_preview'),
+      clipBehavior: Clip.none,
+      children: [
+        _buildRow(context),
+        PositionedDirectional(
+          start: markEnd - _mark.sp / 2 - _hitArea / 2,
+          top: 0,
+          child: _buildRemoveButton(),
+        ),
+      ],
+    );
+  }
+
+  /// The thumbnail followed by the "ready to send" line.
+  Widget _buildRow(BuildContext context) {
+    return Padding(
       padding: EdgeInsets.only(left: 6.w, right: 6.w, top: 6.h, bottom: 10.h),
       child: Row(
         children: [
-          Stack(
-            clipBehavior: Clip.none,
-            children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(10.r),
-                child: SizedBox(
-                  height: 56.h,
-                  width: 56.w,
-                  child:
-                      isVideo
-                          ? Container(
-                            color: AppColors.c000000,
-                            child: Icon(
-                              Icons.videocam_rounded,
-                              color: AppColors.cFFFFFF,
-                              size: 24.sp,
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10.r),
+            child: SizedBox(
+              height: _thumb.h,
+              width: _thumb.w,
+              child:
+                  isVideo
+                      ? Container(
+                        color: AppColors.c000000,
+                        child: Icon(
+                          Icons.videocam_rounded,
+                          color: AppColors.cFFFFFF,
+                          size: 24.sp,
+                        ),
+                      )
+                      : Image.file(
+                        File(file.path),
+                        fit: BoxFit.cover,
+                        // A missing/undecodable staged file shows a neutral
+                        // placeholder rather than crashing the composer.
+                        errorBuilder:
+                            (context, error, stackTrace) => Container(
+                              color: AppColors.c333333,
+                              child: Icon(
+                                Icons.image_outlined,
+                                color: AppColors.cFFFFFF,
+                                size: 24.sp,
+                              ),
                             ),
-                          )
-                          : Image.file(
-                            File(file.path),
-                            fit: BoxFit.cover,
-                            // A missing/undecodable staged file shows a neutral
-                            // placeholder rather than crashing the composer.
-                            errorBuilder:
-                                (context, error, stackTrace) => Container(
-                                  color: AppColors.c333333,
-                                  child: Icon(
-                                    Icons.image_outlined,
-                                    color: AppColors.cFFFFFF,
-                                    size: 24.sp,
-                                  ),
-                                ),
-                          ),
-                ),
-              ),
-              Positioned(
-                right: -6.w,
-                top: -6.h,
-                child: GestureDetector(
-                  key: const Key('remove_staged_attachment'),
-                  onTap: onRemove,
-                  child: Container(
-                    padding: EdgeInsets.all(2.sp),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.c000000,
-                    ),
-                    child: Icon(
-                      Icons.close_rounded,
-                      size: 16.sp,
-                      color: AppColors.cFFFFFF,
-                    ),
-                  ),
-                ),
-              ),
-            ],
+                      ),
+            ),
           ),
           SizedBox(width: 12.w),
           Flexible(
@@ -635,6 +640,40 @@ class _StagedAttachmentPreview extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  /// The round × that un-stages the attachment, drawn at its old size at the
+  /// top of a 48x48 tap area.
+  Widget _buildRemoveButton() {
+    return Semantics(
+      button: true,
+      label: 'Remove attachment',
+      excludeSemantics: true,
+      child: GestureDetector(
+        key: const Key('remove_staged_attachment'),
+        behavior: HitTestBehavior.opaque,
+        onTap: onRemove,
+        child: SizedBox(
+          width: _hitArea,
+          height: _hitArea,
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Container(
+              padding: EdgeInsets.all(2.sp),
+              decoration: const BoxDecoration(
+                shape: BoxShape.circle,
+                color: AppColors.c000000,
+              ),
+              child: Icon(
+                Icons.close_rounded,
+                size: 16.sp,
+                color: AppColors.cFFFFFF,
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }

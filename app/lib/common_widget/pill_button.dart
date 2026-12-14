@@ -40,27 +40,47 @@ class PillButton extends StatelessWidget {
     final reacti = context.reacti;
     final fill = _quiet ? reacti.surfaceVariant : reacti.brandFill;
     final ink = _quiet ? reacti.textSecondary : reacti.onBrandFill;
+    // The pill is drawn 34 high, but a tap anywhere in a 48-high band around
+    // it counts, the minimum tap size for a finger. The outer detector is left
+    // out of semantics so a screen reader sees one button, not two.
     return Semantics(
       button: true,
-      child: Material(
-        color: fill,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: Container(
-            height: 34.r,
-            padding: EdgeInsets.symmetric(horizontal: 14.r),
-            alignment: Alignment.center,
-            child: Text(
-              label,
-              maxLines: 1,
-              style: TextStyle(
-                fontSize: 14.sp,
-                fontWeight: FontWeight.w600,
-                color: ink,
-                height: 1,
-              ),
+      child: GestureDetector(
+        onTap: onPressed,
+        behavior: HitTestBehavior.translucent,
+        excludeFromSemantics: true,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 48),
+          child: Center(
+            widthFactor: 1,
+            heightFactor: 1,
+            child: _buildPill(fill, ink),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// The visible pill in [fill] with its label in [ink].
+  Widget _buildPill(Color fill, Color ink) {
+    return Material(
+      color: fill,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onPressed,
+        child: Container(
+          height: 34.r,
+          padding: EdgeInsets.symmetric(horizontal: 14.r),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 14.sp,
+              fontWeight: FontWeight.w600,
+              color: ink,
+              height: 1,
             ),
           ),
         ),

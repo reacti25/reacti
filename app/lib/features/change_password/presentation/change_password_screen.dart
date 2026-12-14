@@ -1,3 +1,4 @@
+import 'package:reacti_app/common_widget/password_visibility_toggle.dart';
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/common_widget/custom_form_field.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
@@ -83,6 +84,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   UIHelper.verticalSpace(12.h),
                   CustomFormField(
                     hintText: "Enter Old Password",
+                    autofillHints: const [AutofillHints.password],
                     controller: _oldPassController,
                     isPass: true,
                     // isPass: true,
@@ -95,17 +97,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       }
                       return null;
                     },
-                    suffixIcon: GestureDetector(
-                      onTap: () {
-                        provider.toggleOldPassVisiable();
-                      },
-                      child: Icon(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        provider.isOldPassVisible
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                        //Icons.visibility, color: AppColors.c003F5F,
-                      ),
+                    suffixIcon: PasswordVisibilityToggle(
+                      hidden: provider.isOldPassVisible,
+                      onTap: provider.toggleOldPassVisiable,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
                   UIHelper.verticalSpace(16.h),
@@ -118,6 +113,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   UIHelper.verticalSpace(12.h),
                   CustomFormField(
                     hintText: "Enter New Password",
+                    autofillHints: const [AutofillHints.newPassword],
                     controller: _newPassController,
                     isPass: true,
                     // isPass: true,
@@ -130,17 +126,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       }
                       return null;
                     },
-                    suffixIcon: GestureDetector(
-                      onTap: () {
-                        provider.toggleNewPassVisiable();
-                      },
-                      child: Icon(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        provider.isNewPassVisible
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                        //Icons.visibility, color: AppColors.c003F5F,
-                      ),
+                    suffixIcon: PasswordVisibilityToggle(
+                      hidden: provider.isNewPassVisible,
+                      onTap: provider.toggleNewPassVisiable,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
 
@@ -154,6 +143,7 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                   UIHelper.verticalSpace(12.h),
                   CustomFormField(
                     hintText: "Confirm New Password",
+                    autofillHints: const [AutofillHints.newPassword],
                     controller: _confirmPassController,
                     isPass: true,
                     isObsecure: provider.isConfirmPassVisible,
@@ -167,17 +157,10 @@ class _ChangePasswordScreenState extends State<ChangePasswordScreen> {
                       }
                       return null;
                     },
-                    suffixIcon: GestureDetector(
-                      onTap: () {
-                        provider.toggleConfirmPassVisiable();
-                      },
-                      child: Icon(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                        provider.isConfirmPassVisible
-                            ? Icons.visibility
-                            : Icons.visibility_off,
-                        // Icons.visibility, color: AppColors.c003F5F,
-                      ),
+                    suffixIcon: PasswordVisibilityToggle(
+                      hidden: provider.isConfirmPassVisible,
+                      onTap: provider.toggleConfirmPassVisiable,
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
                     ),
                   ),
 

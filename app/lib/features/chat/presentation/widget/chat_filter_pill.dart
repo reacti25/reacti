@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -33,12 +35,24 @@ class ChatFilterPill extends StatelessWidget {
   /// A number shown after the label; zero or less shows none.
   final int count;
 
+  /// The label's font size, before `.sp` scaling.
+  static const double _fontSize = 15;
+
+  /// How tall a pill is: 32 at normal text size, taller once the phone's
+  /// larger text would no longer fit, so the label never gets cut off.
+  ///
+  /// The row of pills uses it for its height too.
+  static double heightFor(BuildContext context) => math.max(
+    32.r,
+    MediaQuery.textScalerOf(context).scale(_fontSize.sp) + 16.r,
+  );
+
   @override
   Widget build(BuildContext context) {
     final reacti = context.reacti;
     final ink = selected ? reacti.onBrandFill : reacti.textPrimary;
     final style = TextStyle(
-      fontSize: 15.sp,
+      fontSize: _fontSize.sp,
       // A clear weight step, so the state does not rest on the lime alone.
       fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
       color: ink,
@@ -54,7 +68,7 @@ class ChatFilterPill extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: Container(
-            height: 32.r,
+            height: heightFor(context),
             padding: EdgeInsets.symmetric(horizontal: 14.r),
             alignment: Alignment.center,
             // Two Texts, not one rich text, so `find.text('Unseen')` still

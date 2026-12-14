@@ -213,12 +213,17 @@ class LocalSearchField extends StatelessWidget {
                 if (value.text.isEmpty) {
                   return Icon(Icons.search, color: scheme.onSurfaceVariant);
                 }
-                return GestureDetector(
-                  onTap: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                  child: Icon(Icons.close, color: scheme.onSurfaceVariant),
+                return Semantics(
+                  button: true,
+                  label: 'Clear search',
+                  excludeSemantics: true,
+                  child: GestureDetector(
+                    onTap: () {
+                      controller.clear();
+                      onChanged('');
+                    },
+                    child: Icon(Icons.close, color: scheme.onSurfaceVariant),
+                  ),
                 );
               },
             ),

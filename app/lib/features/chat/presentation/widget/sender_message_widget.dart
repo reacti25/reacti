@@ -422,6 +422,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                                               ? !_fileIsRemote
                                                   ? Image.file(
                                                     File(widget.file!),
+                                                    semanticLabel: 'Photo',
                                                     fit: BoxFit.cover,
                                                     width: double.infinity,
                                                     // A camera photo is many
@@ -432,31 +433,37 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                                                           context,
                                                         ),
                                                   )
-                                                  : GestureDetector(
-                                                    onTap:
-                                                        () => Navigator.of(
-                                                          context,
-                                                        ).push(
-                                                          MaterialPageRoute(
-                                                            builder:
-                                                                (
-                                                                  _,
-                                                                ) => FullScreenImageViewer(
-                                                                  url:
-                                                                      widget
-                                                                          .file!,
-                                                                ),
+                                                  : Semantics(
+                                                    button: true,
+                                                    label:
+                                                        'Photo. Opens full screen.',
+                                                    child: GestureDetector(
+                                                      onTap:
+                                                          () => Navigator.of(
+                                                            context,
+                                                          ).push(
+                                                            MaterialPageRoute(
+                                                              builder:
+                                                                  (
+                                                                    _,
+                                                                  ) => FullScreenImageViewer(
+                                                                    url:
+                                                                        widget
+                                                                            .file!,
+                                                                  ),
+                                                            ),
                                                           ),
-                                                        ),
-                                                    child:
-                                                        InboxCustomNetworkImage(
-                                                          urls: widget.file!,
-                                                          localPath:
-                                                              widget.localPath,
-                                                          width:
-                                                              double.infinity,
-                                                          fit: BoxFit.cover,
-                                                        ),
+                                                      child:
+                                                          InboxCustomNetworkImage(
+                                                            urls: widget.file!,
+                                                            localPath:
+                                                                widget
+                                                                    .localPath,
+                                                            width:
+                                                                double.infinity,
+                                                            fit: BoxFit.cover,
+                                                          ),
+                                                    ),
                                                   )
                                               : _flickManager != null
                                               ? ValueListenableBuilder(

@@ -194,6 +194,30 @@ void main() {
     },
   );
 
+  testWidgets('the remove × is labelled and takes taps across 48x48, while '
+      'still drawn at its small size', (tester) async {
+    usePhoneSurface(tester);
+    final semantics = tester.ensureSemantics();
+    image.value = XFile('/tmp/clip.mp4');
+    mediaType.value = 'video';
+
+    await tester.pumpWidget(_wrap(composer()));
+    await tester.pump();
+
+    final remove = find.byKey(const Key('remove_staged_attachment'));
+    expect(find.bySemanticsLabel('Remove attachment'), findsOneWidget);
+    expect(tester.getSize(remove), const Size(48, 48));
+    // The round mark itself keeps its old size.
+    final mark = find.descendant(of: remove, matching: find.byType(Container));
+    expect(tester.getSize(mark).width, lessThan(30));
+
+    // A tap near the tap area's lower edge, well off the mark, still removes.
+    await tester.tapAt(tester.getBottomLeft(remove) + const Offset(4, -4));
+    await tester.pump();
+    expect(image.value, isNull);
+    semantics.dispose();
+  });
+
   testWidgets(
     'send button is resting when empty and lit when text or media is staged',
     (tester) async {

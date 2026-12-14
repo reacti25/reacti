@@ -119,12 +119,17 @@ class ReturnedReactionBubble extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         if (original != null) ...[
-          GestureDetector(
-            key: const Key('reaction-original'),
-            onTap: onOriginalTap,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(ReactiRadius.small.r),
-              child: SizedBox(width: 32.w, height: 32.w, child: original),
+          Semantics(
+            button: onOriginalTap != null,
+            label: 'Your photo this reaction answers',
+            excludeSemantics: true,
+            child: GestureDetector(
+              key: const Key('reaction-original'),
+              onTap: onOriginalTap,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(ReactiRadius.small.r),
+                child: SizedBox(width: 32.w, height: 32.w, child: original),
+              ),
             ),
           ),
           SizedBox(width: 10.w),
