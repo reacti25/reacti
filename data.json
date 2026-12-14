@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-14T09:11:42Z",
+  "generatedAt": "2026-12-14T09:13:59Z",
   "runs": [
     {
-      "id": 49251554136,
+      "id": 49251944707,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-14T09:13:52Z",
+      "updatedAt": "2026-12-14T09:13:55Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49251944707",
+      "durationSec": 3
+    },
+    {
+      "id": 49251704332,
+      "name": "Post-deploy Smoke Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-14T09:12:27Z",
+      "updatedAt": "2026-12-14T09:12:44Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49251704332",
+      "durationSec": 17
+    },
+    {
+      "id": 49251588431,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "a14d5fec18023fbd7c79423420b77c68316d3928",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-14T09:11:45Z",
+      "updatedAt": "2026-12-14T09:12:07Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49251588431",
+      "durationSec": 22
+    },
+    {
+      "id": 49251554136,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
       "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
       "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:11:36Z",
+      "updatedAt": "2026-12-14T09:11:47Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49251554136",
-      "durationSec": 3
+      "durationSec": 14
     },
     {
       "id": 49251554082,
@@ -30,54 +69,54 @@
     {
       "id": 49251554080,
       "name": "Staging Deploy",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
       "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
       "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:11:36Z",
+      "updatedAt": "2026-12-14T09:12:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49251554080",
-      "durationSec": 3
+      "durationSec": 52
     },
     {
       "id": 49251554077,
       "name": "Backend CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
       "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
       "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:11:33Z",
+      "updatedAt": "2026-12-14T09:13:50Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49251554077",
-      "durationSec": 0
+      "durationSec": 137
     },
     {
       "id": 49251554058,
       "name": "Backwards Compatibility",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
+      "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
+      "createdAt": "2026-12-14T09:11:33Z",
+      "updatedAt": "2026-12-14T09:11:47Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49251554058",
+      "durationSec": 14
+    },
+    {
+      "id": 49251554013,
+      "name": "Flutter CI",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
       "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
       "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:11:36Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49251554058",
-      "durationSec": 3
-    },
-    {
-      "id": 49251554013,
-      "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
-      "headBranch": "develop",
-      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
-      "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
-      "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:11:33Z",
+      "updatedAt": "2026-12-14T09:11:49Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49251554013",
-      "durationSec": 0
+      "durationSec": 16
     },
     {
       "id": 49251430155,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-13T19:23:26Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49152862509",
       "durationSec": 11
-    },
-    {
-      "id": 49152862504,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "chore/project-skills-2026-12",
-      "headSha": "857bc558653492f226c04f0533f2dba94c41aa17",
-      "displayTitle": "chore(claude): add 11 project skills adapted for Reacti",
-      "createdAt": "2026-12-13T19:23:15Z",
-      "updatedAt": "2026-12-13T19:48:44Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49152862504",
-      "durationSec": 1529
-    },
-    {
-      "id": 49152862477,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "chore/project-skills-2026-12",
-      "headSha": "857bc558653492f226c04f0533f2dba94c41aa17",
-      "displayTitle": "chore(claude): add 11 project skills adapted for Reacti",
-      "createdAt": "2026-12-13T19:23:15Z",
-      "updatedAt": "2026-12-13T21:33:17Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49152862477",
-      "durationSec": 7802
-    },
-    {
-      "id": 49152862473,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "chore/project-skills-2026-12",
-      "headSha": "857bc558653492f226c04f0533f2dba94c41aa17",
-      "displayTitle": "chore(claude): add 11 project skills adapted for Reacti",
-      "createdAt": "2026-12-13T19:23:15Z",
-      "updatedAt": "2026-12-13T19:24:43Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49152862473",
-      "durationSec": 88
     }
   ]
 }
