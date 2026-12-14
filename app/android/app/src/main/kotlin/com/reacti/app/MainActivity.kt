@@ -2,6 +2,7 @@ package com.reacti.app
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -54,6 +55,15 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     "isSecure" -> result.success(window.attributes.flags and secure != 0)
+                    // App Lock is on: the recent-apps tile shows no picture of
+                    // the app. Not FLAG_SECURE, which would also block every
+                    // screenshot. Android 13+ only; older phones keep the picture.
+                    "setPreviewHidden" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            setRecentsScreenshotEnabled(call.arguments != true)
+                        }
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }

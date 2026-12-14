@@ -6,6 +6,7 @@
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/constants/app_constants.dart';
@@ -14,6 +15,7 @@ import 'package:reacti_app/features/app_lock/app_lock_settings.dart';
 import 'package:reacti_app/features/app_lock/app_lock_settings_sheet.dart';
 import 'package:reacti_app/features/app_lock/biometric_auth.dart';
 import 'package:reacti_app/helpers/di.dart';
+import 'package:reacti_app/helpers/secure_screen.dart';
 
 import '../../support/test_storage.dart';
 
@@ -63,6 +65,28 @@ class _FakeBiometricAuth extends BiometricAuth {
     promptCount++;
     return succeeds;
   }
+}
+
+/// Swaps in a [SecureScreen] that talks to a fake native side, and returns
+/// the list every `setPreviewHidden` argument lands in, in order.
+///
+/// The shared instance is restored and the fake handler removed when the test
+/// ends.
+List<Object?> recordPreviewCalls(WidgetTester tester) {
+  const channel = MethodChannel('reacti/secure_screen');
+  final calls = <Object?>[];
+  final messenger = tester.binding.defaultBinaryMessenger;
+  messenger.setMockMethodCallHandler(channel, (call) async {
+    if (call.method == 'setPreviewHidden') calls.add(call.arguments);
+    return null;
+  });
+  final original = secureScreen;
+  secureScreen = SecureScreen(onPhone: true);
+  addTearDown(() {
+    secureScreen = original;
+    messenger.setMockMethodCallHandler(channel, null);
+  });
+  return calls;
 }
 
 void main() {
@@ -139,6 +163,83 @@ void main() {
 
       expect(find.text('Reacti is locked'), findsNothing);
       expect(find.text('my private chats'), findsOneWidget);
+    });
+  });
+
+  group('screen readers and the app switcher', () {
+    testWidgets('while locked, a screen reader cannot reach the app below', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await AppLockSettings.setEnabled(true);
+      fake.succeeds = false;
+
+      await pumpBounded(
+        tester,
+        const AppLockGate(child: Text('my private chats')),
+      );
+      await tester.pump();
+
+      expect(find.bySemanticsLabel('Reacti is locked'), findsOneWidget);
+      expect(find.bySemanticsLabel('my private chats'), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('once unlocked, a screen reader reaches the app again', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await AppLockSettings.setEnabled(true);
+
+      await pumpBounded(
+        tester,
+        const AppLockGate(child: Text('my private chats')),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Reacti is locked'), findsNothing);
+      expect(find.bySemanticsLabel('my private chats'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('turning App Lock on hides the app-switcher picture, and off '
+        'shows it again', (tester) async {
+      final calls = recordPreviewCalls(tester);
+
+      await AppLockSettings.setEnabled(true);
+      await AppLockSettings.setEnabled(false);
+      await tester.pump();
+
+      expect(calls, [true, false]);
+    });
+
+    testWidgets('a cold start with App Lock on hides the picture again', (
+      tester,
+    ) async {
+      final calls = recordPreviewCalls(tester);
+      // Written directly, so the only call can come from the gate itself.
+      await appData.write(kKeyAppLockEnabled, true);
+      fake.succeeds = false;
+
+      await pumpBounded(
+        tester,
+        const AppLockGate(child: Text('my private chats')),
+      );
+      await tester.pump();
+
+      expect(calls, [true]);
+    });
+
+    testWidgets('with App Lock off the picture is left alone', (tester) async {
+      final calls = recordPreviewCalls(tester);
+
+      await pumpBounded(
+        tester,
+        const AppLockGate(child: Text('my private chats')),
+      );
+      await tester.pump();
+
+      expect(calls, isEmpty);
     });
   });
 

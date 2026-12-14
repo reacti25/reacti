@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:reacti_app/features/app_lock/app_lock_settings.dart';
 import 'package:reacti_app/features/app_lock/biometric_auth.dart';
+import 'package:reacti_app/helpers/secure_screen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 
 /// Wraps the app and covers it whenever App Lock says it should be locked.
@@ -43,6 +44,9 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
     // gone, and that is exactly when someone else might be holding the phone.
     _locked = AppLockSettings.enabled;
     if (_locked) {
+      // The native side forgets between launches, so tell it again that the
+      // app-switcher picture stays hidden while App Lock is on.
+      secureScreen.setPreviewHidden(true);
       WidgetsBinding.instance.addPostFrameCallback((_) => _promptUnlock());
     }
   }
@@ -115,7 +119,15 @@ class _AppLockGateState extends State<AppLockGate> with WidgetsBindingObserver {
   Widget build(BuildContext context) {
     return Stack(
       children: [
-        widget.child,
+        // While locked, the app underneath is out of reach for screen readers
+        // and keyboard focus too, not only out of sight: the cover alone hides
+        // it from the eye, but VoiceOver and TalkBack would still read and
+        // activate it. The wrappers stay in the tree when unlocked (with
+        // `excluding` false) so locking never rebuilds the app from scratch.
+        ExcludeSemantics(
+          excluding: _locked,
+          child: ExcludeFocus(excluding: _locked, child: widget.child),
+        ),
         // A full cover, not a dialog: a dialog leaves the last thread visible
         // behind it, and the app switcher screenshots whatever is on screen.
         if (_locked) const Positioned.fill(child: _LockCover()),
