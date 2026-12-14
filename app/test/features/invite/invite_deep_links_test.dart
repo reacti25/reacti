@@ -59,6 +59,34 @@ void main() {
     });
   });
 
+  group('isInviteHost', () {
+    test('accepts reacti.io and its subdomains over https', () {
+      for (final link in [
+        'https://reacti.io/i/abc123',
+        'https://staging.reacti.io/i/abc123',
+        'https://REACTI.io/i/abc123',
+      ]) {
+        expect(InviteDeepLinks.isInviteHost(Uri.parse(link)), isTrue);
+      }
+    });
+
+    test('refuses look-alike domains, other hosts and plain http', () {
+      for (final link in [
+        'https://evilreacti.io/i/abc123',
+        'https://reacti.io.example.com/i/abc123',
+        'https://example.com/reacti.io/i/abc123',
+        'http://reacti.io/i/abc123',
+        'reacti.io/i/abc123',
+      ]) {
+        expect(
+          InviteDeepLinks.isInviteHost(Uri.parse(link)),
+          isFalse,
+          reason: link,
+        );
+      }
+    });
+  });
+
   group('an invite survives signing up', () {
     String? clip;
     String? referrer;
@@ -127,6 +155,12 @@ void main() {
       await appData.remove(kKeyIsLoggedIn);
       await appData.remove(kKeyInviteClipboardChecked);
       clip = 'https://evil.example/i/abc123';
+      await InviteDeepLinks.checkInstallOnce();
+      expect(appData.read(kKeyPendingInvite), isNull);
+    });
+
+    test('a look-alike domain on the clipboard is not an invite', () async {
+      clip = 'https://evilreacti.io/i/abc123';
       await InviteDeepLinks.checkInstallOnce();
       expect(appData.read(kKeyPendingInvite), isNull);
     });
