@@ -20,6 +20,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
@@ -634,10 +635,12 @@ class ChatService
         $block_by_me = $this->blockService->hasBlocked($sender_id, $receiver_id);
 
         $data = [
-            'receiver' => User::select('id', 'first_name', 'last_name', 'avatar', 'last_activity_at')
+            // last_activity_at stays in the shape but empty: last seen goes
+            // through /presence, which applies the privacy setting.
+            'receiver' => User::select('id', 'first_name', 'last_name', 'avatar', DB::raw('NULL as last_activity_at'))
                 ->where('id', $receiver_id)
                 ->first(),
-            'sender' => User::select('id', 'first_name', 'last_name', 'avatar', 'last_activity_at')
+            'sender' => User::select('id', 'first_name', 'last_name', 'avatar', DB::raw('NULL as last_activity_at'))
                 ->where('id', $sender_id)
                 ->first(),
             'room' => $room,

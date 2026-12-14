@@ -1277,7 +1277,7 @@
                             let userName = member.user ?
                                 `${member.user.first_name || ''} ${member.user.last_name || ''}`
                                 .trim() : 'Unknown';
-                            let userEmail = member.user ? member.user.email : '';
+                            let userEmail = (member.user && member.user.email) || '';
 
                             membersHtml += `
                         <div class="d-flex align-items-center mb-3 p-2 border-bottom">

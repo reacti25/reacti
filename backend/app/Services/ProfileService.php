@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Exceptions\ApiException;
 use App\Helpers\Helper;
 use App\Http\Controllers\Api\Auth\UserProfileController;
+use App\Http\Middleware\RejectTokensFromBeforePasswordChange;
 use App\Models\Chat;
 use App\Models\FirebaseTokens;
 use App\Models\Group;
@@ -87,7 +88,8 @@ class ProfileService
     /**
      * Change the user's password after verifying the current one.
      *
-     * Social-login accounts that never set a password are rejected.
+     * Social-login accounts that never set a password are rejected. Every
+     * other device is signed out; this one keeps its token.
      *
      * @param  User  $user  The authenticated user.
      * @param  string  $currentPassword  The user's current password.
@@ -106,7 +108,8 @@ class ProfileService
             throw new ApiException('Current password is incorrect.', 422);
         }
 
-        $user->update(['password' => Hash::make($newPassword)]);
+        $user->update(['password' => Hash::make($newPassword), 'password_changed_at' => now()]);
+        RejectTokensFromBeforePasswordChange::keep();
     }
 
     /**

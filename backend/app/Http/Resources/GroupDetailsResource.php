@@ -45,7 +45,7 @@ class GroupDetailsResource extends JsonResource
                 'id' => $this->creator?->id,
                 'first_name' => $this->creator?->first_name,
                 'last_name' => $this->creator?->last_name,
-                'email' => $this->creator?->email,
+                'email' => null, // members never see each other's email
                 'avatar' => $this->creator?->avatar ? asset($this->creator->avatar) : asset('default/default_image.jpg'),
             ],
 
@@ -66,9 +66,10 @@ class GroupDetailsResource extends JsonResource
                         'id' => $user?->id,
                         'first_name' => $user?->first_name,
                         'last_name' => $user?->last_name,
-                        'email' => $user?->email,
+                        'email' => null,
                         'avatar' => $user?->avatar ? asset($user->avatar) : asset('default/default_image.jpg'),
-                        'last_activity_at' => $user?->last_activity_at?->diffForHumans(),
+                        // Last seen goes through /presence, which applies the privacy setting.
+                        'last_activity_at' => null,
                     ],
                 ];
             }),

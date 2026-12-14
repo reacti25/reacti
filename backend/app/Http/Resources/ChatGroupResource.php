@@ -96,7 +96,8 @@ class ChatGroupResource extends JsonResource
                             'first_name' => $member->user->first_name,
                             'last_name' => $member->user->last_name,
                             'avatar' => $member->user->avatar ? asset($member->user->avatar) : asset('default/default_image.jpg'),
-                            'last_activity_at' => $member->user->last_activity_at ? $member->user->last_activity_at->diffForHumans(short: true) : null,
+                            // Last seen goes through /presence, which applies the privacy setting.
+                            'last_activity_at' => null,
                         ],
                     ];
                 });

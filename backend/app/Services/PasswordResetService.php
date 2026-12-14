@@ -105,7 +105,8 @@ class PasswordResetService
     /**
      * Set a new password using a verified reset token.
      *
-     * The token is consumed (nulled) on success so it cannot be replayed.
+     * The token is consumed (nulled) on success so it cannot be replayed, and
+     * every device still signed in to the account is signed out.
      *
      * @param  string  $email  Email address of the account.
      * @param  string  $token  The reset token issued by {@see verifyOtp()}.
@@ -136,6 +137,7 @@ class PasswordResetService
             'password' => Hash::make($password),
             'reset_password_token' => null,
             'reset_password_token_expire_at' => null,
+            'password_changed_at' => now(),
         ]);
     }
 
