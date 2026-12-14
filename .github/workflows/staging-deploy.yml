@@ -47,6 +47,9 @@ permissions:
 jobs:
   deploy:
     name: Build and ship to staging
+    # Staging runs develop only (docs/RULES.md rule 3): "Run workflow" from any
+    # other branch skips the job instead of deploying that branch.
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:

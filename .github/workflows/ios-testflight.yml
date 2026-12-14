@@ -28,6 +28,9 @@ permissions:
 jobs:
   staging-testflight:
     name: Build staging & upload to TestFlight
+    # Staging builds come from develop only (docs/RULES.md rule 3): "Run
+    # workflow" from any other branch skips the job.
+    if: github.ref == 'refs/heads/develop'
     # Xcode 27 (iOS 27 SDK): Apple refuses uploads built with an older SDK
     # from April 2027 (ITMS-90725). Its own runner label, not a macos-* one.
     runs-on: xcode-27
