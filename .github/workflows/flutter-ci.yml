@@ -22,6 +22,11 @@ on:
 env:
   FLUTTER_VERSION: '3.44.x'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   analyze-and-test:
     name: Analyze & Test

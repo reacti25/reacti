@@ -33,6 +33,11 @@ env:
   # failure" on it twice (2026-11-15 and 11-16) while the Samsung passed.
   DEVICES: '--device model=a16x,version=35 --device model=RMX3231,version=30'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   real-phones:
     name: Device checks on real phones

@@ -15,6 +15,11 @@ on:
   schedule:
     - cron: '30 2 * * *'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   test:
     name: PHP Tests

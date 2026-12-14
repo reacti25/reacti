@@ -20,6 +20,11 @@ env:
   FLUTTER_VERSION: '3.44.x'
   STAGING_BASE_URL: 'https://staging.reacti.io/api'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   staging-testflight:
     name: Build staging & upload to TestFlight

@@ -12,6 +12,11 @@ name: Prod Deploy Path Check
 on:
   workflow_dispatch:
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   check:
     name: Verify SSH to production (read-only)

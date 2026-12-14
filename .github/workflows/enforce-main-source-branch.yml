@@ -16,6 +16,11 @@ on:
     branches: [main]
     types: [opened, reopened, synchronize, edited]
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   enforce-source-is-develop:
     name: Source must be develop

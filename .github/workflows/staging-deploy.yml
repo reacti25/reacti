@@ -39,6 +39,11 @@ concurrency:
   group: staging-deploy
   cancel-in-progress: false
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Build and ship to staging
