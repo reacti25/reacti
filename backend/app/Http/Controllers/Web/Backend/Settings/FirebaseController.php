@@ -57,7 +57,8 @@ class FirebaseController extends Controller
     public function update(Request $request): RedirectResponse
     {
         $request->validate([
-            'firebase_credentials' => 'nullable|string',
+            // A file path only: anything else could add lines to the .env.
+            'firebase_credentials' => ['nullable', 'string', 'max:255', 'regex:/^[A-Za-z0-9_.\/-]+$/'],
         ]);
 
         try {
