@@ -28,7 +28,15 @@ final Finder chatComposer = find.descendant(
 /// stopped moving: the keyboard and the reply bar push the composer up after
 /// typing starts, and a tap at the old position misses (nightly, 2026-11-05).
 Future<void> sendInChat(WidgetTester tester, String text) async {
-  await tester.enterText(chatComposer, text);
+  final unsent = find.descendant(of: chatComposer, matching: find.text(text));
+  // Right after a sheet closes the typing can be lost, and then nothing is
+  // sent at all (iPhone lab run 49152862477, after "Delete for everyone"), so
+  // type until the box shows the text.
+  for (var i = 0; i < 5 && unsent.evaluate().isEmpty; i++) {
+    await tester.enterText(chatComposer, text);
+    await tester.pump(const Duration(milliseconds: 500));
+  }
+  expect(unsent, findsOneWidget, reason: 'the message box never kept "$text"');
   final send = find.byKey(const Key('composer_send_button'));
   Offset? last;
   // waitFor pumps half a second between looks.
@@ -47,7 +55,6 @@ Future<void> sendInChat(WidgetTester tester, String text) async {
   // Still missed now and then on the emulator while the keyboard settles
   // (offline journey, 2026-11-27): the text is then still in the box, which a
   // send always empties, so tapping again can never send twice.
-  final unsent = find.descendant(of: chatComposer, matching: find.text(text));
   if (unsent.evaluate().isNotEmpty) await tester.tap(send);
 }
 
