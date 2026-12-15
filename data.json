@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-15T11:47:58Z",
+  "generatedAt": "2026-12-15T12:34:11Z",
   "runs": [
     {
-      "id": 49532874617,
+      "id": 49541012944,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-15T11:47:50Z",
-      "updatedAt": "2026-12-15T11:47:53Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49532874617",
+      "createdAt": "2026-12-15T12:33:59Z",
+      "updatedAt": "2026-12-15T12:34:02Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49541012944",
       "durationSec": 3
+    },
+    {
+      "id": 49539151089,
+      "name": "Testing lab retry",
+      "status": "completed",
+      "conclusion": "skipped",
+      "headBranch": "develop",
+      "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
+      "displayTitle": "Testing lab retry",
+      "createdAt": "2026-12-15T12:23:38Z",
+      "updatedAt": "2026-12-15T12:23:39Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49539151089",
+      "durationSec": 1
+    },
+    {
+      "id": 49532908323,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "4580374f507518454278e95faa693c15e43e6bf7",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T11:48:02Z",
+      "updatedAt": "2026-12-15T11:48:25Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49532908323",
+      "durationSec": 23
+    },
+    {
+      "id": 49532874617,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-15T11:47:50Z",
+      "updatedAt": "2026-12-15T11:48:03Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49532874617",
+      "durationSec": 13
     },
     {
       "id": 49531136695,
@@ -69,15 +108,15 @@
     {
       "id": 49530855814,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "fix/server-hardening-2026-12",
       "headSha": "8dd69e55c1632e0c8b3b654709752b9fe3174250",
       "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
       "createdAt": "2026-12-15T11:35:48Z",
-      "updatedAt": "2026-12-15T11:35:56Z",
+      "updatedAt": "2026-12-15T12:02:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49530855814",
-      "durationSec": 8
+      "durationSec": 1609
     },
     {
       "id": 49530855804,
@@ -96,14 +135,14 @@
       "id": 49530855756,
       "name": "Flutter CI",
       "status": "completed",
-      "conclusion": "failure",
+      "conclusion": "success",
       "headBranch": "fix/server-hardening-2026-12",
       "headSha": "8dd69e55c1632e0c8b3b654709752b9fe3174250",
       "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
       "createdAt": "2026-12-15T11:35:48Z",
-      "updatedAt": "2026-12-15T11:47:48Z",
+      "updatedAt": "2026-12-15T12:33:56Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49530855756",
-      "durationSec": 720
+      "durationSec": 3488
     },
     {
       "id": 49530855755,
@@ -342,15 +381,15 @@
     {
       "id": 49524586377,
       "name": "Testing lab",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
       "displayTitle": "ci: harden workflows (pinned host keys, least-privilege tokens, ref g…",
       "createdAt": "2026-12-15T11:00:21Z",
-      "updatedAt": "2026-12-15T11:00:41Z",
+      "updatedAt": "2026-12-15T12:23:36Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49524586377",
-      "durationSec": 20
+      "durationSec": 4995
     },
     {
       "id": 49524586281,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-14T18:14:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49352154057",
       "durationSec": 1587
-    },
-    {
-      "id": 49303619408,
-      "name": "Synthetic Perf (staging)",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
-      "displayTitle": "Synthetic Perf (staging)",
-      "createdAt": "2026-12-14T14:00:59Z",
-      "updatedAt": "2026-12-14T14:01:06Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49303619408",
-      "durationSec": 7
-    },
-    {
-      "id": 49288783629,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-14T12:42:35Z",
-      "updatedAt": "2026-12-14T12:42:36Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49288783629",
-      "durationSec": 1
-    },
-    {
-      "id": 49276156291,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-14T11:30:24Z",
-      "updatedAt": "2026-12-14T11:30:31Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49276156291",
-      "durationSec": 7
     }
   ]
 }
