@@ -4,6 +4,40 @@ All notable user-facing and operational changes to Reacti (app + backend),
 newest first. Versions follow the app's `pubspec.yaml` marketing version.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.11.0] - Prepared 2026-12-15
+
+**Theme: a calmer way around the app, and a more private App Lock.**
+App release for iPhone (App Store) and Android (Play closed test). Build
+**1.11.0+27**, the code of staging TestFlight build **1251** (2026-12-15). On
+Android it has run in the testing lab's emulator only, never on a real phone.
+
+**Order: app first.** The app works with the server that is live today, so
+the server changes below wait for their own go-ahead.
+
+**In the app but switched off:** "Watch together" with sharing a clip, and
+framing reactions around the face. Staging builds have them on. They stay off
+in the store builds until the privacy policy describes them; they can then be
+switched on from PostHog without a new app version.
+
+### Changed
+- Back from a chat goes straight home (#640).
+- With App Lock on, the app switcher no longer shows your chats (on Android:
+  13 and newer), and a locked app cannot be read by a screen reader (#649).
+- Clearer messages when something goes wrong, and labels for screen readers
+  on buttons that had none (#649).
+- One calmer line of buttons under a reaction (#642).
+
+### Server, waits for its own deploy
+- Safer names for uploaded files, a limit on wrong codes, one-time media
+  cleaned up on a schedule (#644).
+- Other people's email and last seen stay private; a new password signs out
+  the other devices (#646).
+- A group reaction arrives live only for members who may watch it (#648).
+- Three database changes, all additive. No new server settings.
+
+### Operations
+- Safer GitHub workflows (#647) and 11 project skills for Claude (#645).
+
 ## [1.10.0] - Prepared 2026-12-10
 
 **Theme: friends, notifications and the reaction moment, in a new look.**
