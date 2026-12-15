@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-15T17:23:08Z",
+  "generatedAt": "2026-12-15T18:01:18Z",
   "runs": [
     {
-      "id": 49601581416,
+      "id": 49609635892,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-15T18:01:10Z",
+      "updatedAt": "2026-12-15T18:01:13Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49609635892",
+      "durationSec": 3
+    },
+    {
+      "id": 49601634094,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "8fbd7b50095767aa4b4ecded5e2f7ca9696a9758",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T17:23:11Z",
+      "updatedAt": "2026-12-15T17:23:38Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49601634094",
+      "durationSec": 27
+    },
+    {
+      "id": 49601581416,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-15T17:22:57Z",
-      "updatedAt": "2026-12-15T17:23:02Z",
+      "updatedAt": "2026-12-15T17:23:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49601581416",
-      "durationSec": 5
+      "durationSec": 17
     },
     {
       "id": 49598757363,
@@ -56,15 +82,15 @@
     {
       "id": 49598489050,
       "name": "iOS Staging to TestFlight",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
       "displayTitle": "iOS Staging to TestFlight",
       "createdAt": "2026-12-15T17:08:35Z",
-      "updatedAt": "2026-12-15T17:13:41Z",
+      "updatedAt": "2026-12-15T17:29:03Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49598489050",
-      "durationSec": 306
+      "durationSec": 1228
     },
     {
       "id": 49598388646,
@@ -88,9 +114,9 @@
       "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter log…",
       "createdAt": "2026-12-15T17:07:51Z",
-      "updatedAt": "2026-12-15T17:22:53Z",
+      "updatedAt": "2026-12-15T18:01:05Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49598325839",
-      "durationSec": 902
+      "durationSec": 3194
     },
     {
       "id": 49598325721,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-15T11:36:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49530855886",
       "durationSec": 44
-    },
-    {
-      "id": 49530855820,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/server-hardening-2026-12",
-      "headSha": "8dd69e55c1632e0c8b3b654709752b9fe3174250",
-      "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
-      "createdAt": "2026-12-15T11:35:48Z",
-      "updatedAt": "2026-12-15T11:36:00Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49530855820",
-      "durationSec": 12
-    },
-    {
-      "id": 49530855814,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/server-hardening-2026-12",
-      "headSha": "8dd69e55c1632e0c8b3b654709752b9fe3174250",
-      "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
-      "createdAt": "2026-12-15T11:35:48Z",
-      "updatedAt": "2026-12-15T13:04:26Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49530855814",
-      "durationSec": 5318
     }
   ]
 }
