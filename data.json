@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-15T21:04:24Z",
+  "generatedAt": "2026-12-15T21:26:10Z",
   "runs": [
     {
-      "id": 49646937951,
+      "id": 49651331077,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-15T21:04:06Z",
-      "updatedAt": "2026-12-15T21:04:10Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49646937951",
+      "createdAt": "2026-12-15T21:26:01Z",
+      "updatedAt": "2026-12-15T21:26:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49651331077",
       "durationSec": 4
+    },
+    {
+      "id": 49647004397,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "4b9196ff19794055f2cdb9b6d542ca52ce72bc0d",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T21:04:27Z",
+      "updatedAt": "2026-12-15T21:04:52Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49647004397",
+      "durationSec": 25
+    },
+    {
+      "id": 49646937951,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-15T21:04:06Z",
+      "updatedAt": "2026-12-15T21:04:29Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49646937951",
+      "durationSec": 23
     },
     {
       "id": 49646813245,
@@ -166,9 +192,9 @@
       "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
       "displayTitle": "Release 1.11.0: develop to main",
       "createdAt": "2026-12-15T21:02:29Z",
-      "updatedAt": "2026-12-15T21:03:06Z",
+      "updatedAt": "2026-12-15T21:18:46Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49646619184",
-      "durationSec": 37
+      "durationSec": 977
     },
     {
       "id": 49646533293,
@@ -186,15 +212,15 @@
     {
       "id": 49646496785,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
       "displayTitle": "Merge pull request #650 from reacti25/chore/release-1.11.0",
       "createdAt": "2026-12-15T21:01:53Z",
-      "updatedAt": "2026-12-15T21:02:28Z",
+      "updatedAt": "2026-12-15T21:25:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49646496785",
-      "durationSec": 35
+      "durationSec": 1445
     },
     {
       "id": 49646496774,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-15T15:51:36Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49581311507",
       "durationSec": 39
-    },
-    {
-      "id": 49581311490,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/app-hardening-2026-12",
-      "headSha": "4f9bcd3f93592c056eeb7b3360effdf8a700b796",
-      "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter logs, screen-reader labels",
-      "createdAt": "2026-12-15T15:50:57Z",
-      "updatedAt": "2026-12-15T17:07:03Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49581311490",
-      "durationSec": 4566
-    },
-    {
-      "id": 49581311481,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/app-hardening-2026-12",
-      "headSha": "4f9bcd3f93592c056eeb7b3360effdf8a700b796",
-      "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter logs, screen-reader labels",
-      "createdAt": "2026-12-15T15:50:57Z",
-      "updatedAt": "2026-12-15T15:51:12Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49581311481",
-      "durationSec": 15
     }
   ]
 }
