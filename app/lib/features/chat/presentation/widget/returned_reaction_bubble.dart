@@ -122,7 +122,10 @@ class ReturnedReactionBubble extends StatelessWidget {
           Semantics(
             button: onOriginalTap != null,
             label: 'Your photo this reaction answers',
+            // The picture's own label is left out, and the tap with it: say
+            // the tap here so a screen reader can still open the photo.
             excludeSemantics: true,
+            onTap: onOriginalTap,
             child: GestureDetector(
               key: const Key('reaction-original'),
               onTap: onOriginalTap,

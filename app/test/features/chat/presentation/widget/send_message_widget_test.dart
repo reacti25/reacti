@@ -215,6 +215,14 @@ void main() {
     await tester.tapAt(tester.getBottomLeft(remove) + const Offset(4, -4));
     await tester.pump();
     expect(image.value, isNull);
+
+    // And through a screen reader.
+    image.value = XFile('/tmp/clip.mp4');
+    mediaType.value = 'video';
+    await tester.pump();
+    tester.semantics.tap(find.semantics.byLabel('Remove attachment'));
+    await tester.pump();
+    expect(image.value, isNull);
     semantics.dispose();
   });
 

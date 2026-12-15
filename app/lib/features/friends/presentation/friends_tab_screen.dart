@@ -216,7 +216,6 @@ class LocalSearchField extends StatelessWidget {
                 return Semantics(
                   button: true,
                   label: 'Clear search',
-                  excludeSemantics: true,
                   child: GestureDetector(
                     onTap: () {
                       controller.clear();

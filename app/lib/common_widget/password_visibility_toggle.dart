@@ -32,7 +32,6 @@ class PasswordVisibilityToggle extends StatelessWidget {
     return Semantics(
       button: true,
       label: hidden ? 'Show password' : 'Hide password',
-      excludeSemantics: true,
       child: GestureDetector(
         onTap: onTap,
         child: Icon(

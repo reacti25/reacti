@@ -650,7 +650,6 @@ class _StagedAttachmentPreview extends StatelessWidget {
     return Semantics(
       button: true,
       label: 'Remove attachment',
-      excludeSemantics: true,
       child: GestureDetector(
         key: const Key('remove_staged_attachment'),
         behavior: HitTestBehavior.opaque,

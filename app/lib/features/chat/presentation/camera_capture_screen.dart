@@ -489,7 +489,6 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     return Semantics(
       button: true,
       label: _shutterLabel,
-      excludeSemantics: true,
       child: GestureDetector(
         onTap: _capture,
         child: Container(

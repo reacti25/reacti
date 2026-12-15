@@ -47,4 +47,18 @@ void main() {
 
     expect(taps, 1);
   });
+
+  testWidgets('a screen reader can press it, not only name it', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await pumpInApp(
+      tester,
+      PasswordVisibilityToggle(hidden: true, onTap: () => taps++),
+    );
+
+    tester.semantics.tap(find.semantics.byLabel('Show password'));
+
+    expect(taps, 1);
+    semantics.dispose();
+  });
 }
