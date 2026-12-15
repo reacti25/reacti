@@ -3,6 +3,7 @@
 namespace Tests\Feature\Web\Backend\Settings;
 
 use App\Models\User;
+use App\Services\FirebaseSettingService;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
@@ -70,5 +71,39 @@ class FirebaseControllerTest extends TestCase
         $this->actingAs($this->admin())->patch('/admin/setting/firebase/update', [
             'firebase_credentials' => 'test-credentials-blob',
         ])->assertStatus(302);
+    }
+
+    /** Only a file path is accepted: a value with a line break is refused. */
+    #[Test]
+    public function update_refuses_anything_but_a_file_path(): void
+    {
+        $this->actingAs($this->admin())->patch('/admin/setting/firebase/update', [
+            'firebase_credentials' => "creds.json\nAPP_DEBUG=true",
+        ])->assertSessionHasErrors('firebase_credentials');
+    }
+
+    /** The service swaps only the credentials line, or appends it. */
+    #[Test]
+    public function the_service_replaces_only_the_credentials_line(): void
+    {
+        $original = $this->app->basePath();
+        $dir = sys_get_temp_dir().'/firebase-env-'.uniqid();
+        mkdir($dir);
+        $this->app->setBasePath($dir);
+        $service = new FirebaseSettingService;
+
+        try {
+            file_put_contents($dir.'/.env', "APP_NAME=Reacti\nFIREBASE_CREDENTIALS=old.json\nMAIL_FROM=a\n");
+            $service->update('storage/app/new$1.json');
+            $this->assertSame("APP_NAME=Reacti\nFIREBASE_CREDENTIALS=storage/app/new$1.json\nMAIL_FROM=a\n", file_get_contents($dir.'/.env'));
+
+            file_put_contents($dir.'/.env', "APP_NAME=Reacti\n");
+            $service->update('creds.json');
+            $this->assertSame("APP_NAME=Reacti\nFIREBASE_CREDENTIALS=creds.json\n", file_get_contents($dir.'/.env'));
+        } finally {
+            $this->app->setBasePath($original);
+            @unlink($dir.'/.env');
+            @rmdir($dir);
+        }
     }
 }

@@ -28,10 +28,19 @@ concurrency:
 env:
   FLUTTER_VERSION: '3.44.x'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   scope:
     name: Which phones
     runs-on: ubuntu-latest
+    # Reads the PR's changed files (gh pr diff).
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       android: ${{ steps.pick.outputs.android }}
       iphone: ${{ steps.pick.outputs.iphone }}
@@ -135,6 +144,9 @@ jobs:
           target: google_apis
           arch: x86_64
           disable-animations: true
+          # The default 2.5 GB ran out mid-journey: adbd could not get memory,
+          # dropped the connection, and the journey was lost.
+          ram-size: 4096M
           # A front lens and a microphone, as on a phone: the reaction recorder needs both.
           emulator-options: -no-window -gpu swiftshader_indirect -no-boot-anim -camera-front emulated -camera-back emulated
           script: bash .github/scripts/android_e2e.sh ${{ matrix.journeys }}

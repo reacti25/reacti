@@ -22,6 +22,7 @@
 // docs/PLAN-watch-together-2026-12-10.md, step 1.
 
 import 'dart:convert';
+import 'dart:io' show Platform;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
@@ -328,6 +329,25 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   await tester.tap(find.byKey(const Key('watch-together-share')));
   // The clip is made on the device: slow on a busy simulator.
   final sendInReacti = find.byKey(const Key('clip-share-reacti'));
+  final tryAgain = find.byKey(const Key('clip-share-retry'));
+  await pumpUntilFound(
+    tester,
+    find.byWidgetPredicate(
+      (w) =>
+          w.key == const Key('clip-share-reacti') ||
+          w.key == const Key('clip-share-retry'),
+      description: 'the finished clip, or "Try again"',
+    ),
+    timeout: const Duration(minutes: 4),
+  );
+  // The Android emulator's own video decoder (libcodec2_goldfish_avcdec, not
+  // on any real phone) can crash, and takes the clip with it. The
+  // app then offers "Try again": press it once, as a person would. A second
+  // failure, or any failure on the iPhone, still fails the journey.
+  if (Platform.isAndroid && tryAgain.evaluate().isNotEmpty) {
+    debugPrint('The first clip failed; trying again once.');
+    await tester.tap(tryAgain);
+  }
   await pumpUntilFound(
     tester,
     sendInReacti,

@@ -155,7 +155,7 @@ class GroupMessageService
             // drops its optimistic bubble — the message vanishes for the sender even
             // though it was saved and others may have received it. Log and move on.
             try {
-                broadcast(new GroupMessageSendEvent($message))->toOthers();
+                GroupMessageSendEvent::sendToMembers($message);
             } catch (Throwable $e) {
                 Log::error('GroupMessageSendEvent broadcast failed', [
                     'message_id' => $message->id,
@@ -338,7 +338,7 @@ class GroupMessageService
         ]);
 
         try {
-            broadcast(new GroupMessageSendEvent($message))->toOthers();
+            GroupMessageSendEvent::sendToMembers($message);
         } catch (Throwable $e) {
             Log::error('GroupMessageSendEvent (forward) broadcast failed', [
                 'message_id' => $message->id,
