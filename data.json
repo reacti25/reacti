@@ -1,31 +1,70 @@
 {
-  "generatedAt": "2026-12-15T11:02:28Z",
+  "generatedAt": "2026-12-15T11:28:13Z",
   "runs": [
     {
-      "id": 49524939769,
-      "name": "pages build and deployment",
-      "status": "in_progress",
-      "conclusion": "",
-      "headBranch": "gh-pages",
-      "headSha": "f336fbf6ea711cfddf9c055ea60fbd24f1e33f0f",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-15T11:02:17Z",
-      "updatedAt": "2026-12-15T11:02:22Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49524939769",
-      "durationSec": 5
-    },
-    {
-      "id": 49524935487,
+      "id": 49529486018,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-15T11:02:16Z",
-      "updatedAt": "2026-12-15T11:02:20Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49524935487",
+      "createdAt": "2026-12-15T11:28:00Z",
+      "updatedAt": "2026-12-15T11:28:04Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49529486018",
       "durationSec": 4
+    },
+    {
+      "id": 49528988242,
+      "name": "Testing lab retry",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
+      "displayTitle": "Testing lab retry",
+      "createdAt": "2026-12-15T11:25:10Z",
+      "updatedAt": "2026-12-15T11:25:17Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49528988242",
+      "durationSec": 7
+    },
+    {
+      "id": 49524982916,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "c6efad929b75cb213c605ffd107492011e5e0d51",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T11:02:31Z",
+      "updatedAt": "2026-12-15T11:03:10Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49524982916",
+      "durationSec": 39
+    },
+    {
+      "id": 49524939769,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "cancelled",
+      "headBranch": "gh-pages",
+      "headSha": "f336fbf6ea711cfddf9c055ea60fbd24f1e33f0f",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T11:02:17Z",
+      "updatedAt": "2026-12-15T11:02:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49524939769",
+      "durationSec": 17
+    },
+    {
+      "id": 49524935487,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-15T11:02:16Z",
+      "updatedAt": "2026-12-15T11:02:33Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49524935487",
+      "durationSec": 17
     },
     {
       "id": 49524900691,
@@ -69,15 +108,15 @@
     {
       "id": 49524660614,
       "name": "Testing lab",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "fix/server-hardening-2026-12",
       "headSha": "5008cce1e068e36596688251d0455c8ceee60a30",
       "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
       "createdAt": "2026-12-15T11:00:44Z",
-      "updatedAt": "2026-12-15T11:01:09Z",
+      "updatedAt": "2026-12-15T11:25:08Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49524660614",
-      "durationSec": 25
+      "durationSec": 1464
     },
     {
       "id": 49524660554,
@@ -88,9 +127,9 @@
       "headSha": "5008cce1e068e36596688251d0455c8ceee60a30",
       "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
       "createdAt": "2026-12-15T11:00:44Z",
-      "updatedAt": "2026-12-15T11:00:54Z",
+      "updatedAt": "2026-12-15T11:18:22Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49524660554",
-      "durationSec": 10
+      "durationSec": 1058
     },
     {
       "id": 49524660527,
@@ -173,15 +212,15 @@
     {
       "id": 49524586185,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
       "displayTitle": "ci: harden workflows (pinned host keys, least-privilege tokens, ref g…",
       "createdAt": "2026-12-15T11:00:21Z",
-      "updatedAt": "2026-12-15T11:00:27Z",
+      "updatedAt": "2026-12-15T11:27:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49524586185",
-      "durationSec": 6
+      "durationSec": 1657
     },
     {
       "id": 49524586165,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-14T10:08:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49257915063",
       "durationSec": 1297
-    },
-    {
-      "id": 49257915046,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/server-hardening-2026-12",
-      "headSha": "545423d774bb3fec9ab9eff5e97ee65d3c745984",
-      "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
-      "createdAt": "2026-12-14T09:47:21Z",
-      "updatedAt": "2026-12-14T09:47:35Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49257915046",
-      "durationSec": 14
-    },
-    {
-      "id": 49257915004,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "fix/server-hardening-2026-12",
-      "headSha": "545423d774bb3fec9ab9eff5e97ee65d3c745984",
-      "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
-      "createdAt": "2026-12-14T09:47:21Z",
-      "updatedAt": "2026-12-14T09:49:06Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49257915004",
-      "durationSec": 105
-    },
-    {
-      "id": 49256504741,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "5779d3b10f6710f493aa917dada0aa8bade2010f",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-14T09:39:32Z",
-      "updatedAt": "2026-12-14T09:40:02Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49256504741",
-      "durationSec": 30
     }
   ]
 }
