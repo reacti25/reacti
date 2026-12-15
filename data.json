@@ -1,6 +1,58 @@
 {
-  "generatedAt": "2026-12-15T17:08:04Z",
+  "generatedAt": "2026-12-15T17:09:48Z",
   "runs": [
+    {
+      "id": 49598720399,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-15T17:09:40Z",
+      "updatedAt": "2026-12-15T17:09:44Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49598720399",
+      "durationSec": 4
+    },
+    {
+      "id": 49598526030,
+      "name": "Post-deploy Smoke Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-15T17:08:46Z",
+      "updatedAt": "2026-12-15T17:09:12Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49598526030",
+      "durationSec": 26
+    },
+    {
+      "id": 49598489050,
+      "name": "iOS Staging to TestFlight",
+      "status": "queued",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
+      "displayTitle": "iOS Staging to TestFlight",
+      "createdAt": "2026-12-15T17:08:35Z",
+      "updatedAt": "2026-12-15T17:08:35Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49598489050",
+      "durationSec": 0
+    },
+    {
+      "id": 49598388646,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "63ec3697b59ee1f47de172ffa8131adc55f8e387",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T17:08:07Z",
+      "updatedAt": "2026-12-15T17:08:31Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49598388646",
+      "durationSec": 24
+    },
     {
       "id": 49598325839,
       "name": "Flutter CI",
@@ -17,15 +69,15 @@
     {
       "id": 49598325721,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter log…",
       "createdAt": "2026-12-15T17:07:51Z",
-      "updatedAt": "2026-12-15T17:07:54Z",
+      "updatedAt": "2026-12-15T17:09:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49598325721",
-      "durationSec": 3
+      "durationSec": 106
     },
     {
       "id": 49598325575,
@@ -43,41 +95,41 @@
     {
       "id": 49598325540,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter log…",
       "createdAt": "2026-12-15T17:07:51Z",
-      "updatedAt": "2026-12-15T17:07:54Z",
+      "updatedAt": "2026-12-15T17:08:09Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49598325540",
-      "durationSec": 3
+      "durationSec": 18
     },
     {
       "id": 49598325382,
       "name": "Staging Deploy",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter log…",
       "createdAt": "2026-12-15T17:07:51Z",
-      "updatedAt": "2026-12-15T17:07:53Z",
+      "updatedAt": "2026-12-15T17:08:42Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49598325382",
-      "durationSec": 2
+      "durationSec": 51
     },
     {
       "id": 49598325351,
       "name": "Backwards Compatibility",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "d455f1d3702e7f2bb0b0c3106bf9cd113db066a0",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter log…",
       "createdAt": "2026-12-15T17:07:51Z",
-      "updatedAt": "2026-12-15T17:07:54Z",
+      "updatedAt": "2026-12-15T17:08:06Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49598325351",
-      "durationSec": 3
+      "durationSec": 15
     },
     {
       "id": 49598167159,
@@ -728,58 +780,6 @@
       "updatedAt": "2026-12-15T12:33:56Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49530855756",
       "durationSec": 3488
-    },
-    {
-      "id": 49530855755,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "fix/server-hardening-2026-12",
-      "headSha": "8dd69e55c1632e0c8b3b654709752b9fe3174250",
-      "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
-      "createdAt": "2026-12-15T11:35:48Z",
-      "updatedAt": "2026-12-15T11:37:12Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49530855755",
-      "durationSec": 84
-    },
-    {
-      "id": 49530103450,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "d4e711ffdc9ccaaa074167f97249e77d07b25275",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-15T11:31:30Z",
-      "updatedAt": "2026-12-15T11:31:54Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49530103450",
-      "durationSec": 24
-    },
-    {
-      "id": 49530070519,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "1dd17fb4f4ab9bea3c9ef23e10ecee29814523fa",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-15T11:31:17Z",
-      "updatedAt": "2026-12-15T11:31:31Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49530070519",
-      "durationSec": 14
-    },
-    {
-      "id": 49529533675,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "7556c82e89561832d2ec296201589c282b79c500",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-15T11:28:16Z",
-      "updatedAt": "2026-12-15T11:28:37Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49529533675",
-      "durationSec": 21
     }
   ]
 }
