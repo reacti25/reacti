@@ -28,10 +28,19 @@ concurrency:
 env:
   FLUTTER_VERSION: '3.44.x'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   scope:
     name: Which phones
     runs-on: ubuntu-latest
+    # Reads the PR's changed files (gh pr diff).
+    permissions:
+      contents: read
+      pull-requests: read
     outputs:
       android: ${{ steps.pick.outputs.android }}
       iphone: ${{ steps.pick.outputs.iphone }}

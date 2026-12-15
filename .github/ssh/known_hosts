@@ -1,0 +1,14 @@
+# Public SSH host keys of the Hostinger VPS (72.61.202.136) that serves both
+# reacti.io and staging.reacti.io. Deploy and staging workflows connect with
+# StrictHostKeyChecking=yes against this file, so a server that does not show
+# one of these keys is refused before anything is sent.
+#
+# These are public keys, not secrets. If the server's host keys change (a
+# backup restore regenerates them, as on 2026-05-23), deploys stop with
+# "Host key verification failed". Then take the new public keys from the
+# server itself (Hostinger browser terminal: cat /etc/ssh/ssh_host_*_key.pub)
+# and replace the lines below. Never refill this file from an ssh-keyscan
+# done over the network.
+72.61.202.136 ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIGtrXi139hdqj8hXtLH2ia5u7X8ckJmlEHcB26qYU3Q9
+72.61.202.136 ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABgQC+HEylgLmmObOjtjP2K9DgWsM4qNI/Gt6UOFD/cY+jI2fxuLqEE9zRrQ2QRy7lwfKvEFnc+WrXEI2is+9d6bttq3tIy6P/CcSjTUx6mIPipxps+A8mf/nGUlz/SZH1m2lyKYxdekR56oNRh6Dme08WN7z8lkYyT0KMdSAWsHqMEL+OlWe7pjWRdhXOED/W1t5yTzHBQG1Ae1dO6HDRzZJMcRaZcm77sRGXlXbw85MYj4lWPK71bH1tYJ3U26WZVtw1kHbevMeW+qfmtcjhsOBxSYDjyZ4PmcmTjaL/DaY4zU+dBG6UUSu/y6pojr9SJTQVtoQMfNJdxARQf1yNTzwZDd1TGpnmKP5mh7e0qZHnNqqj5EI4Dv4DunWb/B6eY7sqO77A3TSCUTDPIKNykaoGeu6Tfm5pywhW70oaPskGBe/x0KqH6hVjp5+l6TwAFc+ZGz6ynLPrfbC7f2Sn/MkzYgPLgU/knX3vYquBGdprmA9ocUFgqbKxJEoZi97e38k=
+72.61.202.136 ecdsa-sha2-nistp256 AAAAE2VjZHNhLXNoYTItbmlzdHAyNTYAAAAIbmlzdHAyNTYAAABBBJJNkTRVU0yliMYV+EBC9kJzJBpOnwOMtczAC6ki3wHRt5QkZVM0C6rGngcDo47Jv7nGY059zMih/OymFkit1LA=

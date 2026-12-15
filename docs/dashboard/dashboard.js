@@ -102,7 +102,7 @@ function renderHero(data) {
     statusEl.className = `status ${klass}`;
     durEl.textContent = `⏱ ${fmtDuration(run.durationSec)}`;
     whenEl.textContent = `· ${fmtRelative(run.updatedAt)}`;
-    linkEl.href = run.url;
+    linkEl.href = runUrl(run.url);
   }
   paintCard(latestBackend, elBackendStatus, elBackendMetaDur, elBackendMetaWhen, elBackendLink);
   paintCard(latestFlutter, elFlutterStatus, elFlutterMetaDur, elFlutterMetaWhen, elFlutterLink);
@@ -246,31 +246,76 @@ function renderDurationChart(data) {
   });
 }
 
+/**
+ * Return a run's URL only when it points into this repo on GitHub, else "#".
+ * The value comes from GitHub data, so it is never trusted as a link target
+ * on its own (no javascript: or off-site URLs).
+ */
+function runUrl(url) {
+  return typeof url === "string" && url.startsWith(`${REPO_URL}/`) ? url : "#";
+}
+
+/**
+ * Create an element with an optional class and text. Text is set with
+ * textContent, so run titles and branch names are shown, never parsed as HTML.
+ */
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+/** Build one table row for a run; every GitHub-supplied value goes in as text. */
+function runRow(r) {
+  const klass = classifyConclusion(r.conclusion);
+  const dotClass = r.status === "in_progress" || r.status === "queued"
+    ? "running"
+    : klass;
+  const title = r.displayTitle || "";
+
+  const status = el("td");
+  status.append(el("span", `status-dot ${dotClass}`), statusLabel(r));
+
+  const commit = el("td");
+  const msg = el("span", "commit-msg", title);
+  msg.title = title;
+  // The space matches the whitespace the old HTML template left between them.
+  commit.append(el("span", "commit-sha", (r.headSha || "").slice(0, 7)), " ", msg);
+
+  const tr = el("tr");
+  tr.dataset.url = runUrl(r.url);
+  tr.append(
+    status,
+    el("td", null, r.name),
+    el("td", null, r.headBranch || ""),
+    commit,
+    el("td", null, fmtDuration(r.durationSec)),
+    el("td", null, fmtRelative(r.updatedAt)),
+  );
+  return tr;
+}
+
+/** Replace the table body with a single full-width message row. */
+function showTableMessage(text) {
+  const td = el("td", null, text);
+  td.colSpan = 6;
+  const tr = el("tr");
+  tr.append(td);
+  elRunsTbody.replaceChildren(tr);
+}
+
 function renderRunsTable(data) {
-  const rows = data.runs.slice(0, 15).map((r) => {
-    const klass = classifyConclusion(r.conclusion);
-    const dotClass = r.status === "in_progress" || r.status === "queued"
-      ? "running"
-      : klass;
-    return `
-      <tr data-url="${r.url}">
-        <td><span class="status-dot ${dotClass}"></span>${statusLabel(r)}</td>
-        <td>${r.name}</td>
-        <td>${r.headBranch || ""}</td>
-        <td>
-          <span class="commit-sha">${(r.headSha || "").slice(0, 7)}</span>
-          <span class="commit-msg" title="${(r.displayTitle || "").replaceAll('"', '&quot;')}">${r.displayTitle || ""}</span>
-        </td>
-        <td>${fmtDuration(r.durationSec)}</td>
-        <td>${fmtRelative(r.updatedAt)}</td>
-      </tr>
-    `;
-  });
-  elRunsTbody.innerHTML = rows.join("") || `<tr><td colspan="6">No runs yet.</td></tr>`;
+  const rows = data.runs.slice(0, 15).map(runRow);
+  if (rows.length === 0) {
+    showTableMessage("No runs yet.");
+    return;
+  }
+  elRunsTbody.replaceChildren(...rows);
 
   // Whole row clickable → open the run in a new tab.
-  elRunsTbody.querySelectorAll("tr[data-url]").forEach((tr) => {
-    tr.addEventListener("click", () => window.open(tr.dataset.url, "_blank"));
+  rows.forEach((tr) => {
+    tr.addEventListener("click", () => window.open(tr.dataset.url, "_blank", "noopener"));
   });
 }
 
@@ -282,7 +327,7 @@ async function main() {
     renderDurationChart(data);
     renderRunsTable(data);
   } catch (e) {
-    elRunsTbody.innerHTML = `<tr><td colspan="6">Failed to load dashboard data: ${e.message}</td></tr>`;
+    showTableMessage(`Failed to load dashboard data: ${e.message}`);
     console.error(e);
   }
 }
