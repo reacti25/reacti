@@ -1,3 +1,4 @@
+import 'package:reacti_app/common_widget/password_visibility_toggle.dart';
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/common_widget/custom_form_field.dart';
 import 'package:reacti_app/constants/app_constants.dart';
@@ -304,6 +305,7 @@ class _SignupScreenState extends State<SignupScreen> {
   CustomFormField _firstNameSection() {
     return CustomFormField(
       hintText: "First Name",
+      autofillHints: const [AutofillHints.givenName],
       controller: _fNameController,
       textInputAction: TextInputAction.next,
       inputType: TextInputType.name,
@@ -322,6 +324,7 @@ class _SignupScreenState extends State<SignupScreen> {
   CustomFormField _lastNameSection() {
     return CustomFormField(
       hintText: "Last Name",
+      autofillHints: const [AutofillHints.familyName],
       controller: _lNameController,
       textInputAction: TextInputAction.next,
       inputType: TextInputType.name,
@@ -339,6 +342,7 @@ class _SignupScreenState extends State<SignupScreen> {
   CustomFormField _emailSection() {
     return CustomFormField(
       hintText: "Email Address",
+      autofillHints: const [AutofillHints.email],
       controller: _emailController,
       textInputAction: TextInputAction.next,
       inputType: TextInputType.emailAddress,
@@ -358,6 +362,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _phoneSection() {
     return CustomFormField(
       hintText: "Phone Number",
+      autofillHints: const [AutofillHints.telephoneNumber],
       controller: _phoneController,
       textInputAction: TextInputAction.next,
       inputType: TextInputType.phone,
@@ -408,6 +413,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _passwordWidget(AuthProvider provider) {
     return CustomFormField(
       hintText: "New password",
+      autofillHints: const [AutofillHints.newPassword],
       controller: _passController,
       textInputAction: TextInputAction.next,
       isPass: true,
@@ -421,15 +427,9 @@ class _SignupScreenState extends State<SignupScreen> {
         }
         return null;
       },
-      suffixIcon: GestureDetector(
-        onTap: () {
-          provider.toggleResetNewPass();
-        },
-        child: Icon(
-          provider.isResetNewPassVisible
-              ? Icons.visibility
-              : Icons.visibility_off,
-        ),
+      suffixIcon: PasswordVisibilityToggle(
+        hidden: provider.isResetNewPassVisible,
+        onTap: provider.toggleResetNewPass,
       ),
     );
   }
@@ -442,6 +442,7 @@ class _SignupScreenState extends State<SignupScreen> {
   Widget _confPassWidget(AuthProvider provider) {
     return CustomFormField(
       hintText: "Confirm new password",
+      autofillHints: const [AutofillHints.newPassword],
       controller: _confPassController,
       textInputAction: TextInputAction.done,
       isPass: true,
@@ -455,15 +456,9 @@ class _SignupScreenState extends State<SignupScreen> {
         }
         return null;
       },
-      suffixIcon: GestureDetector(
-        onTap: () {
-          provider.toggleResetConfNewPass();
-        },
-        child: Icon(
-          provider.isResetConfNewPassVisible
-              ? Icons.visibility
-              : Icons.visibility_off,
-        ),
+      suffixIcon: PasswordVisibilityToggle(
+        hidden: provider.isResetConfNewPassVisible,
+        onTap: provider.toggleResetConfNewPass,
       ),
       onFieldSubmitted: (value) {
         if (_formKey.currentState!.validate()) {

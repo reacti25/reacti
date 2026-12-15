@@ -58,13 +58,23 @@ class CustomFlickPortraitControls extends StatelessWidget {
                       child: FlickVideoBuffer(
                         child: FlickAutoHideChild(
                           showIfVideoNotInitialized: false,
-                          child: FlickPlayToggle(
-                            size: isSmall ? 24.sp : 30.sp,
-                            color: Colors.white,
-                            padding: EdgeInsets.all(isSmall ? 8.h : 12.h),
-                            decoration: const BoxDecoration(
-                              color: Colors.black26,
-                              shape: BoxShape.circle,
+                          // A Consumer, so only the label follows play and
+                          // pause; the toggle already listens on its own.
+                          child: Consumer<FlickVideoManager>(
+                            builder:
+                                (context, video, toggle) => Semantics(
+                                  button: true,
+                                  label: video.isPlaying ? 'Pause' : 'Play',
+                                  child: toggle,
+                                ),
+                            child: FlickPlayToggle(
+                              size: isSmall ? 24.sp : 30.sp,
+                              color: Colors.white,
+                              padding: EdgeInsets.all(isSmall ? 8.h : 12.h),
+                              decoration: const BoxDecoration(
+                                color: Colors.black26,
+                                shape: BoxShape.circle,
+                              ),
                             ),
                           ),
                         ),
@@ -107,16 +117,23 @@ class CustomFlickPortraitControls extends StatelessWidget {
                         ),
                       if (showFullscreenToggle) ...[
                         SizedBox(width: isSmall ? 5.w : 10.w),
-                        GestureDetector(
-                          onTap: () {
-                            flickControlManager.toggleFullscreen();
-                          },
-                          child: Icon(
-                            flickControlManager.isFullscreen
-                                ? Icons.fullscreen_exit
-                                : Icons.fullscreen,
-                            color: Colors.white,
-                            size: isSmall ? 24.h : 35.h,
+                        Semantics(
+                          button: true,
+                          label:
+                              flickControlManager.isFullscreen
+                                  ? 'Exit full screen'
+                                  : 'Full screen',
+                          child: GestureDetector(
+                            onTap: () {
+                              flickControlManager.toggleFullscreen();
+                            },
+                            child: Icon(
+                              flickControlManager.isFullscreen
+                                  ? Icons.fullscreen_exit
+                                  : Icons.fullscreen,
+                              color: Colors.white,
+                              size: isSmall ? 24.h : 35.h,
+                            ),
                           ),
                         ),
                       ],

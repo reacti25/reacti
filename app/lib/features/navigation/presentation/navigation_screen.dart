@@ -300,6 +300,22 @@ class NavBarItem extends StatelessWidget {
             : Colors.transparent;
     final shape = BorderRadius.circular(ReactiRadius.pill);
 
+    // The current tab is announced as selected, not only shown by the pill.
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: _buildTappable(context, fg, pill, shape),
+    );
+  }
+
+  /// The tappable pill: the icon (with its badge) above the label, tinted
+  /// [fg] on a [pill] fill with corners [shape].
+  Widget _buildTappable(
+    BuildContext context,
+    Color fg,
+    Color pill,
+    BorderRadius shape,
+  ) {
     return InkWell(
       focusColor: Colors.transparent,
       hoverColor: Colors.transparent,

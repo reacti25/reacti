@@ -234,6 +234,18 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     }
   }
 
+  /// What the flash button says it is set to, matching [_flashIcon].
+  String _flashTooltip() {
+    switch (_flashMode) {
+      case FlashMode.always:
+        return 'Flash on';
+      case FlashMode.auto:
+        return 'Flash auto';
+      default:
+        return 'Flash off';
+    }
+  }
+
   /// Whether the active lens has a real flash lamp (back cameras, in practice).
   bool get _hasLensFlash =>
       _cameras.isNotEmpty &&
@@ -327,6 +339,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
             child: Align(
               alignment: Alignment.topLeft,
               child: IconButton(
+                tooltip: 'Close',
                 icon: const Icon(Icons.close, color: Colors.white, size: 28),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),
@@ -401,16 +414,24 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     required bool selected,
     required bool videoMode,
   }) {
-    return GestureDetector(
-      onTap:
-          _isRecording ? null : () => setState(() => _isVideoMode = videoMode),
-      behavior: HitTestBehavior.opaque,
-      child: Text(
-        text,
-        style: TextStyle(
-          color: selected ? context.reacti.brandFill : Colors.white70,
-          fontSize: 15.sp,
-          fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+    // Selected is announced, not only shown by the lime colour and weight.
+    return Semantics(
+      button: true,
+      selected: selected,
+      inMutuallyExclusiveGroup: true,
+      child: GestureDetector(
+        onTap:
+            _isRecording
+                ? null
+                : () => setState(() => _isVideoMode = videoMode),
+        behavior: HitTestBehavior.opaque,
+        child: Text(
+          text,
+          style: TextStyle(
+            color: selected ? context.reacti.brandFill : Colors.white70,
+            fontSize: 15.sp,
+            fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
+          ),
         ),
       ),
     );
@@ -427,6 +448,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
               child:
                   _flashSupported && !_isRecording
                       ? IconButton(
+                        tooltip: _flashTooltip(),
                         icon: Icon(_flashIcon(), color: Colors.white, size: 28),
                         onPressed: _toggleFlash,
                       )
@@ -440,6 +462,7 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
               child:
                   _cameras.length > 1 && !_isRecording
                       ? IconButton(
+                        tooltip: 'Switch camera',
                         icon: const Icon(
                           Icons.flip_camera_ios_rounded,
                           color: Colors.white,
@@ -455,25 +478,35 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     );
   }
 
+  /// What a screen reader says for the shutter in its current state.
+  String get _shutterLabel {
+    if (_isRecording) return 'Stop recording';
+    return _isVideoMode ? 'Start recording' : 'Take photo';
+  }
+
   Widget _shutter() {
     final recording = _isRecording;
-    return GestureDetector(
-      onTap: _capture,
-      child: Container(
-        width: 72.w,
-        height: 72.w,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          border: Border.all(color: Colors.white, width: 4.w),
-        ),
-        child: Center(
-          child: Container(
-            width: recording ? 28.w : 56.w,
-            height: recording ? 28.w : 56.w,
-            decoration: BoxDecoration(
-              color: recording ? Colors.red : Colors.white,
-              shape: recording ? BoxShape.rectangle : BoxShape.circle,
-              borderRadius: recording ? BorderRadius.circular(6.r) : null,
+    return Semantics(
+      button: true,
+      label: _shutterLabel,
+      child: GestureDetector(
+        onTap: _capture,
+        child: Container(
+          width: 72.w,
+          height: 72.w,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: Colors.white, width: 4.w),
+          ),
+          child: Center(
+            child: Container(
+              width: recording ? 28.w : 56.w,
+              height: recording ? 28.w : 56.w,
+              decoration: BoxDecoration(
+                color: recording ? Colors.red : Colors.white,
+                shape: recording ? BoxShape.rectangle : BoxShape.circle,
+                borderRadius: recording ? BorderRadius.circular(6.r) : null,
+              ),
             ),
           ),
         ),

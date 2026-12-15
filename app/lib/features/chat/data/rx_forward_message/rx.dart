@@ -9,6 +9,7 @@ import '../../../../helpers/di.dart';
 import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../networks/rx_base.dart';
+import '../../../../networks/api_error.dart';
 import '../../../../networks/stream_cleaner.dart';
 import 'api.dart';
 
@@ -71,7 +72,7 @@ class ForwardMessageRx extends RxResponseInt<Map> {
         NavigationService.navigateToReplacementUntil(Routes.loginScreen);
       } else {
         ToastUtil.showErrorMessage(
-          error.response?.data["message"] ?? "Couldn't forward the message",
+          apiErrorMessage(error, fallback: "Couldn't forward the message"),
         );
       }
     }

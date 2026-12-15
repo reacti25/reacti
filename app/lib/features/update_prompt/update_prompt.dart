@@ -50,6 +50,9 @@ class UpdatePrompt {
     try {
       final latest = await lookup();
       if (latest == null) return;
+      // An Update button that leads somewhere unexpected is worse than none.
+      final store = storeUri(latest.url);
+      if (store == null) return;
       if (!isNewer(latest.version, await currentVersion())) return;
       if (!context.mounted) return;
       await showDialog<void>(
@@ -69,7 +72,7 @@ class UpdatePrompt {
                 FilledButton(
                   onPressed: () {
                     Navigator.of(dialog).pop();
-                    openStore(Uri.parse(latest.url));
+                    openStore(store);
                   },
                   child: const Text('Update'),
                 ),
@@ -80,6 +83,30 @@ class UpdatePrompt {
       // Never in the way: no prompt is the safe failure.
     }
   }
+
+  /// The store page [url] as a link the app will open, or null when it is not
+  /// one.
+  ///
+  /// The server says where "Update" goes, and the app opens it outside
+  /// itself, so only the two stores qualify: https on `apps.apple.com`,
+  /// `itunes.apple.com` or `play.google.com`, or the TestFlight app's own
+  /// `itms-beta:` link (staging sends iPhones there, see staging-deploy.yml).
+  static Uri? storeUri(String url) {
+    final uri = Uri.tryParse(url.trim());
+    if (uri == null) return null;
+    if (uri.scheme == 'itms-beta') return uri;
+    if (uri.scheme != 'https' || uri.hasPort || uri.userInfo.isNotEmpty) {
+      return null;
+    }
+    return _storeHosts.contains(uri.host) ? uri : null;
+  }
+
+  /// The hosts [storeUri] accepts for an https link.
+  static const _storeHosts = {
+    'apps.apple.com',
+    'itunes.apple.com',
+    'play.google.com',
+  };
 
   /// Whether version [latest] is newer than [current], compared number by
   /// number (`1.10.0` is newer than `1.9.9`); a missing part counts as 0.

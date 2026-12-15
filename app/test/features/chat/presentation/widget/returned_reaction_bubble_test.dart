@@ -143,6 +143,15 @@ void main() {
 
     await tester.tap(find.byKey(const Key('reaction-original')));
     expect(taps, 1);
+
+    // And through a screen reader.
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    tester.semantics.tap(
+      find.semantics.byLabel('Your photo this reaction answers'),
+    );
+    expect(taps, 2);
+    semantics.dispose();
   });
 
   testWidgets('my own reaction is titled "Your reaction" and carries the '

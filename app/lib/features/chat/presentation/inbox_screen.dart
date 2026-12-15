@@ -4,7 +4,6 @@ import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
@@ -21,6 +20,7 @@ import 'package:reacti_app/networks/api_access.dart';
 import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
@@ -202,6 +202,13 @@ class _InboxScreenState extends State<InboxScreen>
         cList[i] = cList[i].copyWith(sendFailed: true)..uploadProgress = null;
       }
     });
+    // The bubble changes on its own, which a screen reader does not notice:
+    // say it, on both platforms (a live region only reaches Android).
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      'Message not sent',
+      Directionality.of(context),
+    );
     getInboxMessageRx.getInboxMessage(id: widget.id);
   }
 
@@ -853,12 +860,6 @@ class _InboxScreenState extends State<InboxScreen>
           return;
         }
         final messageData = json.decode(event.data);
-        log("Received data =======> $messageData");
-
-        log("Media Type =============> ${messageData['chat']['media_type']}");
-        log(
-          "Is Blur Media =============> ${messageData['chat']['is_blurred']}",
-        );
 
         // Parse via the shared helper so the 1:1 and group realtime parses
         // can't silently drift — notably `message_type`, which gates the

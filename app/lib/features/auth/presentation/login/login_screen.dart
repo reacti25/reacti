@@ -1,3 +1,4 @@
+import 'package:reacti_app/common_widget/password_visibility_toggle.dart';
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/common_widget/custom_form_field.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
@@ -209,17 +210,23 @@ class _LoginScreenState extends State<LoginScreen> {
 
   /// Builds the right-aligned "Forgot Password" link that starts the
   /// password-reset flow.
+  ///
+  /// Marked as a button so a screen reader says it can be activated; a
+  /// plain tappable text reads as a label.
   Widget _forgotPasswordWidget() {
-    return GestureDetector(
-      onTap: () {
-        NavigationService.navigateTo(Routes.forgetPassRoute);
-      },
-      child: Align(
-        alignment: Alignment.centerRight,
-        child: Text(
-          "Forgot Password",
-          style: TextFontStyle.headline12w400CDCFC53Poppins.copyWith(
-            color: context.reacti.brandAccent,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        onTap: () {
+          NavigationService.navigateTo(Routes.forgetPassRoute);
+        },
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            "Forgot Password",
+            style: TextFontStyle.headline12w400CDCFC53Poppins.copyWith(
+              color: context.reacti.brandAccent,
+            ),
           ),
         ),
       ),
@@ -234,6 +241,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _passwordWidget(AuthProvider provider) {
     return CustomFormField(
       hintText: "Password",
+      autofillHints: const [AutofillHints.password],
       controller: _passwordController,
       textInputAction: TextInputAction.done,
       isPass: true,
@@ -246,13 +254,9 @@ class _LoginScreenState extends State<LoginScreen> {
         }
         return null;
       },
-      suffixIcon: GestureDetector(
-        onTap: () {
-          provider.toggleLoginPass();
-        },
-        child: Icon(
-          provider.isLoginPassVisible ? Icons.visibility : Icons.visibility_off,
-        ),
+      suffixIcon: PasswordVisibilityToggle(
+        hidden: provider.isLoginPassVisible,
+        onTap: provider.toggleLoginPass,
       ),
       onFieldSubmitted: (value) {
         if (_formKey.currentState!.validate()) {
@@ -278,6 +282,7 @@ class _LoginScreenState extends State<LoginScreen> {
   Widget _emailWidget() {
     return CustomFormField(
       hintText: "Email Address",
+      autofillHints: const [AutofillHints.email],
       controller: _emailController,
       textInputAction: TextInputAction.next,
       inputType: TextInputType.emailAddress,

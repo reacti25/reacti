@@ -82,12 +82,16 @@ class _MessageEditBarState extends State<MessageEditBar> {
                   ),
                 ),
                 const Spacer(),
-                InkWell(
-                  onTap: widget.onCancel,
-                  child: Icon(
-                    Icons.close,
-                    size: 18.sp,
-                    color: scheme.onSurface,
+                Semantics(
+                  button: true,
+                  label: 'Cancel editing',
+                  child: InkWell(
+                    onTap: widget.onCancel,
+                    child: Icon(
+                      Icons.close,
+                      size: 18.sp,
+                      color: scheme.onSurface,
+                    ),
                   ),
                 ),
               ],
@@ -121,6 +125,7 @@ class _MessageEditBarState extends State<MessageEditBar> {
                 SizedBox(width: 8.w),
                 IconButton(
                   onPressed: _submit,
+                  tooltip: 'Save',
                   icon: Icon(
                     Icons.check_circle,
                     color: scheme.primary,

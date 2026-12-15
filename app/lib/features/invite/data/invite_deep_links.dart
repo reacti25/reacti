@@ -69,9 +69,6 @@ class InviteDeepLinks {
     _pushConnect(code);
   }
 
-  /// The invite code in [uri], or null when it carries none.
-  ///
-  /// Pure so the matching is testable without the plugin or a navigator.
   /// Shows an invite kept while signed out, once; called by the home screen.
   static void resumePending() {
     final code = appData.read(kKeyPendingInvite);
@@ -129,7 +126,7 @@ class InviteDeepLinks {
       if (!await Clipboard.hasStrings()) return null;
       final text = (await Clipboard.getData(Clipboard.kTextPlain))?.text;
       final uri = Uri.tryParse(text?.trim() ?? '');
-      if (uri == null || !uri.host.endsWith('reacti.io')) return null;
+      if (uri == null || !isInviteHost(uri)) return null;
       return codeFrom(uri);
     } catch (e) {
       log('Invite clipboard check failed: $e');
@@ -137,6 +134,19 @@ class InviteDeepLinks {
     }
   }
 
+  /// Whether [uri] is an https link on `reacti.io` or one of its subdomains
+  /// (`staging.reacti.io`), the only places an invite link is made.
+  ///
+  /// A bare "ends with reacti.io" test also let through other domains whose
+  /// name merely ends that way, so the host must match exactly or end in
+  /// `.reacti.io`.
+  static bool isInviteHost(Uri uri) =>
+      uri.scheme == 'https' &&
+      (uri.host == 'reacti.io' || uri.host.endsWith('.reacti.io'));
+
+  /// The invite code in [uri], or null when it carries none.
+  ///
+  /// Pure so the matching is testable without the plugin or a navigator.
   static String? codeFrom(Uri uri) =>
       RegExp(r'/i/([A-Za-z0-9]+)').firstMatch(uri.path)?.group(1);
 

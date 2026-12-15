@@ -102,6 +102,11 @@ final class CustomFormField extends StatelessWidget {
   /// Optional background fill colour for the field.
   final Color? fillColor;
 
+  /// What the field holds, for the phone's password manager and autofill
+  /// (`AutofillHints.email`, `.password`, `.newPassword`, ...); null offers
+  /// none.
+  final Iterable<String>? autofillHints;
+
   /// Creates a [CustomFormField] with the given styling and behaviour.
   const CustomFormField({
     super.key,
@@ -135,6 +140,7 @@ final class CustomFormField extends StatelessWidget {
     this.focusBorderColor,
     this.fillColor,
     this.minLine,
+    this.autofillHints,
   });
 
   @override
@@ -202,6 +208,7 @@ final class CustomFormField extends StatelessWidget {
               color: context.reacti.textPrimary,
             ),
         keyboardType: inputType,
+        autofillHints: autofillHints,
       ),
     );
   }

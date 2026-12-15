@@ -105,7 +105,7 @@ class VerifySignupOtpRx extends RxResponseInt<LoginResponse> {
     if (error is DioException) {
       if (error.response?.statusCode == 400) {
         errorMessage = apiErrorMessage(error);
-      } else if (error.response?.data?['code'] == 403) {
+      } else if (error.response?.data case {'code': 403}) {
         errorMessage = apiErrorMessage(error);
       } else {
         errorMessage = apiErrorMessage(error);

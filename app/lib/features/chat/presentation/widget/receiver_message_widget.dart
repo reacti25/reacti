@@ -1470,18 +1470,23 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// Builds the unblurred image preview, constrained to a maximum height.
   /// Tapping opens the full-screen pinch-to-zoom viewer.
   Widget _buildImageMedia() {
-    return GestureDetector(
-      onTap: _openFullScreenImage,
-      // Frameless, with the same corners as a text bubble, so a photo reads
-      // as a message rather than a boxed attachment.
-      child: ClipRRect(
-        borderRadius: chatBubbleRadius(outgoing: false),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: 200.h),
-          child: InboxCustomNetworkImage(
-            urls: widget.file ?? "",
-            width: double.infinity,
-            fit: BoxFit.cover,
+    // Labelled for screen readers; the photo itself carries no words.
+    return Semantics(
+      button: true,
+      label: 'Photo. Opens full screen.',
+      child: GestureDetector(
+        onTap: _openFullScreenImage,
+        // Frameless, with the same corners as a text bubble, so a photo reads
+        // as a message rather than a boxed attachment.
+        child: ClipRRect(
+          borderRadius: chatBubbleRadius(outgoing: false),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: 200.h),
+            child: InboxCustomNetworkImage(
+              urls: widget.file ?? "",
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
           ),
         ),
       ),
