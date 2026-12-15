@@ -22,6 +22,11 @@ on:
 env:
   FLUTTER_VERSION: '3.44.x'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   analyze-and-test:
     name: Analyze & Test
@@ -105,10 +110,14 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | "$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager" --licenses || true
 
-      # Release signing with the Play upload key (plan Step 4a). The secret is
-      # absent on Dependabot/fork PRs; those builds fall back to the debug key
-      # (build.gradle.kts) and the signature check below is skipped.
+      # Release signing with the Play upload key (plan Step 4a), on pushes to
+      # develop/main and the nightly run only. Pull requests never get the key:
+      # their builds fall back to the debug key (build.gradle.kts), the
+      # signature checks below are skipped, and the APK artifact the emulator
+      # job installs is debug-signed. The same fallback covers runs where the
+      # secret is absent (Dependabot).
       - name: Install the upload key
+        if: github.event_name != 'pull_request'
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_BASE64 }}
           KEYSTORE_PASSWORD: ${{ secrets.ANDROID_UPLOAD_KEYSTORE_PASSWORD }}

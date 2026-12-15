@@ -21,6 +21,11 @@ on:
   pull_request:
     branches: [main, develop]
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   contract:
     name: Contract Tests

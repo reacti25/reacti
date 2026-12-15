@@ -20,6 +20,11 @@ concurrency:
   group: insights-site
   cancel-in-progress: true
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   build-and-publish:
     runs-on: ubuntu-latest
