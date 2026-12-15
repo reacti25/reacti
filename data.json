@@ -1,18 +1,83 @@
 {
-  "generatedAt": "2026-12-15T00:57:23Z",
+  "generatedAt": "2026-12-15T09:40:22Z",
   "runs": [
     {
-      "id": 49433834242,
+      "id": 49510136344,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-15T00:57:16Z",
-      "updatedAt": "2026-12-15T00:57:19Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49433834242",
+      "createdAt": "2026-12-15T09:40:14Z",
+      "updatedAt": "2026-12-15T09:40:17Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49510136344",
       "durationSec": 3
+    },
+    {
+      "id": 49469102789,
+      "name": "Staging Chat Prune",
+      "status": "completed",
+      "conclusion": "failure",
+      "headBranch": "develop",
+      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
+      "displayTitle": "Staging Chat Prune",
+      "createdAt": "2026-12-15T05:12:25Z",
+      "updatedAt": "2026-12-15T05:14:49Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49469102789",
+      "durationSec": 144
+    },
+    {
+      "id": 49467018160,
+      "name": "Insights site",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
+      "displayTitle": "Insights site",
+      "createdAt": "2026-12-15T04:56:42Z",
+      "updatedAt": "2026-12-15T04:58:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49467018160",
+      "durationSec": 83
+    },
+    {
+      "id": 49442949338,
+      "name": "Testing lab retry",
+      "status": "completed",
+      "conclusion": "skipped",
+      "headBranch": "develop",
+      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
+      "displayTitle": "Testing lab retry",
+      "createdAt": "2026-12-15T01:59:32Z",
+      "updatedAt": "2026-12-15T01:59:40Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49442949338",
+      "durationSec": 8
+    },
+    {
+      "id": 49433859489,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "17963d95a828a241744141aab4e848e0e61d98e9",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T00:57:26Z",
+      "updatedAt": "2026-12-15T00:57:55Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49433859489",
+      "durationSec": 29
+    },
+    {
+      "id": 49433834242,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-15T00:57:16Z",
+      "updatedAt": "2026-12-15T00:57:27Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49433834242",
+      "durationSec": 11
     },
     {
       "id": 49431012114,
@@ -44,14 +109,14 @@
       "id": 49430604620,
       "name": "Flutter CI",
       "status": "completed",
-      "conclusion": "failure",
+      "conclusion": "success",
       "headBranch": "fix/app-hardening-2026-12",
       "headSha": "7d2da7dd9d40c1015ce2b4954e685bb01c012c49",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter logs, screen-reader labels",
       "createdAt": "2026-12-15T00:36:29Z",
-      "updatedAt": "2026-12-15T00:57:14Z",
+      "updatedAt": "2026-12-15T09:40:10Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49430604620",
-      "durationSec": 1245
+      "durationSec": 32621
     },
     {
       "id": 49430603836,
@@ -95,15 +160,15 @@
     {
       "id": 49430603740,
       "name": "Testing lab",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "fix/app-hardening-2026-12",
       "headSha": "7d2da7dd9d40c1015ce2b4954e685bb01c012c49",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter logs, screen-reader labels",
       "createdAt": "2026-12-15T00:36:29Z",
-      "updatedAt": "2026-12-15T00:36:44Z",
+      "updatedAt": "2026-12-15T01:59:30Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49430603740",
-      "durationSec": 15
+      "durationSec": 4981
     },
     {
       "id": 49430603717,
@@ -715,71 +780,6 @@
       "updatedAt": "2026-12-14T09:12:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49251554080",
       "durationSec": 52
-    },
-    {
-      "id": 49251554077,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "develop",
-      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
-      "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
-      "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:13:50Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49251554077",
-      "durationSec": 137
-    },
-    {
-      "id": 49251554058,
-      "name": "Backwards Compatibility",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
-      "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
-      "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:11:47Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49251554058",
-      "durationSec": 14
-    },
-    {
-      "id": 49251554013,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "107c498908b51d982ba3b716b44bd65c7b12e9db",
-      "displayTitle": "fix(privacy): keep other users' email and last seen private; new pass…",
-      "createdAt": "2026-12-14T09:11:33Z",
-      "updatedAt": "2026-12-14T09:39:21Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49251554013",
-      "durationSec": 1668
-    },
-    {
-      "id": 49251430155,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "ebace93f481a8faa6b15b13f1397b45aa79dcb9c",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-14T09:10:48Z",
-      "updatedAt": "2026-12-14T09:11:11Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49251430155",
-      "durationSec": 23
-    },
-    {
-      "id": 49251394806,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "6af3bd7560095940085b1840c309adfbe4b8b2bf",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-14T09:10:36Z",
-      "updatedAt": "2026-12-14T09:10:50Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49251394806",
-      "durationSec": 14
     }
   ]
 }
