@@ -1,31 +1,57 @@
 {
-  "generatedAt": "2026-12-15T15:53:23Z",
+  "generatedAt": "2026-12-15T16:20:37Z",
   "runs": [
     {
-      "id": 49581818487,
+      "id": 49587905923,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "60db9aed9cfbe0f0eeeb601c97a2f13ee4244310",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-15T15:53:16Z",
-      "updatedAt": "2026-12-15T15:53:19Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49581818487",
+      "createdAt": "2026-12-15T16:20:30Z",
+      "updatedAt": "2026-12-15T16:20:33Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49587905923",
       "durationSec": 3
+    },
+    {
+      "id": 49581858204,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "90856ec5c7e2ca99639cc82c0c7676424c81dcda",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-15T15:53:26Z",
+      "updatedAt": "2026-12-15T15:53:52Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49581858204",
+      "durationSec": 26
+    },
+    {
+      "id": 49581818487,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "60db9aed9cfbe0f0eeeb601c97a2f13ee4244310",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-15T15:53:16Z",
+      "updatedAt": "2026-12-15T15:53:27Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49581818487",
+      "durationSec": 11
     },
     {
       "id": 49581311608,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "fix/app-hardening-2026-12",
       "headSha": "4f9bcd3f93592c056eeb7b3360effdf8a700b796",
       "displayTitle": "fix(app): App Lock privacy, safe error and link handling, quieter logs, screen-reader labels",
       "createdAt": "2026-12-15T15:50:57Z",
-      "updatedAt": "2026-12-15T15:51:16Z",
+      "updatedAt": "2026-12-15T16:20:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49581311608",
-      "durationSec": 19
+      "durationSec": 1768
     },
     {
       "id": 49581311532,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-15T11:01:40Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49524660674",
       "durationSec": 56
-    },
-    {
-      "id": 49524660614,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "fix/server-hardening-2026-12",
-      "headSha": "5008cce1e068e36596688251d0455c8ceee60a30",
-      "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
-      "createdAt": "2026-12-15T11:00:44Z",
-      "updatedAt": "2026-12-15T11:25:08Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49524660614",
-      "durationSec": 1464
-    },
-    {
-      "id": 49524660554,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/server-hardening-2026-12",
-      "headSha": "5008cce1e068e36596688251d0455c8ceee60a30",
-      "displayTitle": "fix(server): group reactions go live only to members who may watch them; safe Firebase settings write",
-      "createdAt": "2026-12-15T11:00:44Z",
-      "updatedAt": "2026-12-15T11:31:16Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49524660554",
-      "durationSec": 1832
     }
   ]
 }
