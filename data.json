@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-16T17:42:42Z",
+  "generatedAt": "2026-12-16T18:07:09Z",
   "runs": [
     {
-      "id": 49862520715,
+      "id": 49867636233,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-16T17:42:34Z",
-      "updatedAt": "2026-12-16T17:42:37Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49862520715",
+      "createdAt": "2026-12-16T18:07:02Z",
+      "updatedAt": "2026-12-16T18:07:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49867636233",
       "durationSec": 3
+    },
+    {
+      "id": 49862556395,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "12b22b71c449a23eff22e14427848e91c09f4485",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-16T17:42:44Z",
+      "updatedAt": "2026-12-16T17:43:07Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49862556395",
+      "durationSec": 23
+    },
+    {
+      "id": 49862520715,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-16T17:42:34Z",
+      "updatedAt": "2026-12-16T17:42:46Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49862520715",
+      "durationSec": 12
     },
     {
       "id": 49862103041,
@@ -56,15 +82,15 @@
     {
       "id": 49862034231,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "docs/privacy-policy-2026-12",
       "headSha": "60731f0cf0b03551c896e401f03a1536451496f8",
       "displayTitle": "docs(privacy): who can see what, Watch together clips and finding the face",
       "createdAt": "2026-12-16T17:40:16Z",
-      "updatedAt": "2026-12-16T17:40:48Z",
+      "updatedAt": "2026-12-16T18:06:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49862034231",
-      "durationSec": 32
+      "durationSec": 1602
     },
     {
       "id": 49862034159,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-15T21:02:39Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49646619524",
       "durationSec": 10
-    },
-    {
-      "id": 49646619458,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "develop",
-      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
-      "displayTitle": "Release 1.11.0: develop to main",
-      "createdAt": "2026-12-15T21:02:29Z",
-      "updatedAt": "2026-12-15T21:04:03Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49646619458",
-      "durationSec": 94
-    },
-    {
-      "id": 49646619398,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
-      "displayTitle": "Release 1.11.0: develop to main",
-      "createdAt": "2026-12-15T21:02:29Z",
-      "updatedAt": "2026-12-15T21:02:48Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49646619398",
-      "durationSec": 19
     }
   ]
 }
