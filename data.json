@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-16T21:21:31Z",
+  "generatedAt": "2026-12-16T21:29:39Z",
   "runs": [
     {
-      "id": 49907882313,
+      "id": 49909486445,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-16T21:29:30Z",
+      "updatedAt": "2026-12-16T21:29:33Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49909486445",
+      "durationSec": 3
+    },
+    {
+      "id": 49907934233,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "69645bcb0d366748c92e19f0d50fca9f547d33ba",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-16T21:21:35Z",
+      "updatedAt": "2026-12-16T21:22:11Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/49907934233",
+      "durationSec": 36
+    },
+    {
+      "id": 49907882313,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-16T21:21:19Z",
-      "updatedAt": "2026-12-16T21:21:26Z",
+      "updatedAt": "2026-12-16T21:21:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49907882313",
-      "durationSec": 7
+      "durationSec": 18
     },
     {
       "id": 49907277186,
@@ -43,15 +69,15 @@
     {
       "id": 49907201924,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "docs/privacy-policy-2026-12",
       "headSha": "b55bd09d4b5011a7013cc26daec33bb4f1eae181",
       "displayTitle": "docs(privacy): who can see what, Watch together clips and finding the face",
       "createdAt": "2026-12-16T21:17:56Z",
-      "updatedAt": "2026-12-16T21:18:37Z",
+      "updatedAt": "2026-12-16T21:29:27Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49907201924",
-      "durationSec": 41
+      "durationSec": 691
     },
     {
       "id": 49907201874,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-15T22:26:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49657304075",
       "durationSec": 1788
-    },
-    {
-      "id": 49652080624,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "693e01783e79ced33eb6268757e4833e2a4f6a8e",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-15T21:29:53Z",
-      "updatedAt": "2026-12-15T21:30:19Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49652080624",
-      "durationSec": 26
-    },
-    {
-      "id": 49652033892,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-15T21:29:38Z",
-      "updatedAt": "2026-12-15T21:29:55Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49652033892",
-      "durationSec": 17
     }
   ]
 }
