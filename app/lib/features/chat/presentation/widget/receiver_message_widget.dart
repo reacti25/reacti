@@ -36,11 +36,14 @@ import '../../data/pending_reactions.dart';
 import '../../data/reaction_recorder/recorder.dart';
 import '../../data/reaction_watched_api.dart';
 import '../../logic/playback_start_detector.dart';
+import '../../logic/reaction_media_offset.dart';
 import '../../logic/video_watch_window.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
+import '../watch_together_screen.dart';
 import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
+import 'face_framed_video.dart';
 import 'forwarded_label.dart';
 import 'one_time_notice.dart';
 import 'one_time_stage.dart';
@@ -97,6 +100,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     required this.onReply,
     required this.onLongPress,
     this.replyTo,
+    this.watchTogether,
     this.onTapReply,
     this.messageType,
     this.isHighlighted = false,
@@ -160,6 +164,10 @@ class ReceiverMessageWidget extends StatefulWidget {
   /// The quoted message this bubble replies to; loosely typed since it may be
   /// a one-to-one or group `ReplyTo` model.
   final dynamic replyTo;
+
+  /// The pair "Watch together" plays for this reaction, built by the screen
+  /// with [WatchTogetherPair.forReaction]; null hides the button.
+  final WatchTogetherPair? watchTogether;
 
   /// Invoked with a message id when the quoted-reply preview is tapped.
   final Function(int)? onTapReply;
@@ -285,6 +293,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// One-shot listener that starts playback once the just-unblurred video is
   /// initialized (see [_playVideoOnUnblur]). Cleared once it fires or on dispose.
   VoidCallback? _autoplayListener;
+
+  /// Reads where the opened video is while its reaction records, for the
+  /// reaction's `media_offset_ms` ([_measuredMediaOffsetMs]).
+  VideoReadingProbe? _offsetProbe;
 
   // --- Phase-1 trigger re-anchor (flag `reaction_trigger_on_paint`). When the
   // flag is on, the silent recording starts on the first painted frame (or a
@@ -481,18 +493,26 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       // is what greens the author's grey→green dot, and (for the original
       // media sender) the moment they press play. Fired once; guarded to
       // reactions, so it never touches the blurred-media patent path.
-      if (!_reactionWatchedSent &&
-          widget.messageType == 'reaction' &&
-          widget.messageId != null) {
-        _reactionWatchedSent = true;
-        ReactionWatchedApi.instance.markWatched(
-          messageId: widget.messageId!,
-          isGroup: widget.isGroup,
-        );
-      }
+      _markReactionWatched();
     } catch (_) {
       // Catch "used after disposed" errors in case of race conditions
     }
+  }
+
+  /// Tells the server this reaction was watched, once per bubble. A no-op
+  /// for anything that is not a reaction.
+  void _markReactionWatched() {
+    final id = widget.messageId;
+    if (_reactionWatchedSent ||
+        widget.messageType != 'reaction' ||
+        id == null) {
+      return;
+    }
+    _reactionWatchedSent = true;
+    ReactionWatchedApi.instance.markWatched(
+      messageId: id,
+      isGroup: widget.isGroup,
+    );
   }
 
   /// Ends the one-time exchange this reaction belongs to: the original sender
@@ -615,6 +635,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     if (_opening || (_unblurAt != null && !_recordingFired)) {
       unawaited(reactionRecorder.coolDown());
     }
+    // Stops listening; a reading already taken is still used by the upload.
+    _offsetProbe?.dispose();
     _revealed.dispose();
     // Close the exposure window and emit authenticity metrics before tearing
     // down (fire-and-forget; never throws into dispose).
@@ -696,6 +718,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     final isVideo = widget.fileType == 'video';
     final recordStopwatch = Stopwatch()..start();
     _recordStartAt = DateTime.now();
+    final videoController =
+        _flickManager?.flickVideoManager?.videoPlayerController;
+    if (isVideo && videoController != null) {
+      _offsetProbe = VideoReadingProbe(videoController);
+    }
     final videoFile =
         isVideo
             ? await recordVideoSilently(
@@ -726,6 +753,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     final closed = _closeOneTime();
     unawaited(closed);
 
+    final mediaOffsetMs = _measuredMediaOffsetMs(isVideo: isVideo);
+
     // Temporary id for the optimistic local reaction entry.
     final tempId = DateTime.now().millisecondsSinceEpoch;
 
@@ -745,6 +774,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         to: groupId,
         group: true,
         replyTo: messageId,
+        mediaOffsetMs: mediaOffsetMs,
       );
       sendGroupMessageRx
           .sendMessage(
@@ -752,6 +782,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
             file: videoFile,
             type: "reaction",
             replyToId: messageId,
+            mediaOffsetMs: mediaOffsetMs,
             onSendProgress: (sent, total) {
               if (total != -1) {
                 widget.onReactionProgress?.call(tempId, sent / total);
@@ -798,6 +829,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         to: userId,
         group: false,
         replyTo: messageId,
+        mediaOffsetMs: mediaOffsetMs,
       );
       sendMessageRx
           .sendMessage(
@@ -805,6 +837,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
             file: videoFile,
             type: "reaction",
             replyToId: messageId,
+            mediaOffsetMs: mediaOffsetMs,
             onSendProgress: (sent, total) {
               if (total != -1) {
                 widget.onReactionProgress?.call(tempId, sent / total);
@@ -827,6 +860,27 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
             _trackMarkViewedToReaction(markViewedAt);
           });
     }
+  }
+
+  /// Where the media was when the reaction's recording really began, for
+  /// "watch together" ([reactionMediaOffsetMs]). Null when the camera's start
+  /// or the media's moment is unknown; the reaction is then sent without it.
+  int? _measuredMediaOffsetMs({required bool isVideo}) {
+    final asked = _recordStartAt;
+    final startDelay = reactionRecorder.lastStartDelay;
+    final seenAt = _mediaPaintedAt ?? _mediaVisibleAt;
+    final reading =
+        isVideo
+            ? _offsetProbe?.reading
+            : (seenAt == null ? null : MediaReading(at: seenAt));
+    _offsetProbe?.dispose();
+    _offsetProbe = null;
+    return reactionMediaOffsetMs(
+      recordingStarted:
+          asked == null || startDelay == null ? null : asked.add(startDelay),
+      reading: reading,
+      still: !isVideo,
+    );
   }
 
   /// Analytics scope for this bubble's conversation kind.
@@ -1332,7 +1386,17 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       // A one-time reaction plays once: no replay.
       onReplay: widget.oneTime || _flickManager == null ? null : _playWithSound,
       onFullScreen: _flickManager == null ? null : _openFullScreenVideo,
+      onWatchTogether: widget.watchTogether == null ? null : _openWatchTogether,
     );
+  }
+
+  /// Opens this reaction beside the media it answers. Watching it there is
+  /// watching it: the reactor's "watched" mark fills as it does on a tap.
+  void _openWatchTogether() {
+    final pair = widget.watchTogether;
+    if (pair == null) return;
+    _markReactionWatched();
+    WatchTogetherScreen.open(context, pair);
   }
 
   /// Whether this is an opened reaction whose bubble already carries a
@@ -1381,6 +1445,11 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                 _buildPlayerStack(
                   fit: StackFit.expand,
                   showFullscreenToggle: false,
+                  // Reading a one-time file ahead of its one play is not
+                  // ours to do, so a one-time reaction keeps its middle.
+                  faceFramed:
+                      !widget.oneTime &&
+                      FeatureFlags.instance.isEnabled(Flags.faceFraming),
                 ),
                 // While it loops muted, a tap plays it with sound instead of
                 // pausing it.
@@ -1401,18 +1470,23 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// Builds the unblurred image preview, constrained to a maximum height.
   /// Tapping opens the full-screen pinch-to-zoom viewer.
   Widget _buildImageMedia() {
-    return GestureDetector(
-      onTap: _openFullScreenImage,
-      // Frameless, with the same corners as a text bubble, so a photo reads
-      // as a message rather than a boxed attachment.
-      child: ClipRRect(
-        borderRadius: chatBubbleRadius(outgoing: false),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: 200.h),
-          child: InboxCustomNetworkImage(
-            urls: widget.file ?? "",
-            width: double.infinity,
-            fit: BoxFit.cover,
+    // Labelled for screen readers; the photo itself carries no words.
+    return Semantics(
+      button: true,
+      label: 'Photo. Opens full screen.',
+      child: GestureDetector(
+        onTap: _openFullScreenImage,
+        // Frameless, with the same corners as a text bubble, so a photo reads
+        // as a message rather than a boxed attachment.
+        child: ClipRRect(
+          borderRadius: chatBubbleRadius(outgoing: false),
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxHeight: 200.h),
+            child: InboxCustomNetworkImage(
+              urls: widget.file ?? "",
+              width: double.infinity,
+              fit: BoxFit.cover,
+            ),
           ),
         ),
       ),
@@ -1525,24 +1599,37 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// The cached [FlickVideoPlayer] and, for a one-time reaction that has not
   /// played yet, the black cover over it. [fit] sizes the player to its box
   /// ([StackFit.expand] fills the reaction circle); [showFullscreenToggle]
-  /// keeps or drops the controls' full-screen icon. Only called with a
-  /// non-null [_flickManager].
+  /// keeps or drops the controls' full-screen icon. [faceFramed] shows the
+  /// picture around the face ([FaceFramedFlick]) rather than its middle: for
+  /// the reaction circle, with the face framing switch on. Only called with
+  /// a non-null [_flickManager].
   Widget _buildPlayerStack({
     StackFit fit = StackFit.loose,
     bool showFullscreenToggle = true,
+    bool faceFramed = false,
   }) {
+    final controls = CustomFlickPortraitControls(
+      showFullscreenToggle: showFullscreenToggle,
+    );
     return Stack(
       fit: fit,
       children: [
         FlickVideoPlayer(
           key: ValueKey(_flickManager),
           flickManager: _flickManager!,
-          flickVideoWithControls: FlickVideoWithControls(
-            videoFit: BoxFit.cover,
-            controls: CustomFlickPortraitControls(
-              showFullscreenToggle: showFullscreenToggle,
-            ),
-          ),
+          flickVideoWithControls:
+              faceFramed
+                  ? FaceFramedFlick(
+                    controller:
+                        _flickManager!
+                            .flickVideoManager!
+                            .videoPlayerController!,
+                    controls: controls,
+                  )
+                  : FlickVideoWithControls(
+                    videoFit: BoxFit.cover,
+                    controls: controls,
+                  ),
         ),
         // A one-time reaction shows nothing of itself until it plays
         // (screenshots are blocked only from then on); taps still reach the

@@ -15,7 +15,10 @@ import 'package:reacti_app/features/chat/data/rx_send_message/api.dart';
 import 'package:reacti_app/features/chat/data/rx_send_message/rx.dart';
 import 'package:camera/camera.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:get/get.dart' show GetMaterialApp;
 import 'package:rxdart/subjects.dart';
 
 /// A fake [SendMessageApi] that records the arguments it was called with
@@ -40,6 +43,7 @@ class _ThrowingSendMessageApi implements SendMessageApi {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     callCount++;
     throw errorToThrow;
@@ -79,6 +83,7 @@ class _SucceedingSendMessageApi implements SendMessageApi {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     lastId = id;
     lastMessage = message;
@@ -181,6 +186,43 @@ void main() {
 
       // Production call sites omit `api`, so behaviour is unchanged.
       expect(rx.api, same(SendMessageApi.instance));
+    });
+
+    testWidgets('an HTML error page (a too large upload) fails the send with '
+        'a plain message instead of throwing, so a gallery batch goes on', (
+      tester,
+    ) async {
+      // The toast needs screen sizing and a GetMaterialApp overlay.
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder: (_, _) => const GetMaterialApp(home: Scaffold()),
+        ),
+      );
+      final request = RequestOptions(path: '/send');
+      final fake = _ThrowingSendMessageApi(
+        DioException(
+          requestOptions: request,
+          response: Response(
+            requestOptions: request,
+            statusCode: 413,
+            data: '<html><body>413 Request Entity Too Large</body></html>',
+          ),
+        ),
+      );
+      final fetcher = BehaviorSubject<Map>();
+      final rx = SendMessageRx(api: fake, empty: {}, dataFetcher: fetcher);
+      fetcher.stream.listen(null, onError: (_) {});
+
+      final result = await rx.sendMessage(id: 5, message: 'photo');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+
+      expect(result, isFalse);
+      expect(find.text('An error occurred'), findsOneWidget);
+      // Let the toast run out so no timer is left pending.
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pump(const Duration(seconds: 2));
     });
   });
 }

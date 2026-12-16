@@ -58,12 +58,48 @@ void main() {
     expect(taps, 1);
   });
 
-  testWidgets('is 34 tall (scaled) so it stays easy to hit', (tester) async {
+  testWidgets('is drawn 34 tall (scaled), inside a tap area at least 48 '
+      'high', (tester) async {
     await pumpInApp(
       tester,
       PillButton.quiet(label: 'Cancel', onPressed: () {}),
       theme: AppTheme.dark,
     );
-    expect(tester.getSize(find.byType(PillButton)).height, closeTo(34.r, 0.01));
+    final drawn = find.descendant(
+      of: find.byType(PillButton),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(drawn).height, closeTo(34.r, 0.01));
+    expect(
+      tester.getSize(find.byType(PillButton)).height,
+      greaterThanOrEqualTo(48),
+    );
+  });
+
+  testWidgets('a tap just above the drawn pill still counts, and the target '
+      'is at least 48 high', (tester) async {
+    tester.view.physicalSize = const Size(1125, 2436);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final semantics = tester.ensureSemantics();
+    var taps = 0;
+    await pumpInApp(
+      tester,
+      Center(
+        child: PillButton.quiet(label: 'Decline', onPressed: () => taps++),
+      ),
+      theme: AppTheme.light,
+    );
+
+    final pill = find.descendant(
+      of: find.byType(PillButton),
+      matching: find.byType(Material),
+    );
+    expect(tester.getSize(pill).height, lessThan(40), reason: 'look unchanged');
+    await tester.tapAt(tester.getTopLeft(pill) + const Offset(20, -4));
+    expect(taps, 1);
+    await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+    semantics.dispose();
   });
 }

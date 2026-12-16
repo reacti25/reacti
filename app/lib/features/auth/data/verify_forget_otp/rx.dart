@@ -1,7 +1,5 @@
 // ignore_for_file: use_build_context_synchronously
 
-import 'dart:developer';
-
 import 'package:dio/dio.dart';
 import 'package:reacti_app/networks/api_error.dart';
 import 'package:rxdart/rxdart.dart';
@@ -59,7 +57,6 @@ class VerifyForgetPassRx extends RxResponseInt<Map> {
       final data = await api.verifyForgetPass(email: email, otp: otp);
       handleSuccessWithReturn(data);
       resendToken = data['token'];
-      log("Forget Token is ============> $resendToken");
       return true;
     } catch (error) {
       return handleErrorWithReturn(error);
@@ -77,7 +74,7 @@ class VerifyForgetPassRx extends RxResponseInt<Map> {
       if (error.response?.statusCode == 400) {
         ToastUtil.showErrorMessage(apiErrorMessage(error));
         // ToastUtil.showShortToast(apiErrorMessage(error));
-      } else if (error.response?.data?['code'] == 403) {
+      } else if (error.response?.data case {'code': 403}) {
         errorMessage = apiErrorMessage(error);
       } else {
         // ToastUtil.showLongToast(apiErrorMessage(error));

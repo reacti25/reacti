@@ -77,13 +77,21 @@ void main() {
 
     await sendInChat(tester, 'tpyo here');
     await pickAction(tester, 'tpyo here', 'Edit');
-    await tester.enterText(
-      find.descendant(
-        of: find.byType(MessageEditBar),
-        matching: find.byType(TextField),
-      ),
-      'typo fixed',
+    final editField = find.descendant(
+      of: find.byType(MessageEditBar),
+      matching: find.byType(TextField),
     );
+    await pumpUntilFound(tester, editField);
+    String editText() => tester.widget<TextField>(editField).controller!.text;
+    // The phone's keyboard attaches while the edit bar slides up and can hand
+    // the old text back over what the test typed (lab run 49116792671 sent
+    // "tpyo here" as the edit), so type until the field keeps the new text.
+    // The pause also lets the bar settle: a tap mid-slide misses the button.
+    for (var i = 0; i < 5 && editText() != 'typo fixed'; i++) {
+      await tester.enterText(editField, 'typo fixed');
+      await tester.pump(const Duration(seconds: 1));
+    }
+    expect(editText(), 'typo fixed');
     await tester.tap(find.byIcon(Icons.check_circle));
     await waitFor(
       () async => (await bravoSees()).any((m) => m['text'] == 'typo fixed'),

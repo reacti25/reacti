@@ -20,13 +20,26 @@ class ForwardPickerScreen extends StatefulWidget {
     super.key,
     required this.sourceMessageId,
     required this.sourceType,
-  });
+  }) : send = null;
+
+  /// Creates the picker for something that is not a message yet (the clip
+  /// from "Watch together"): [send] gets the chosen recipients, each a
+  /// `{type, id}` with type `single` or `group`, and answers whether all of
+  /// them were sent to. One "choose who" screen for both, so people meet a
+  /// single familiar list.
+  const ForwardPickerScreen.send({super.key, required this.send})
+    : sourceMessageId = 0,
+      sourceType = 'single';
 
   /// Id of the message being forwarded.
   final int sourceMessageId;
 
   /// Origin of the source message: `single` or `group`.
   final String sourceType;
+
+  /// Sends to the chosen recipients in place of forwarding a message; null
+  /// forwards [sourceMessageId].
+  final Future<bool> Function(List<Map<String, dynamic>> recipients)? send;
 
   @override
   State<ForwardPickerScreen> createState() => _ForwardPickerScreenState();
@@ -76,15 +89,20 @@ class _ForwardPickerScreenState extends State<ForwardPickerScreen> {
     if (_selected.isEmpty || _sending) return;
     setState(() => _sending = true);
 
-    final ok = await forwardMessageRx.forwardMessage(
-      messageId: widget.sourceMessageId,
-      sourceType: widget.sourceType,
-      recipients: _selected.values.toList(),
-    );
+    final recipients = _selected.values.toList();
+    final send = widget.send;
+    final ok =
+        send != null
+            ? await send(recipients)
+            : await forwardMessageRx.forwardMessage(
+              messageId: widget.sourceMessageId,
+              sourceType: widget.sourceType,
+              recipients: recipients,
+            );
 
     if (!mounted) return;
     if (ok) {
-      ToastUtil.showSuccessMessage("Forwarded");
+      ToastUtil.showSuccessMessage(send != null ? "Sent" : "Forwarded");
       Navigator.of(context).pop();
     } else {
       setState(() => _sending = false);
@@ -94,7 +112,9 @@ class _ForwardPickerScreenState extends State<ForwardPickerScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text("Forward to")),
+      appBar: AppBar(
+        title: Text(widget.send != null ? "Send to" : "Forward to"),
+      ),
       body: StreamBuilder(
         stream: getAllChatRx.getChatStream,
         builder: (context, snapshot) {
@@ -104,7 +124,13 @@ class _ForwardPickerScreenState extends State<ForwardPickerScreen> {
           }
           final chats = data.data?.chats ?? [];
           if (chats.isEmpty) {
-            return const Center(child: Text("No conversations to forward to"));
+            return Center(
+              child: Text(
+                widget.send != null
+                    ? "No conversations yet"
+                    : "No conversations to forward to",
+              ),
+            );
           }
           return ListView.builder(
             itemCount: chats.length,

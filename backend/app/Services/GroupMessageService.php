@@ -106,6 +106,8 @@ class GroupMessageService
             'message_type' => $messageType,
             'reply_to_message_id' => $request->reply_to_message_id,
             'one_time' => $oneTime,
+            // Only a reaction has a place in its media's timeline.
+            'media_offset_ms' => $messageType === 'reaction' ? $request->input('media_offset_ms') : null,
         ]);
 
         // -------------------------------------------------------
@@ -153,7 +155,7 @@ class GroupMessageService
             // drops its optimistic bubble — the message vanishes for the sender even
             // though it was saved and others may have received it. Log and move on.
             try {
-                broadcast(new GroupMessageSendEvent($message))->toOthers();
+                GroupMessageSendEvent::sendToMembers($message);
             } catch (Throwable $e) {
                 Log::error('GroupMessageSendEvent broadcast failed', [
                     'message_id' => $message->id,
@@ -336,7 +338,7 @@ class GroupMessageService
         ]);
 
         try {
-            broadcast(new GroupMessageSendEvent($message))->toOthers();
+            GroupMessageSendEvent::sendToMembers($message);
         } catch (Throwable $e) {
             Log::error('GroupMessageSendEvent (forward) broadcast failed', [
                 'message_id' => $message->id,

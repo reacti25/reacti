@@ -66,6 +66,7 @@ class SendGroupMessageRx extends RxResponseInt<Map> {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     // Measure the send for analytics only — never alters the send itself.
     final sendStopwatch = Stopwatch()..start();
@@ -78,6 +79,7 @@ class SendGroupMessageRx extends RxResponseInt<Map> {
         replyToId: replyToId,
         onSendProgress: onSendProgress,
         oneTime: oneTime,
+        mediaOffsetMs: mediaOffsetMs,
       );
       handleSuccessWithReturn(data);
       lastCreatedId = _extractCreatedId(data);

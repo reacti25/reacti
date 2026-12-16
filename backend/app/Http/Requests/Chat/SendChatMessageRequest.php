@@ -28,6 +28,10 @@ class SendChatMessageRequest extends ApiFormRequest
             'message_type' => 'nullable|in:normal,reaction',
             // Send this photo or video as one-time media. Ignored without a file.
             'one_time' => 'nullable|boolean',
+            // Where the media was when this reaction's recording began, in
+            // milliseconds (see the media_offset_ms migration). Stored only
+            // on a reaction; bounded so a broken client cannot store nonsense.
+            'media_offset_ms' => 'nullable|integer|between:-60000,3600000',
             // Scope the reply target to THIS conversation: the replied message
             // must be between the auth user and the receiver. Without this an
             // unscoped `exists:chats,id` lets a user reply-to any message id in

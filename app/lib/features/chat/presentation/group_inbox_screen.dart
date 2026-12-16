@@ -4,7 +4,6 @@ import 'package:reacti_app/features/chat/data/presence_api.dart';
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'dart:async';
 import 'dart:convert';
-import 'dart:developer';
 
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/group_mark_read_api.dart';
@@ -37,6 +36,7 @@ import '../../group_details/model/group_details_response.dart'
 import 'forward_picker_screen.dart';
 import 'media_picker_mixin.dart';
 import 'media_seal.dart';
+import 'watch_together_screen.dart';
 import 'widget/chat_app_bar_title.dart';
 import 'widget/chat_bubble_layout.dart';
 import 'widget/day_pill.dart';
@@ -896,7 +896,6 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           return;
         }
         final messageData = json.decode(event.data);
-        log("Received data ============>  $messageData");
 
         // A one-timer's broadcast carries no link (it is one payload for every
         // member, and each member has their own): fetch this member's view.
@@ -1108,6 +1107,17 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           file: data.file ?? "",
           mediaType: data.mediaType,
           messageType: data.messageType,
+          watchTogether: WatchTogetherPair.forReaction(
+            original: data.replyTo,
+            messageType: data.messageType,
+            reactionFile: data.file,
+            reactionId: data.id,
+            mediaOffsetMs: data.mediaOffsetMs,
+            oneTime: data.isOneTime,
+            isLocal: data.isLocal == true,
+            mine: true,
+            isGroup: true,
+          ),
           messageId: data.id ?? 0,
           isEdited: data.isEdited == true,
           isForwarded: data.isForwarded == true,
@@ -1150,6 +1160,19 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           file: data.file,
           fileType: data.mediaType,
           messageType: data.messageType,
+          watchTogether: WatchTogetherPair.forReaction(
+            original: data.replyTo,
+            messageType: data.messageType,
+            reactionFile: data.file,
+            reactionId: data.id,
+            mediaOffsetMs: data.mediaOffsetMs,
+            oneTime: data.isOneTime,
+            isLocal: data.isLocal == true,
+            mine: false,
+            sealed: isMediaSealed(data.isBlurred),
+            reactorName: data.sender?.firstName,
+            isGroup: true,
+          ),
           // Seal media tolerating both the REST bool and
           // realtime int forms of is_blurred.
           isBlurred: isMediaSealed(data.isBlurred),

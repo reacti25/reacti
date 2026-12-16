@@ -41,6 +41,7 @@ class _ThrowingSendGroupMessageApi implements SendGroupMessageApi {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     callCount++;
     throw errorToThrow;
@@ -78,6 +79,7 @@ class _SucceedingSendGroupMessageApi implements SendGroupMessageApi {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     lastId = id;
     lastMessage = message;

@@ -4,6 +4,8 @@ namespace App\Events;
 
 use App\Events\Concerns\BroadcastsToConfiguredConnections;
 use App\Http\Resources\MessageResource;
+use App\Models\GroupMember;
+use App\Models\GroupMessage;
 use Illuminate\Broadcasting\InteractsWithSockets;
 use Illuminate\Broadcasting\PrivateChannel;
 use Illuminate\Contracts\Broadcasting\ShouldBroadcastNow;
@@ -30,6 +32,12 @@ class GroupMessageSendEvent implements ShouldBroadcastNow
     /** @var mixed The group message model being broadcast. */
     public $message;
 
+    /** @var array<int, int>|null Members to reach; null means every member. */
+    public ?array $userIds;
+
+    /** @var bool Send the message without its media link. */
+    public bool $withoutMedia;
+
     /**
      * Create a new event instance.
      *
@@ -37,10 +45,14 @@ class GroupMessageSendEvent implements ShouldBroadcastNow
      * be traced in the application log.
      *
      * @param  mixed  $message  The persisted group message model.
+     * @param  array<int, int>|null  $userIds  Members to reach; null for all.
+     * @param  bool  $withoutMedia  Leave out the media link (see {@see sendToMembers()}).
      */
-    public function __construct($message)
+    public function __construct($message, ?array $userIds = null, bool $withoutMedia = false)
     {
         $this->message = $message;
+        $this->userIds = $userIds;
+        $this->withoutMedia = $withoutMedia;
         Log::info('Broadcasting group message event', [
             'message_id' => $this->message->id,
             'group_id' => $this->message->group_id,
@@ -71,6 +83,9 @@ class GroupMessageSendEvent implements ShouldBroadcastNow
             ]);
 
             foreach ($group->members as $member) {
+                if ($this->userIds !== null && ! in_array($member->user_id, $this->userIds)) {
+                    continue;
+                }
                 $channelName = "group-message.{$member->user_id}";
                 $channels[] = new PrivateChannel($channelName);
 
@@ -99,9 +114,50 @@ class GroupMessageSendEvent implements ShouldBroadcastNow
      */
     public function broadcastWith(): array
     {
-        return [
-            'message' => new MessageResource($this->message, 'broadcast'),
-        ];
+        $message = new MessageResource($this->message, 'broadcast');
+        if (! $this->withoutMedia) {
+            return ['message' => $message];
+        }
+
+        // The app still needs the rest to count the reaction as waiting.
+        return ['message' => array_merge($message->resolve(), ['file' => null])];
+    }
+
+    /**
+     * Send a new group message live to the other members.
+     *
+     * A member sees another member's reaction only after reacting to the
+     * same original (GroupMessageService::gateGroupReactions), so a reaction
+     * goes with its video only to the original's sender, the reacting member
+     * and members who already reacted. The rest get it without the video,
+     * which their app counts as one more reaction waiting.
+     *
+     * @param  mixed  $message  The persisted group message model.
+     */
+    public static function sendToMembers($message): void
+    {
+        $originalId = $message->message_type === 'reaction' ? $message->reply_to_message_id : null;
+        if (! $originalId) {
+            broadcast(new self($message))->toOthers();
+
+            return;
+        }
+
+        $unlocked = GroupMessage::where('group_id', $message->group_id)
+            ->where('message_type', 'reaction')
+            ->where('reply_to_message_id', $originalId)
+            ->pluck('sender_id')
+            ->push(GroupMessage::whereKey($originalId)->value('sender_id'))
+            ->filter()
+            ->unique();
+        $locked = GroupMember::where('group_id', $message->group_id)
+            ->whereNotIn('user_id', $unlocked)
+            ->pluck('user_id');
+
+        broadcast(new self($message, $unlocked->values()->all()))->toOthers();
+        if ($locked->isNotEmpty()) {
+            broadcast(new self($message, $locked->all(), withoutMedia: true))->toOthers();
+        }
     }
 
     /**

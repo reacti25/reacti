@@ -40,6 +40,23 @@ void main() {
     expect(apiErrorMessage(failed(reply: {'code': 500})), kNoConnectionMessage);
   });
 
+  test('a caller fallback replaces the default when the reply has no '
+      'message', () {
+    const fallback = "Couldn't edit the message";
+    expect(
+      apiErrorMessage(
+        failed(reply: '<html>413 Request Entity Too Large</html>', status: 413),
+        fallback: fallback,
+      ),
+      fallback,
+    );
+    expect(apiErrorMessage(failed(), fallback: fallback), fallback);
+    expect(
+      apiErrorMessage(failed(reply: {'message': 'Nope'}), fallback: fallback),
+      'Nope',
+    );
+  });
+
   test('error handlers never assume a reply (offline has none)', () {
     final offenders =
         Directory('lib')
@@ -53,7 +70,10 @@ void main() {
                     // A forced read, or the message handed on as-is: both
                     // break when there was no reply (login did the second).
                     (l.contains('response!') ||
-                        RegExp(r"data\[.message.\]\)").hasMatch(l)),
+                        RegExp(r"data\[.message.\]\)").hasMatch(l) ||
+                        // Indexing the reply directly: it throws when the
+                        // reply is an HTML error page, not JSON.
+                        RegExp(r"response\?\.data\??\[").hasMatch(l)),
               ),
             )
             .map((f) => f.path)

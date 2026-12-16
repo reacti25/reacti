@@ -117,6 +117,7 @@ class _FakeSendMessageRx extends SendMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     callCount++;
     lastId = id;

@@ -94,6 +94,17 @@ void main() {
       expect(framed.length, 1);
     });
 
+    testWidgets('a screen reader can press the clear button', (tester) async {
+      final semantics = tester.ensureSemantics();
+      final controller = TextEditingController(text: 'dana');
+      await pumpField(tester, controller);
+
+      tester.semantics.tap(find.semantics.byLabel('Clear search'));
+
+      expect(controller.text, isEmpty);
+      semantics.dispose();
+    });
+
     testWidgets('offers a clear button only once there is text', (
       tester,
     ) async {

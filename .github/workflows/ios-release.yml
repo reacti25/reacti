@@ -16,9 +16,17 @@ on:
 env:
   FLUTTER_VERSION: '3.44.x'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   release-ios:
     name: Build & Upload to TestFlight
+    # Production builds come from a v* release tag or from main only: "Run
+    # workflow" from any other branch skips the job.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
     # Match the proven staging build environment (ios-testflight.yml).
     # Xcode 27 (iOS 27 SDK): Apple refuses uploads built with an older SDK
     # from April 2027 (ITMS-90725). Its own runner label, not a macos-* one.

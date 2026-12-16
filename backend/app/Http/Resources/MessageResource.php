@@ -37,6 +37,7 @@ use Illuminate\Support\Collection;
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped GroupMessage model.
  * @property int|null $one_time_reacted Proxied from the wrapped GroupMessage model.
  * @property int|null $one_time_recipients Proxied from the wrapped GroupMessage model.
+ * @property int|null $media_offset_ms Proxied from the wrapped GroupMessage model.
  */
 class MessageResource extends JsonResource
 {
@@ -209,6 +210,10 @@ class MessageResource extends JsonResource
             'emojis' => MessageEmoji::present($this->emojis ?? []),
 
             'message_type' => $this->message_type ?? 'normal',
+            // Additive: where the media was when this reaction's recording
+            // began ("watch together"). Null when not measured; old apps
+            // ignore it.
+            'media_offset_ms' => $this->media_offset_ms,
             // React-to-unlock (Feature 6): whether the viewer has unlocked this
             // original's reactions, and how many are still hidden ("N waiting").
             // Set only for group messages by GroupMessageService::gateGroupReactions;

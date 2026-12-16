@@ -61,8 +61,27 @@ class MessageStatusTicks extends StatelessWidget {
   /// Icon / spinner size in sp; defaults to 12.
   final double? size;
 
+  /// What a screen reader says for [status]. The ticks differ only by count
+  /// and colour, which a screen reader cannot convey on its own.
+  static String semanticLabelFor(MessageTickStatus status) => switch (status) {
+    MessageTickStatus.sending => 'Sending',
+    MessageTickStatus.sent => 'Sent',
+    MessageTickStatus.delivered => 'Delivered',
+    MessageTickStatus.seen => 'Read',
+    MessageTickStatus.failed => 'Not sent',
+  };
+
   @override
   Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabelFor(status),
+      excludeSemantics: true,
+      child: _buildMark(context),
+    );
+  }
+
+  /// The spinner, tick(s) or failure mark for [status].
+  Widget _buildMark(BuildContext context) {
     final tint = checkColor ?? Colors.blueAccent;
     final s = (size ?? 12).sp;
 
@@ -114,6 +133,14 @@ class ReactionSeenDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final d = (size ?? 8).sp;
+    return Semantics(
+      label: seen ? 'Watched' : 'Not watched yet',
+      child: _buildDot(context, d),
+    );
+  }
+
+  /// The [d]-wide dot: filled once watched, a hollow ring before.
+  Widget _buildDot(BuildContext context, double d) {
     return Container(
       height: d,
       width: d,

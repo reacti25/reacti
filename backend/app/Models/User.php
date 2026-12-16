@@ -74,6 +74,7 @@ class User extends Authenticatable implements JWTSubject
         'online_privacy',
         'notification_prefs',
         'delivered_up_to',
+        'password_changed_at',
     ];
 
     /**
@@ -84,6 +85,7 @@ class User extends Authenticatable implements JWTSubject
     protected $casts = [
         'date_of_birth' => 'date',
         'last_activity_at' => 'datetime',
+        'password_changed_at' => 'datetime',
         'otp_expires_at' => 'datetime',
         'otp_verified_at' => 'datetime',
         'reset_password_token_expire_at' => 'datetime',

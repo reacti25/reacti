@@ -68,6 +68,7 @@ class _SpySendMessageRx extends SendMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     sendCount++;
     return false;
@@ -89,6 +90,7 @@ class _SpySendGroupMessageRx extends SendGroupMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     sendCount++;
     return false;

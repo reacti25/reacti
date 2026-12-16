@@ -85,6 +85,7 @@ class _NeverFinishingSendRx extends SendMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) => Completer<bool>().future;
 }
 

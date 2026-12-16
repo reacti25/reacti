@@ -13,6 +13,7 @@ import '../../../../helpers/push_primer.dart';
 import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../networks/rx_base.dart';
+import '../../../../networks/api_error.dart';
 import '../../../../networks/stream_cleaner.dart';
 import 'api.dart';
 
@@ -73,6 +74,7 @@ class SendMessageRx extends RxResponseInt<Map> {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     // Measure the send for analytics only — never alters the send itself.
     final sendStopwatch = Stopwatch()..start();
@@ -85,6 +87,7 @@ class SendMessageRx extends RxResponseInt<Map> {
         onSendProgress: onSendProgress,
         replyToId: replyToId,
         oneTime: oneTime,
+        mediaOffsetMs: mediaOffsetMs,
       );
       handleSuccessWithReturn(data);
       lastCreatedId = _extractCreatedId(data);
@@ -149,7 +152,7 @@ class SendMessageRx extends RxResponseInt<Map> {
         NavigationService.navigateToReplacementUntil(Routes.loginScreen);
       } else {
         ToastUtil.showErrorMessage(
-          error.response?.data["message"] ?? "An error occurred",
+          apiErrorMessage(error, fallback: "An error occurred"),
         );
       }
     }

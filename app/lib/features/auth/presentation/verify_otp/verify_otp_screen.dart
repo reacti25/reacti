@@ -254,10 +254,6 @@ class _VerifyOtpScreenState extends State<VerifyOtpScreen> {
           border: Border.all(width: 1.w, color: context.reacti.brandAccent),
         ),
       ),
-
-      //
-      onCompleted: (pin) => log('Completed: $pin'),
-      onChanged: (value) => log('Changed: $value'),
     );
   }
 }

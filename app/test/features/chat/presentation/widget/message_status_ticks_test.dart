@@ -109,6 +109,33 @@ void main() {
     });
   });
 
+  group('what a screen reader hears', () {
+    for (final (status, label) in [
+      (MessageTickStatus.sending, 'Sending'),
+      (MessageTickStatus.sent, 'Sent'),
+      (MessageTickStatus.delivered, 'Delivered'),
+      (MessageTickStatus.seen, 'Read'),
+      (MessageTickStatus.failed, 'Not sent'),
+    ]) {
+      testWidgets('${status.name} is announced as "$label"', (tester) async {
+        final semantics = tester.ensureSemantics();
+        await pumpInApp(tester, MessageStatusTicks(status: status));
+        expect(find.bySemanticsLabel(label), findsOneWidget);
+        semantics.dispose();
+      });
+    }
+
+    testWidgets('the reaction dot says whether it was watched', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpInApp(tester, const ReactionSeenDot(seen: false));
+      expect(find.bySemanticsLabel('Not watched yet'), findsOneWidget);
+
+      await pumpInApp(tester, const ReactionSeenDot(seen: true));
+      expect(find.bySemanticsLabel('Watched'), findsOneWidget);
+      semantics.dispose();
+    });
+  });
+
   group('ReactionSeenDot', () {
     BoxDecoration dotOf(WidgetTester tester) =>
         tester

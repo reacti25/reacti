@@ -24,6 +24,7 @@ use Illuminate\Support\Collection;
  * @property bool $one_time Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_screenshot_at Proxied from the wrapped Chat model.
  * @property Carbon|null $one_time_erased_at Proxied from the wrapped Chat model.
+ * @property int|null $media_offset_ms Proxied from the wrapped Chat model.
  *
  * @method string|null mediaUrl() Proxied from the wrapped Chat model.
  */
@@ -94,6 +95,10 @@ class ChatMessageResource extends JsonResource
             // backwards-compat suite.
             'is_viewed' => (int) $this->is_viewed,
             'message_type' => $this->message_type,
+            // Additive: where the media was when this reaction's recording
+            // began ("watch together"). Null when not measured; old apps
+            // ignore it.
+            'media_offset_ms' => $this->media_offset_ms,
             // Per-viewer flags attached by the controller; default false.
             'is_my_text' => $this->is_my_text ?? false,
             'should_show_blur' => $this->should_show_blur ?? false,
@@ -168,14 +173,15 @@ class ChatMessageResource extends JsonResource
                 'first_name' => $this->sender->first_name,
                 'last_name' => $this->sender->last_name,
                 'avatar' => $this->sender->avatar,
-                'last_activity_at' => $this->sender->last_activity_at,
+                // Last seen goes through /presence, which applies the privacy setting.
+                'last_activity_at' => null,
             ],
             'receiver' => [
                 'id' => $this->receiver->id,
                 'first_name' => $this->receiver->first_name,
                 'last_name' => $this->receiver->last_name,
                 'avatar' => $this->receiver->avatar,
-                'last_activity_at' => $this->receiver->last_activity_at,
+                'last_activity_at' => null,
             ],
             'room' => [
                 'id' => $this->room->id,

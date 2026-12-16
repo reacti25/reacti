@@ -52,6 +52,19 @@ class SecureScreen {
     if (--_holds == 0) _set(false);
   }
 
+  /// Hides the app's picture in the app switcher while [hidden] (App Lock is
+  /// on), and shows it again when false.
+  ///
+  /// iPhone: a plain cover goes over the app each time it leaves the front
+  /// (AppDelegate.swift). Android 13 and newer: the recent-apps tile shows no
+  /// picture (MainActivity.kt); older Android keeps it. Unlike [hold], it does
+  /// not block screenshots, which the app's own features rely on. Fire and
+  /// forget, like [hold].
+  void setPreviewHidden(bool hidden) {
+    if (!_onPhone) return;
+    _channel.invokeMethod<void>('setPreviewHidden', hidden).catchError((_) {});
+  }
+
   /// Tells the native side. Fire and forget: a failure only means no block.
   void _set(bool on) {
     if (!_onPhone) return;

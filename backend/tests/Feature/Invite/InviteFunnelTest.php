@@ -46,6 +46,21 @@ class InviteFunnelTest extends TestCase
         $this->assertNotNull($invite->first_opened_at);
     }
 
+    /** An open that started from a shared clip is counted as one, on top. */
+    #[Test]
+    public function an_open_from_a_shared_clip_is_counted_apart(): void
+    {
+        $invite = $this->invite();
+
+        $this->get('/i/abc123?s=clip')->assertOk();
+        $this->get('/i/abc123')->assertOk();
+        $this->get('/i/abc123?s=else')->assertOk();
+
+        $invite->refresh();
+        $this->assertSame(3, $invite->opened_count);
+        $this->assertSame(1, $invite->clip_opened_count);
+    }
+
     /** A link shared into a group chat is opened many times, and that IS reach. */
     #[Test]
     public function opens_accumulate_rather_than_flag(): void

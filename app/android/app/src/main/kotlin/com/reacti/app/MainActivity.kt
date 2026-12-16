@@ -2,6 +2,7 @@ package com.reacti.app
 
 import android.content.Context
 import android.media.AudioManager
+import android.os.Build
 import android.provider.Settings
 import android.view.WindowManager
 import io.flutter.embedding.android.FlutterFragmentActivity
@@ -13,6 +14,9 @@ import io.flutter.plugins.camerax.FrontVideoMirror
 // implementation needs a FragmentActivity to host the BiometricPrompt, and
 // throws at runtime without one.
 class MainActivity : FlutterFragmentActivity() {
+    /** Makes the shared clip of a media beside its reaction (ClipMaker.kt). */
+    private var clipMaker: ClipMaker? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         // After super, which registers the plugins: a selfie video can then be
@@ -51,8 +55,30 @@ class MainActivity : FlutterFragmentActivity() {
                         result.success(null)
                     }
                     "isSecure" -> result.success(window.attributes.flags and secure != 0)
+                    // App Lock is on: the recent-apps tile shows no picture of
+                    // the app. Not FLAG_SECURE, which would also block every
+                    // screenshot. Android 13+ only; older phones keep the picture.
+                    "setPreviewHidden" -> {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                            setRecentsScreenshotEnabled(call.arguments != true)
+                        }
+                        result.success(null)
+                    }
                     else -> result.notImplemented()
                 }
             }
+        clipMaker = ClipMaker(this, flutterEngine.dartExecutor.binaryMessenger)
+    }
+
+    // Saving a clip to the gallery asks for storage on Android 9 and older;
+    // the answer arrives here and the clip maker finishes the save. Other
+    // answers belong to plugins, which super already told.
+    override fun onRequestPermissionsResult(
+        requestCode: Int,
+        permissions: Array<out String>,
+        grantResults: IntArray,
+    ) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        clipMaker?.onPermissionAnswer(requestCode, grantResults)
     }
 }

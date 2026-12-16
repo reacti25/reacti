@@ -20,9 +20,17 @@ env:
   FLUTTER_VERSION: '3.44.x'
   STAGING_BASE_URL: 'https://staging.reacti.io/api'
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   staging-testflight:
     name: Build staging & upload to TestFlight
+    # Staging builds come from develop only (docs/RULES.md rule 3): "Run
+    # workflow" from any other branch skips the job.
+    if: github.ref == 'refs/heads/develop'
     # Xcode 27 (iOS 27 SDK): Apple refuses uploads built with an older SDK
     # from April 2027 (ITMS-90725). Its own runner label, not a macos-* one.
     runs-on: xcode-27
@@ -130,6 +138,8 @@ jobs:
             --dart-define=PUSHER_PORT=443 \
             --dart-define=BROADCAST_AUTH_URL=https://staging.reacti.io/api/broadcasting/auth \
             --dart-define=flag.native_http=true             --dart-define=flag.one_time_media=true \
+            --dart-define=flag.watch_together=true \
+            --dart-define=flag.face_framing=true \
             --export-options-plist=ios/ExportOptions-staging.plist
 
       # Place the App Store Connect API key where xcrun altool looks for it.
@@ -172,12 +182,17 @@ jobs:
           VERSION="$(sed -nE 's/^version: *([0-9.]+).*/\1/p' pubspec.yaml)"
           LATEST="${VERSION}+$((1000 + GITHUB_RUN_NUMBER))"
           echo "Newest staging build: $LATEST"
+          # Trust only the server's pinned host keys; any other key is refused.
+          KNOWN_HOSTS="$GITHUB_WORKSPACE/.github/ssh/known_hosts"
+          ssh-keygen -F "$SSH_HOST" -f "$KNOWN_HOSTS" > /dev/null \
+            || { echo "::error::No pinned host key for the staging host in .github/ssh/known_hosts"; exit 1; }
           umask 077
           printf '%s\n' "$SSH_PRIVATE_KEY" > "$RUNNER_TEMP/staging_key"
           # Unquoted heredoc on purpose: $TARGET_PATH and $LATEST are filled
           # in here, on the runner. Same .env upsert as staging-deploy.yml,
           # then config:cache because staging reads a cached config.
-          ssh -i "$RUNNER_TEMP/staging_key" -p "$SSH_PORT" -o StrictHostKeyChecking=accept-new \
+          ssh -i "$RUNNER_TEMP/staging_key" -p "$SSH_PORT" \
+            -o StrictHostKeyChecking=yes -o UserKnownHostsFile="$KNOWN_HOSTS" \
             "${SSH_USER}@${SSH_HOST}" 'bash -se' <<REMOTE
           set -euo pipefail
           cd "$TARGET_PATH"

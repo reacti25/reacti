@@ -43,12 +43,14 @@ class PendingReactions {
   /// Remembers the clip at [path] before its upload starts.
   ///
   /// [to] is the peer's user id, or the group id when [group] is true;
-  /// [replyTo] is the media message the reaction answers.
+  /// [replyTo] is the media message the reaction answers, and [mediaOffsetMs]
+  /// its measured place in that media's timeline, sent again with a resend.
   void begin({
     required String path,
     required int to,
     required bool group,
     required int replyTo,
+    int? mediaOffsetMs,
   }) {
     _inFlight.add(path);
     try {
@@ -59,6 +61,7 @@ class PendingReactions {
           'to': to,
           'group': group,
           'reply': replyTo,
+          'offset': mediaOffsetMs,
           'owner': '${appData.read(kKeyUserId)}',
         },
       ]);
@@ -138,18 +141,21 @@ class PendingReactions {
     final file = XFile(entry['path'] as String);
     final to = entry['to'] as int;
     final reply = entry['reply'] as int;
+    final offset = entry['offset'] as int?;
     return entry['group'] == true
         ? SendGroupMessageApi.instance.sendGroupMessage(
           id: to,
           file: file,
           type: 'reaction',
           replyToId: reply,
+          mediaOffsetMs: offset,
         )
         : SendMessageApi.instance.sendMessage(
           id: to,
           file: file,
           type: 'reaction',
           replyToId: reply,
+          mediaOffsetMs: offset,
         );
   }
 }

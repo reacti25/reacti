@@ -22,6 +22,9 @@ name: Staging Deploy
 #   STAGING_DEPLOY_SSH_PRIVATE_KEY   ed25519 private key, no passphrase
 #   STAGING_DEPLOY_TARGET_PATH       /home/reacti-staging/htdocs/staging.reacti.io/
 #
+# The server's public host keys are pinned in .github/ssh/known_hosts, which
+# must list STAGING_DEPLOY_SSH_HOST exactly; that file says how to update it.
+#
 # Phase 2 of docs/PLAN-staging-and-testing-2026-05-24.md.
 
 on:
@@ -36,9 +39,17 @@ concurrency:
   group: staging-deploy
   cancel-in-progress: false
 
+# Least privilege: the token only reads the repo; a job that needs more
+# asks for it itself.
+permissions:
+  contents: read
+
 jobs:
   deploy:
     name: Build and ship to staging
+    # Staging runs develop only (docs/RULES.md rule 3): "Run workflow" from any
+    # other branch skips the job instead of deploying that branch.
+    if: github.ref == 'refs/heads/develop'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -106,18 +117,21 @@ jobs:
 
       - name: Configure SSH for staging deploy
         # Write the staging private key to the runner with safe perms, and
-        # prime known_hosts so the first SSH doesn't prompt for fingerprint
-        # confirmation. ssh-keyscan re-fetches the current host key each run,
-        # so post-restore host-key rotations don't break this workflow.
+        # trust only the server's pinned host keys (.github/ssh/known_hosts):
+        # every ssh/scp/rsync below uses StrictHostKeyChecking=yes, so a server
+        # that shows any other key is refused before anything is sent. After
+        # a restore regenerates the host keys, update that file (it says how).
+        env:
+          SSH_HOST: ${{ secrets.STAGING_DEPLOY_SSH_HOST }}
+          SSH_PRIVATE_KEY: ${{ secrets.STAGING_DEPLOY_SSH_PRIVATE_KEY }}
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "${{ secrets.STAGING_DEPLOY_SSH_PRIVATE_KEY }}" > ~/.ssh/staging_deploy_key
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/staging_deploy_key
           chmod 600 ~/.ssh/staging_deploy_key
-          # `|| true`: a transient keyscan miss (host briefly unreachable)
-          # must not fail the deploy; the rsync/SSH that follows is the real
-          # signal. Matches backend-deploy.yml / prod-deploy-check.yml.
-          ssh-keyscan -p "${{ secrets.STAGING_DEPLOY_SSH_PORT }}" -H "${{ secrets.STAGING_DEPLOY_SSH_HOST }}" >> ~/.ssh/known_hosts 2>/dev/null || true
+          cp "$GITHUB_WORKSPACE/.github/ssh/known_hosts" ~/.ssh/known_hosts
+          ssh-keygen -F "$SSH_HOST" > /dev/null \
+            || { echo "::error::No pinned host key for the staging host in .github/ssh/known_hosts"; exit 1; }
 
       - name: Rsync backend to staging VPS
         # --archive       preserves perms, timestamps, recurses
@@ -135,7 +149,7 @@ jobs:
           TARGET_PATH: ${{ secrets.STAGING_DEPLOY_TARGET_PATH }}
         run: |
           rsync -avz --delete-after \
-            -e "ssh -i ~/.ssh/staging_deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=accept-new" \
+            -e "ssh -i ~/.ssh/staging_deploy_key -p ${SSH_PORT} -o StrictHostKeyChecking=yes" \
             --exclude='.env' \
             --exclude='.env.*' \
             --exclude='storage/' \
@@ -217,10 +231,10 @@ jobs:
             "STAGING_PRUNE_ENABLED=${STAGING_PRUNE_ENABLED}" \
             "REACTI_UPDATE_URL_IOS=${REACTI_UPDATE_URL_IOS}" > "$RUNNER_TEMP/analytics.env"
 
-          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "$RUNNER_TEMP/analytics.env" "${SSH_USER}@${SSH_HOST}:/tmp/reacti-analytics.env"
 
-          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "${SSH_USER}@${SSH_HOST}" 'bash -se' <<'REMOTE'
           set -euo pipefail
           cd "${{ secrets.STAGING_DEPLOY_TARGET_PATH }}"
@@ -282,10 +296,10 @@ jobs:
             "MAIL_FROM_ADDRESS=\"${MAIL_FROM_ADDRESS}\"" \
             "MAIL_FROM_NAME=\"${MAIL_FROM_NAME}\"" > "$RUNNER_TEMP/mail.env"
 
-          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "$RUNNER_TEMP/mail.env" "${SSH_USER}@${SSH_HOST}:/tmp/reacti-mail.env"
 
-          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "${SSH_USER}@${SSH_HOST}" 'bash -se' <<'REMOTE'
           set -euo pipefail
           cd "${{ secrets.STAGING_DEPLOY_TARGET_PATH }}"
@@ -333,12 +347,12 @@ jobs:
             "FIREBASE_CREDENTIALS=storage/app/firebase/credentials.json" \
             "FIREBASE_PROJECT=app" > "$RUNNER_TEMP/firebase.env"
 
-          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "$RUNNER_TEMP/firebase-credentials.json" "${SSH_USER}@${SSH_HOST}:/tmp/reacti-firebase-credentials.json"
-          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "$RUNNER_TEMP/firebase.env" "${SSH_USER}@${SSH_HOST}:/tmp/reacti-firebase.env"
 
-          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "${SSH_USER}@${SSH_HOST}" 'bash -se' <<'REMOTE'
           set -euo pipefail
           cd "${{ secrets.STAGING_DEPLOY_TARGET_PATH }}"
@@ -373,7 +387,7 @@ jobs:
           SSH_PORT: ${{ secrets.STAGING_DEPLOY_SSH_PORT }}
           SSH_USER: ${{ secrets.STAGING_DEPLOY_SSH_USER }}
         run: |
-          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=accept-new \
+          ssh -i ~/.ssh/staging_deploy_key -p "${SSH_PORT}" -o StrictHostKeyChecking=yes \
               "${SSH_USER}@${SSH_HOST}" 'bash -se' <<'REMOTE'
           set -euo pipefail
           cd "${{ secrets.STAGING_DEPLOY_TARGET_PATH }}"
@@ -390,9 +404,11 @@ jobs:
           echo "--- Running migrations ---"
           php artisan migrate --force --ansi
 
-          echo "--- Clearing then rebuilding Laravel caches ---"
+          echo "--- Rebuilding Laravel config, route, view and event caches ---"
           php artisan config:clear
-          php artisan cache:clear
+          # No cache:clear: the cache holds the JWT logout blacklist, pending
+          # sign-up codes and rate-limit counters. Clearing it on every deploy
+          # made logged-out tokens valid again.
           php artisan route:clear
           php artisan view:clear
           php artisan event:clear

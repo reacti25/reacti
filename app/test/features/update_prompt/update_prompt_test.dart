@@ -7,7 +7,39 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/update_prompt/update_prompt.dart';
 
+/// A store link the prompt accepts, for tests about something else.
+const _store = 'https://play.google.com/store/apps/details?id=com.reacti.app';
+
 void main() {
+  group('storeUri', () {
+    test('accepts https links on the two stores, and TestFlight', () {
+      for (final url in [
+        'https://apps.apple.com/app/id6755814897',
+        'https://itunes.apple.com/app/id6755814897',
+        _store,
+        'itms-beta://',
+      ]) {
+        expect(UpdatePrompt.storeUri(url), isNotNull, reason: url);
+      }
+    });
+
+    test('refuses any other host, scheme or a look-alike', () {
+      for (final url in [
+        'http://apps.apple.com/app/id1',
+        'https://apps.apple.com.example.com/app/id1',
+        'https://evilapps.apple.com/app/id1',
+        'https://example.com/play.google.com',
+        'https://user@play.google.com/store',
+        'https://play.google.com:8443/store',
+        'javascript:alert(1)',
+        'u://x',
+        '',
+      ]) {
+        expect(UpdatePrompt.storeUri(url), isNull, reason: url);
+      }
+    });
+  });
+
   group('isNewer', () {
     test('compares number by number, not as text', () {
       expect(UpdatePrompt.isNewer('1.10.0', '1.9.9'), isTrue);
@@ -92,7 +124,7 @@ void main() {
 
     testWidgets('Not now closes it without opening anything, and it does not '
         'come back until the next run', (tester) async {
-      UpdatePrompt.lookup = () async => (version: '1.9.0', url: 'u://x');
+      UpdatePrompt.lookup = () async => (version: '1.9.0', url: _store);
 
       await ask(tester);
       await tester.tap(find.text('Not now'));
@@ -106,7 +138,7 @@ void main() {
     });
 
     testWidgets('the same version shows nothing', (tester) async {
-      UpdatePrompt.lookup = () async => (version: '1.8.3', url: 'u://x');
+      UpdatePrompt.lookup = () async => (version: '1.8.3', url: _store);
 
       await ask(tester);
 
@@ -117,7 +149,7 @@ void main() {
       tester,
     ) async {
       UpdatePrompt.currentVersion = () async => '1.8.3+1228';
-      UpdatePrompt.lookup = () async => (version: '1.8.3+1228', url: 'u://x');
+      UpdatePrompt.lookup = () async => (version: '1.8.3+1228', url: _store);
 
       await ask(tester);
 
@@ -126,7 +158,7 @@ void main() {
 
     testWidgets('a phone one build behind is asked', (tester) async {
       UpdatePrompt.currentVersion = () async => '1.8.3+1227';
-      UpdatePrompt.lookup = () async => (version: '1.8.3+1228', url: 'u://x');
+      UpdatePrompt.lookup = () async => (version: '1.8.3+1228', url: _store);
 
       await ask(tester);
 
@@ -139,6 +171,17 @@ void main() {
       await ask(tester);
 
       expect(find.byKey(const Key('update-prompt')), findsNothing);
+    });
+
+    testWidgets('a newer version with a link that is not a store shows '
+        'nothing', (tester) async {
+      UpdatePrompt.lookup =
+          () async => (version: '1.9.0', url: 'https://example.com/update');
+
+      await ask(tester);
+
+      expect(find.byKey(const Key('update-prompt')), findsNothing);
+      expect(opened, isEmpty);
     });
 
     testWidgets('a failed lookup shows nothing and throws nothing', (

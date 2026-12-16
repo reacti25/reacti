@@ -1,5 +1,6 @@
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/helpers/di.dart';
+import 'package:reacti_app/helpers/secure_screen.dart';
 
 /// How long Reacti may sit in the background before it locks again.
 ///
@@ -74,9 +75,12 @@ class AppLockSettings {
   /// Whether the user has turned App Lock on. Defaults to false.
   static bool get enabled => appData.read(kKeyAppLockEnabled) == true;
 
-  /// Records whether App Lock is on.
-  static Future<void> setEnabled(bool value) =>
-      appData.write(kKeyAppLockEnabled, value);
+  /// Records whether App Lock is on, and hides the app's picture in the app
+  /// switcher while it is (shows it again when it is turned off).
+  static Future<void> setEnabled(bool value) async {
+    await appData.write(kKeyAppLockEnabled, value);
+    secureScreen.setPreviewHidden(value);
+  }
 
   /// The chosen delay, defaulting to [AppLockDelay.oneMinute].
   static AppLockDelay get delay =>

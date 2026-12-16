@@ -116,6 +116,7 @@ class _ForgotPasswordScreenState extends State<ForgotPasswordScreen> {
   Widget _emailWidget() {
     return CustomFormField(
       hintText: "Enter your Mail",
+      autofillHints: const [AutofillHints.email],
       controller: _emailController,
       textInputAction: TextInputAction.done,
       inputType: TextInputType.emailAddress,

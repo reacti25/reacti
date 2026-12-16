@@ -26,6 +26,7 @@
                 "delivered_to_all": "boolean",
                 "emojis": "array",
                 "message_type": "string",
+                "media_offset_ms": "integer|null",
                 "created_at": "string|null",
                 "media_type": "string|null",
                 "sender": {

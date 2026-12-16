@@ -129,7 +129,6 @@ class FriendService
                 $q->where('username', 'like', "%{$search}%")
                     ->orWhere('first_name', 'like', "%{$search}%")
                     ->orWhere('last_name', 'like', "%{$search}%")
-                    ->orWhere('email', 'like', "%{$search}%")
                     ->orWhere('phone', 'like', "%{$search}%");
             });
         }
@@ -230,8 +229,10 @@ class FriendService
             ->toArray();
 
         // users fatch with friendsIds
+        // No email or phone: these are someone else's friends, not the
+        // caller's. FriendListResource then answers null for both keys.
         $friends = User::whereIn('id', $friendIds)
-            ->select('id', 'first_name', 'last_name', 'username', 'email', 'phone', 'avatar')
+            ->select('id', 'first_name', 'last_name', 'username', 'avatar')
             ->paginate(15);
 
         return [$profileUser, $friends];

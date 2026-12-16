@@ -50,7 +50,7 @@ class _MessageAndMuteState extends State<MessageAndMute> {
     if (widget.fromChat) return Navigator.of(context).pop();
     final p = widget.profile;
     getInboxMessageRx.getInboxMessage(id: p.id).waitingForSuccess().then((_) {
-      NavigationService.navigateToWithArgs(Routes.inboxRoute, {
+      NavigationService.openChat(Routes.inboxRoute, {
         'id': p.id,
         'roomId': getInboxMessageRx.roomId,
         'name': p.displayName,

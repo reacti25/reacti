@@ -272,6 +272,25 @@ void main() {
     });
   });
 
+  group('Message reaction media offset', () {
+    test('is parsed from media_offset_ms and written back', () {
+      final message = Message.fromJson(<String, dynamic>{
+        'id': 1,
+        'media_offset_ms': 480,
+      });
+
+      expect(message.mediaOffsetMs, 480);
+      expect(message.toJson()['media_offset_ms'], 480);
+    });
+
+    test('is null when the server does not send it (an older server)', () {
+      expect(
+        Message.fromJson(<String, dynamic>{'id': 1}).mediaOffsetMs,
+        isNull,
+      );
+    });
+  });
+
   group('Message', () {
     final messageMap = <String, dynamic>{
       'id': 555,

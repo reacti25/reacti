@@ -151,6 +151,11 @@ const String kKeyAppLockDelay = "kKeyAppLockDelay";
 /// event and say nothing new.
 const String kKeyPermissionReported = "kKeyPermissionReported";
 
+/// Whether a clip shared to other apps carries "Made with Reacti" and the
+/// sharer's invite link (bool; absent means on). Set by the switch on the
+/// clip's share sheet.
+const String kKeyClipInviteLink = "kKeyClipInviteLink";
+
 /// Youngest age that may hold a Reacti account, in years.
 ///
 /// Mirrors `config('reacti.min_age')` on the backend, which is the actual

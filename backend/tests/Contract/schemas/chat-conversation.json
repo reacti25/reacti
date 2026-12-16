@@ -41,6 +41,7 @@
                 "is_blurred": "boolean",
                 "is_viewed": "integer",
                 "message_type": "string",
+                "media_offset_ms": "integer|null",
                 "is_my_text": "boolean",
                 "should_show_blur": "boolean",
                 "humanize_date": "string",

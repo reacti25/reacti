@@ -1,5 +1,4 @@
-import 'dart:developer';
-
+import 'package:reacti_app/common_widget/password_visibility_toggle.dart';
 import 'package:reacti_app/common_widget/custom_form_field.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
@@ -62,8 +61,6 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   /// Builds the reset-password form wrapped in an [AuthProvider] consumer.
   @override
   Widget build(BuildContext context) {
-    // Debug trace of which account this screen is resetting.
-    log("Token is ======> ${widget.email}");
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -153,6 +150,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget _newPassWidget(AuthProvider provider) {
     return CustomFormField(
       hintText: "New password",
+      autofillHints: const [AutofillHints.newPassword],
       controller: _passController,
       textInputAction: TextInputAction.next,
       isPass: true,
@@ -166,16 +164,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         }
         return null;
       },
-      suffixIcon: GestureDetector(
-        onTap: () {
-          provider.toggleResetNewPass();
-        },
-        child: Icon(
-          color: context.reacti.brandAccent,
-          provider.isResetNewPassVisible
-              ? Icons.visibility
-              : Icons.visibility_off,
-        ),
+      suffixIcon: PasswordVisibilityToggle(
+        hidden: provider.isResetNewPassVisible,
+        onTap: provider.toggleResetNewPass,
+        color: context.reacti.brandAccent,
       ),
     );
   }
@@ -188,6 +180,7 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
   Widget _confNewPassWidget(AuthProvider provider) {
     return CustomFormField(
       hintText: "Confirm new password",
+      autofillHints: const [AutofillHints.newPassword],
       controller: _newPassController,
       textInputAction: TextInputAction.done,
       isPass: true,
@@ -201,16 +194,10 @@ class _ResetPasswordScreenState extends State<ResetPasswordScreen> {
         }
         return null;
       },
-      suffixIcon: GestureDetector(
-        onTap: () {
-          provider.toggleResetConfNewPass();
-        },
-        child: Icon(
-          color: context.reacti.brandAccent,
-          provider.isResetConfNewPassVisible
-              ? Icons.visibility
-              : Icons.visibility_off,
-        ),
+      suffixIcon: PasswordVisibilityToggle(
+        hidden: provider.isResetConfNewPassVisible,
+        onTap: provider.toggleResetConfNewPass,
+        color: context.reacti.brandAccent,
       ),
       onFieldSubmitted: (value) {
         if (_formKey.currentState!.validate()) {

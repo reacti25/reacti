@@ -118,6 +118,7 @@ class _FakeSendGroupMessageRx extends SendGroupMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     callCount++;
     lastId = id;

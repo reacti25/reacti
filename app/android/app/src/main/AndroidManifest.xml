@@ -14,6 +14,10 @@
          back in, so strip it. CI's permission diff guards this. -->
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"
         tools:node="remove" />
+    <!-- Saving a shared clip to the gallery (ClipMaker.kt). Android 10 and
+         newer add a file with no permission; only Android 9 and older ask. -->
+    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE"
+        android:maxSdkVersion="28" />
 
     <application
         android:label="${appLabel}"

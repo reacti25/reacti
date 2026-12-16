@@ -12,6 +12,14 @@ import UIKit
   private var secureField: UITextField?
   private weak var appLayerHome: CALayer?
 
+  /// While App Lock is on (setPreviewHidden), a plain cover goes over the app
+  /// whenever it leaves the front, so the app switcher's picture shows no chat.
+  private var hidePreview = false
+  private var previewCover: UIView?
+
+  /// Makes the shared clip of a media and its reaction (ClipMaker.swift).
+  private var clipMaker: ClipMaker?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
@@ -29,6 +37,9 @@ import UIKit
           result(self?.callObserver.calls.contains { !$0.hasEnded } ?? false)
         }
     }
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReactiClipMaker") {
+      clipMaker = ClipMaker(messenger: registrar.messenger())
+    }
     // One-time media (lib/helpers/secure_screen.dart): kept out of screenshots
     // and screen recordings while open (setSecure), and every screenshot is
     // still reported, so the chat can tell the sender someone tried.
@@ -42,6 +53,9 @@ import UIKit
         // Read back by the device lab (integration_test/one_time_media_test.dart).
         case "isSecure":
           result(self?.secureField != nil)
+        case "setPreviewHidden":
+          self?.hidePreview = call.arguments as? Bool == true
+          result(nil)
         default:
           result(FlutterMethodNotImplemented)
         }
@@ -51,7 +65,34 @@ import UIKit
       ) { _ in
         channel.invokeMethod("screenshot", arguments: nil)
       }
+      // The app switcher takes its picture after the scene stops being
+      // active, so the cover goes up then and comes down when it is active again.
+      NotificationCenter.default.addObserver(
+        forName: UIScene.willDeactivateNotification, object: nil, queue: .main
+      ) { [weak self] note in
+        self?.showPreviewCover(on: note.object as? UIWindowScene)
+      }
+      NotificationCenter.default.addObserver(
+        forName: UIScene.didActivateNotification, object: nil, queue: .main
+      ) { [weak self] _ in
+        self?.previewCover?.removeFromSuperview()
+        self?.previewCover = nil
+      }
     }
+  }
+
+  /// Covers the app's window in [scene] with the plain system background,
+  /// only while App Lock is on. A plain view and not a blur: a blur can still
+  /// show the shape of a photo or large text.
+  private func showPreviewCover(on scene: UIWindowScene?) {
+    guard hidePreview, previewCover == nil,
+      let window = scene?.windows.first(where: { $0.isKeyWindow }) ?? scene?.windows.first
+    else { return }
+    let cover = UIView(frame: window.bounds)
+    cover.autoresizingMask = [.flexibleWidth, .flexibleHeight]
+    cover.backgroundColor = .systemBackground
+    window.addSubview(cover)
+    previewCover = cover
   }
 
   /// Keeps the app out of screenshots and screen recordings while [on].

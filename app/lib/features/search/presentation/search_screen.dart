@@ -132,6 +132,7 @@ class _SearchScreenState extends State<SearchScreen> {
                 ),
         actions: [
           IconButton(
+            tooltip: _isSearching ? 'Close search' : 'Search',
             icon: Icon(_isSearching ? Icons.close : Icons.search),
             onPressed: _toggleSearch,
           ),
@@ -272,7 +273,7 @@ class _SearchScreenState extends State<SearchScreen> {
                                       .getInboxMessage(id: data!.id!)
                                       .waitingForSuccess()
                                       .then((success) {
-                                        NavigationService.navigateToWithArgs(
+                                        NavigationService.openChat(
                                           Routes.inboxRoute,
                                           {
                                             'id': data.id,

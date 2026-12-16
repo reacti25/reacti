@@ -119,6 +119,7 @@ class EmojiQuickRow extends StatelessWidget {
               ),
             IconButton(
               key: const Key('emoji-quick-more'),
+              tooltip: 'More emoji',
               icon: Icon(Icons.add_rounded, color: reacti.textSecondary),
               onPressed: () async {
                 final any = await pickAnyEmoji(context);

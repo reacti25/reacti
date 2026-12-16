@@ -110,6 +110,7 @@ class _FakeSendMessageRx extends SendMessageRx {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async {
     callCount++;
     // By default the row IS saved server-side even though we report failure.

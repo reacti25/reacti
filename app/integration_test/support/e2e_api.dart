@@ -151,6 +151,32 @@ class E2eUser {
     return reply.data['data']['chat']['id'] as int;
   }
 
+  /// Says this user opened the sealed media message [messageId], which
+  /// unseals it.
+  Future<void> markViewed(int messageId) =>
+      _dio.post('/auth/chat/mark-viewed/$messageId');
+
+  /// Sends [receiverId] the clip [bytes] as this user's reaction to the media
+  /// message [replyTo], as the app does after an open; [mediaOffsetMs] is the
+  /// timing number a real recording carries. Returns the reaction's id.
+  Future<int> sendReaction(
+    int receiverId,
+    List<int> bytes, {
+    required int replyTo,
+    int? mediaOffsetMs,
+  }) async {
+    final reply = await _dio.post(
+      '/auth/chat/send/$receiverId',
+      data: FormData.fromMap({
+        'message_type': 'reaction',
+        'reply_to_id': replyTo,
+        if (mediaOffsetMs != null) 'media_offset_ms': mediaOffsetMs,
+        'file': MultipartFile.fromBytes(bytes, filename: 'reaction.mp4'),
+      }),
+    );
+    return reply.data['data']['chat']['id'] as int;
+  }
+
   /// Sends [text] to [receiverId].
   Future<void> sendText(int receiverId, String text) =>
       _dio.post('/auth/chat/send/$receiverId', data: {'text': text});

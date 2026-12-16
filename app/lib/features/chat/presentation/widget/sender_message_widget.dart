@@ -13,12 +13,15 @@ import '../../../../constants/text_font_style.dart';
 import 'package:showcaseview/showcaseview.dart' show TooltipPosition;
 
 import '../../../tour/first_run_tour.dart';
+import '../../../../helpers/feature_flags.dart';
 import '../../../../helpers/video_controller_cache.dart';
 import '../../../../theme/app_theme.dart';
 import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
+import 'face_framed_video.dart';
 import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
+import '../watch_together_screen.dart';
 import 'forwarded_label.dart';
 import 'message_status_ticks.dart';
 import 'one_time_notice.dart';
@@ -63,6 +66,7 @@ class SenderMessageWidget extends StatefulWidget {
     this.localPath,
     this.uploadProgress,
     this.replyTo,
+    this.watchTogether,
     this.onTapReply,
     this.messageType,
     this.isBlur,
@@ -123,6 +127,10 @@ class SenderMessageWidget extends StatefulWidget {
 
   /// The quoted message this bubble replies to; loosely typed.
   final dynamic replyTo;
+
+  /// The pair "Watch together" plays for this reaction, built by the screen
+  /// with [WatchTogetherPair.forReaction]; null hides the button.
+  final WatchTogetherPair? watchTogether;
 
   /// Invoked with a message id when the quoted-reply preview is tapped.
   final Function(int)? onTapReply;
@@ -414,6 +422,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                                               ? !_fileIsRemote
                                                   ? Image.file(
                                                     File(widget.file!),
+                                                    semanticLabel: 'Photo',
                                                     fit: BoxFit.cover,
                                                     width: double.infinity,
                                                     // A camera photo is many
@@ -424,31 +433,37 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                                                           context,
                                                         ),
                                                   )
-                                                  : GestureDetector(
-                                                    onTap:
-                                                        () => Navigator.of(
-                                                          context,
-                                                        ).push(
-                                                          MaterialPageRoute(
-                                                            builder:
-                                                                (
-                                                                  _,
-                                                                ) => FullScreenImageViewer(
-                                                                  url:
-                                                                      widget
-                                                                          .file!,
-                                                                ),
+                                                  : Semantics(
+                                                    button: true,
+                                                    label:
+                                                        'Photo. Opens full screen.',
+                                                    child: GestureDetector(
+                                                      onTap:
+                                                          () => Navigator.of(
+                                                            context,
+                                                          ).push(
+                                                            MaterialPageRoute(
+                                                              builder:
+                                                                  (
+                                                                    _,
+                                                                  ) => FullScreenImageViewer(
+                                                                    url:
+                                                                        widget
+                                                                            .file!,
+                                                                  ),
+                                                            ),
                                                           ),
-                                                        ),
-                                                    child:
-                                                        InboxCustomNetworkImage(
-                                                          urls: widget.file!,
-                                                          localPath:
-                                                              widget.localPath,
-                                                          width:
-                                                              double.infinity,
-                                                          fit: BoxFit.cover,
-                                                        ),
+                                                      child:
+                                                          InboxCustomNetworkImage(
+                                                            urls: widget.file!,
+                                                            localPath:
+                                                                widget
+                                                                    .localPath,
+                                                            width:
+                                                                double.infinity,
+                                                            fit: BoxFit.cover,
+                                                          ),
+                                                    ),
                                                   )
                                               : _flickManager != null
                                               ? ValueListenableBuilder(
@@ -646,6 +661,10 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         (_) => FullScreenVideoViewer(flickManager: manager),
                   ),
                 ),
+        onWatchTogether: switch (widget.watchTogether) {
+          final pair? => () => WatchTogetherScreen.open(context, pair),
+          null => null,
+        },
       ),
     );
   }
@@ -666,12 +685,24 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
           FlickVideoPlayer(
             key: ValueKey(manager),
             flickManager: manager,
-            flickVideoWithControls: const FlickVideoWithControls(
-              videoFit: BoxFit.cover,
-              controls: CustomFlickPortraitControls(
-                showFullscreenToggle: false,
-              ),
-            ),
+            // With the face framing switch on the picture is shown around
+            // the face rather than its middle. (My own one-time reaction is
+            // a tile and never gets here.)
+            flickVideoWithControls:
+                FeatureFlags.instance.isEnabled(Flags.faceFraming)
+                    ? FaceFramedFlick(
+                      controller:
+                          manager.flickVideoManager!.videoPlayerController!,
+                      controls: const CustomFlickPortraitControls(
+                        showFullscreenToggle: false,
+                      ),
+                    )
+                    : const FlickVideoWithControls(
+                      videoFit: BoxFit.cover,
+                      controls: CustomFlickPortraitControls(
+                        showFullscreenToggle: false,
+                      ),
+                    ),
           ),
         if (widget.isLocal && progress != null && progress < 1.0)
           ColoredBox(

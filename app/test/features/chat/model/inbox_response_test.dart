@@ -898,6 +898,19 @@ void main() {
     });
   });
 
+  group('reaction media offset', () {
+    test('is parsed from media_offset_ms and written back', () {
+      final chat = Chat.fromJson({'id': 1, 'media_offset_ms': -350});
+
+      expect(chat.mediaOffsetMs, -350);
+      expect(chat.toJson()['media_offset_ms'], -350);
+    });
+
+    test('is null when the server does not send it (an older server)', () {
+      expect(Chat.fromJson({'id': 1}).mediaOffsetMs, isNull);
+    });
+  });
+
   group('one-time flag', () {
     test('is parsed from is_one_time and written back', () {
       final chat = Chat.fromJson({'id': 1, 'is_one_time': true});

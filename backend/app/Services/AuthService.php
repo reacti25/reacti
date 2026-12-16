@@ -2,7 +2,6 @@
 
 namespace App\Services;
 
-use App\Events\UserOnlineEvent;
 use App\Exceptions\ApiException;
 use App\Helpers\Helper;
 use App\Http\Controllers\Api\Auth\AuthenticationController;
@@ -143,10 +142,13 @@ class AuthService
      * @param  string  $otp  The 4-digit OTP submitted by the client.
      * @return User The created user, with `token` and `is_new_user` set.
      *
-     * @throws ApiException 404 (no pending data) or 403 (wrong/expired OTP).
+     * @throws ApiException 404 (no pending data), 403 (wrong/expired OTP) or
+     *                      429 (too many wrong codes, see {@see OtpAttemptGuard}).
      */
     public function verifyEmail(string $email, string $otp): User
     {
+        OtpAttemptGuard::ensureNotLocked('register', $email);
+
         $cachedOtp = Cache::get("register_otp_{$email}");
         $cachedData = Cache::get("register_data_{$email}");
 
@@ -155,6 +157,7 @@ class AuthService
         }
 
         if ($cachedOtp != $otp) {
+            OtpAttemptGuard::recordWrong('register', $email);
             throw new ApiException('Invalid OTP. Please try again.', 403);
         }
 
@@ -180,6 +183,7 @@ class AuthService
         Cache::forget("register_otp_{$email}");
         Cache::forget("register_data_{$email}");
         Cache::forget("register_otp_time_{$email}");
+        OtpAttemptGuard::clear('register', $email);
 
         $token = JWTAuth::fromUser($user);
 
@@ -194,7 +198,7 @@ class AuthService
      *
      * Rejects unknown/inactive emails, unverified accounts, and wrong
      * passwords. On success the user is logged into the `api` guard,
-     * `last_activity_at` is bumped, and `UserOnlineEvent` is broadcast.
+     * and `last_activity_at` is bumped.
      *
      * @param  array  $credentials  Validated body: email, password.
      * @return array Login payload: id, names, username, email, role,
@@ -238,9 +242,6 @@ class AuthService
         $user->update(['last_activity_at' => now()]);
         $user->makeHidden(['password', 'otp', 'reset_password_token']);
 
-        // Tell listening clients this user is online (chat-list green dot).
-        broadcast(new UserOnlineEvent($user->id, true));
-
         return [
             'id' => $user->id,
             'first_name' => $user->first_name,
@@ -258,8 +259,7 @@ class AuthService
      * Log the user out and invalidate their JWT.
      *
      * When a device id is supplied, that device's Firebase push token is
-     * also removed. `UserOnlineEvent(false)` is broadcast before the JWT
-     * is torn down, while the user is still resolvable.
+     * also removed.
      *
      * @param  User|null  $user  The authenticated user, if resolvable.
      * @param  string|null  $deviceId  Device whose Firebase token to drop.
@@ -279,12 +279,6 @@ class AuthService
                 ->delete();
 
             Log::info('Token deleted', ['count' => $deleted]);
-        }
-
-        // Broadcast offline before tearing down the JWT — once
-        // auth('api')->logout() runs, $user is no longer reachable.
-        if ($user) {
-            broadcast(new UserOnlineEvent($user->id, false));
         }
 
         auth('api')->logout();

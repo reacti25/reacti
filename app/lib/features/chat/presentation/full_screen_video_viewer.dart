@@ -43,6 +43,7 @@ class FullScreenVideoViewer extends StatelessWidget {
             child: Align(
               alignment: Alignment.topLeft,
               child: IconButton(
+                tooltip: 'Close',
                 icon: const Icon(Icons.close, color: Colors.white, size: 28),
                 onPressed: () => Navigator.of(context).maybePop(),
               ),

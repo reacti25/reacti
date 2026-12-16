@@ -28,6 +28,7 @@ class _FakeSendMessageApi implements SendMessageApi {
     ProgressCallback? onSendProgress,
     int? replyToId,
     bool oneTime = false,
+    int? mediaOffsetMs,
   }) async => _response;
 }
 

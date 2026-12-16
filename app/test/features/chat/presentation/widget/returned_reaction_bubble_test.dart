@@ -143,6 +143,15 @@ void main() {
 
     await tester.tap(find.byKey(const Key('reaction-original')));
     expect(taps, 1);
+
+    // And through a screen reader.
+    final semantics = tester.ensureSemantics();
+    await tester.pump();
+    tester.semantics.tap(
+      find.semantics.byLabel('Your photo this reaction answers'),
+    );
+    expect(taps, 2);
+    semantics.dispose();
   });
 
   testWidgets('my own reaction is titled "Your reaction" and carries the '
@@ -160,5 +169,75 @@ void main() {
 
     expect(find.text('Your reaction'), findsOneWidget);
     expect(find.byKey(const Key('watched-dot')), findsOneWidget);
+  });
+
+  testWidgets('"Watch together" shows only when there is a pair to open, and '
+      'opens it', (tester) async {
+    await pumpInApp(
+      tester,
+      const ReturnedReactionBubble(
+        name: 'Maya',
+        subtitle: '18:41',
+        video: clip,
+      ),
+    );
+    expect(find.byKey(const Key('reaction-watch-together')), findsNothing);
+
+    var opened = 0;
+    await pumpInApp(
+      tester,
+      ReturnedReactionBubble(
+        name: 'Maya',
+        subtitle: '18:41',
+        video: clip,
+        onWatchTogether: () => opened++,
+      ),
+    );
+    expect(find.text('Watch together'), findsOneWidget);
+
+    // The bubble is taller than the test viewport: bring the button in.
+    await tester.ensureVisible(
+      find.byKey(const Key('reaction-watch-together')),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('reaction-watch-together')));
+    expect(opened, 1);
+  });
+
+  testWidgets('with "Watch together" the three actions share one line: it is '
+      'the pill, and Replay steps back to a round button that still works', (
+    tester,
+  ) async {
+    var replays = 0;
+    await pumpInApp(
+      tester,
+      SingleChildScrollView(
+        child: ReturnedReactionBubble(
+          outgoing: true,
+          name: null,
+          subtitle: '18:41',
+          video: clip,
+          onReplay: () => replays++,
+          onFullScreen: () {},
+          onWatchTogether: () {},
+        ),
+      ),
+    );
+    final together = find.byKey(const Key('reaction-watch-together'));
+    final replay = find.byKey(const Key('reaction-replay'));
+    final fullScreen = find.byKey(const Key('reaction-full-screen'));
+
+    expect(find.text('Replay'), findsNothing);
+    expect(find.byTooltip('Replay'), findsOneWidget);
+    expect(tester.getCenter(replay).dy, tester.getCenter(together).dy);
+    expect(tester.getCenter(fullScreen).dy, tester.getCenter(together).dy);
+    expect(
+      tester.getCenter(together).dx,
+      lessThan(tester.getCenter(replay).dx),
+    );
+
+    await tester.ensureVisible(replay);
+    await tester.tap(replay);
+    expect(replays, 1);
   });
 }

@@ -267,7 +267,7 @@ class AdminGroupChatService
         // Push the message live to other members; broadcast failure is
         // logged but must not fail the request (the message is saved).
         try {
-            broadcast(new GroupMessageSendEvent($message))->toOthers();
+            GroupMessageSendEvent::sendToMembers($message);
             Log::info('Message broadcasted successfully', ['message_id' => $message->id]);
         } catch (\Exception $e) {
             Log::error('Broadcasting failed: '.$e->getMessage());
