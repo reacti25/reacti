@@ -34,8 +34,9 @@ To confirm before publishing:
       Proposed: show `reacti.ai25@gmail.com` there too. Waits for Achia's yes.
 - [ ] Watch together and the shared clip are turned on for everyone only after
       this text is live (plan decision 6).
-- [ ] Section 3, "The people who run Reacti": Achia confirms it is true, and
-      that nobody else has access to the servers.
+- [x] Section 3 does not say that we can reach what is on our servers (removed
+      by Achia, 2026-12-16). So it must not say "nobody else" either: that
+      would be untrue.
 - [ ] Section 8, one-time media: the 24 hours and 14 days depend on the hourly
       clean-up (`chat:prune-one-time`) running on the production server.
       Confirm that before publishing there.
@@ -91,15 +92,13 @@ we keep it, and what you can do about it.
   videos and reactions.
 - **People outside the chat** see it only if someone in the chat shares it with
   them (see the next section).
-- **The people who run Reacti.** Messages are not end-to-end encrypted, so we
-  are technically able to see what is on our servers. We look only when we have
-  to: to check a report, to fix a problem, or when the law requires it.
 - **The companies that help us** (section 7) handle only what they need for
   their part.
 - **People who work with us on Reacti** may see totals, such as how many
   reactions were sent in a week. Totals do not show who you are or what you
   sent.
-- **Nobody else.** We do not sell or give your information to advertisers.
+- **Advertisers** get nothing. We do not sell your information or give it to
+  them.
 
 ## 4. Sharing and Watch together
 
