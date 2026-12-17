@@ -14,14 +14,15 @@ use Illuminate\Support\Str;
 return new class extends Migration
 {
     /**
-     * Replace the text of the privacy page. A server without that page (a
-     * fresh database) is left as it is.
+     * Replace the text of the privacy page, or add the page on a server that
+     * has none (staging had none, so its privacy page was empty).
      */
     public function up(): void
     {
         $markdown = file_get_contents(database_path('content/privacy-policy-2026-12.md'));
 
-        DB::table('dynamic_pages')->where('page_slug', 'privacy-policy')->update([
+        DB::table('dynamic_pages')->updateOrInsert(['page_slug' => 'privacy-policy'], [
+            'page_title' => 'Privacy Policy',
             'page_content' => (string) Str::markdown($markdown),
             'updated_at' => now(),
         ]);

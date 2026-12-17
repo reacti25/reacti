@@ -32,12 +32,14 @@ class DynamicPageControllerTest extends TestCase
      *
      * The admin views extend the `backend.app` Blade layout, which calls
      * `@vite`; `withoutVite()` stops that directive from failing when no
-     * asset manifest has been built in the test environment.
+     * asset manifest has been built in the test environment. The pages table
+     * starts empty: a migration adds the privacy policy page.
      */
     protected function setUp(): void
     {
         parent::setUp();
         $this->withoutVite();
+        DynamicPage::query()->delete();
     }
 
     /**
