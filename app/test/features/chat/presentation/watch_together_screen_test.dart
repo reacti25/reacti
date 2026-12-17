@@ -131,6 +131,13 @@ class _EndingVideoPlatform extends _SizedVideoPlatform {
   /// Every position a player was moved to, in order.
   final List<Duration> seeks = [];
 
+  /// Whether the last thing the players were told was to play.
+  bool playing = false;
+
+  /// While set, a player's move takes until this completes, as on a slow
+  /// phone.
+  Completer<void>? slowSeek;
+
   /// Tells the players their video has ended.
   void end() => _events.add(VideoEvent(eventType: VideoEventType.completed));
 
@@ -141,11 +148,19 @@ class _EndingVideoPlatform extends _SizedVideoPlatform {
   }
 
   @override
-  Future<void> play(int playerId) async => plays++;
+  Future<void> play(int playerId) async {
+    plays++;
+    playing = true;
+  }
 
   @override
-  Future<void> seekTo(int playerId, Duration position) async =>
-      seeks.add(position);
+  Future<void> pause(int playerId) async => playing = false;
+
+  @override
+  Future<void> seekTo(int playerId, Duration position) async {
+    seeks.add(position);
+    await slowSeek?.future;
+  }
 }
 
 const _media = 'https://example.invalid/uploads/chat/video.mp4';
@@ -340,6 +355,33 @@ void main() {
       expect(platform.seeks.last, Duration.zero);
       expect(platform.plays, greaterThan(playsBefore));
       expect(find.byKey(const Key('watch-together-paused')), findsNothing);
+
+      await _close(tester);
+    });
+
+    testWidgets('a tap while the pair is starting over still pauses it', (
+      tester,
+    ) async {
+      final platform = _EndingVideoPlatform();
+      VideoPlayerPlatform.instance = platform;
+      await _open(tester, _pairFor()!);
+
+      platform.end();
+      await tester.pump();
+      platform.seeks.clear();
+      final slowSeek = platform.slowSeek = Completer<void>();
+      // The screen sees the end and begins to move both players back.
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(platform.seeks, isNotEmpty);
+
+      await tester.tap(find.byKey(const Key('watch-together-pair')));
+      await tester.pump();
+      slowSeek.complete();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.byKey(const Key('watch-together-paused')), findsOneWidget);
+      expect(platform.playing, isFalse);
 
       await _close(tester);
     });
