@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-17T13:07:36Z",
+  "generatedAt": "2026-12-17T13:10:50Z",
   "runs": [
     {
-      "id": 50060033201,
+      "id": 50060635195,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "c37e7bbd561c088e2bcba899445033eb191a76df",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-17T13:07:29Z",
-      "updatedAt": "2026-12-17T13:07:32Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50060033201",
+      "createdAt": "2026-12-17T13:10:43Z",
+      "updatedAt": "2026-12-17T13:10:46Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50060635195",
       "durationSec": 3
+    },
+    {
+      "id": 50060063730,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "49210b1c1b6ca513bdb8ca764fdc7b5c7aa3940d",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-17T13:07:39Z",
+      "updatedAt": "2026-12-17T13:08:00Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50060063730",
+      "durationSec": 21
+    },
+    {
+      "id": 50060033201,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "c37e7bbd561c088e2bcba899445033eb191a76df",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-17T13:07:29Z",
+      "updatedAt": "2026-12-17T13:07:40Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50060033201",
+      "durationSec": 11
     },
     {
       "id": 50058967355,
@@ -134,15 +160,15 @@
     {
       "id": 50054890264,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "fix/privacy-page-when-missing",
       "headSha": "508c3f6c6956c0d975a35456db30814acbdc4d47",
       "displayTitle": "fix(privacy): add the privacy page on a server that has none",
       "createdAt": "2026-12-17T12:39:29Z",
-      "updatedAt": "2026-12-17T12:56:18Z",
+      "updatedAt": "2026-12-17T13:10:41Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50054890264",
-      "durationSec": 1009
+      "durationSec": 1872
     },
     {
       "id": 50054890249,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-17T10:28:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50031371085",
       "durationSec": 92
-    },
-    {
-      "id": 50031371059,
-      "name": "Backwards Compatibility",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "83b3236993e74f1a7dce77130fc164d36b5fd188",
-      "displayTitle": "feat(privacy): the new privacy policy, put on its page by the server …",
-      "createdAt": "2026-12-17T10:26:44Z",
-      "updatedAt": "2026-12-17T10:27:02Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50031371059",
-      "durationSec": 18
-    },
-    {
-      "id": 50031370978,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "83b3236993e74f1a7dce77130fc164d36b5fd188",
-      "displayTitle": "feat(privacy): the new privacy policy, put on its page by the server …",
-      "createdAt": "2026-12-17T10:26:44Z",
-      "updatedAt": "2026-12-17T10:52:06Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50031370978",
-      "durationSec": 1522
     }
   ]
 }
