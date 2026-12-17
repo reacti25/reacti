@@ -38,11 +38,13 @@ granter=$!
   for _ in $(seq 1 1200); do
     activities=$(adb shell dumpsys activity activities 2> /dev/null)
     grep -q GrantPermissionsActivity <<< "$activities" && touch "$marks/permission_prompt"
-    if grep -qi photopicker <<< "$activities"; then
+    # Again for as long as the picker is in front: a slow emulator can miss a
+    # press, and the test then waited for the picker until it timed out.
+    if grep -qi 'ResumedActivity.*photopicker' <<< "$activities"; then
       touch "$marks/picker_opened"
       sleep 3 # let it settle, as a person would
       adb shell input keyevent KEYCODE_BACK
-      exit 0
+      sleep 3 # let it close, so no press lands on the app
     fi
     sleep 1
   done
