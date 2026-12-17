@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-17T10:43:38Z",
+  "generatedAt": "2026-12-17T10:52:19Z",
   "runs": [
     {
-      "id": 50034335037,
+      "id": 50035860017,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "83b3236993e74f1a7dce77130fc164d36b5fd188",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-17T10:52:08Z",
+      "updatedAt": "2026-12-17T10:52:15Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50035860017",
+      "durationSec": 7
+    },
+    {
+      "id": 50034389215,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "4e5ba6e0ffde48e2c645f6dc56f79327a79a6746",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-17T10:43:41Z",
+      "updatedAt": "2026-12-17T10:44:11Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50034389215",
+      "durationSec": 30
+    },
+    {
+      "id": 50034335037,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "83b3236993e74f1a7dce77130fc164d36b5fd188",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-17T10:43:23Z",
-      "updatedAt": "2026-12-17T10:43:26Z",
+      "updatedAt": "2026-12-17T10:43:43Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50034335037",
-      "durationSec": 3
+      "durationSec": 20
     },
     {
       "id": 50033983843,
@@ -173,15 +199,15 @@
     {
       "id": 50033546462,
       "name": "Flutter CI",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "fix/privacy-page-when-missing",
       "headSha": "67cdf76ed5ca36e67cd797b793b041745eda1efa",
       "displayTitle": "fix(privacy): add the privacy page on a server that has none",
       "createdAt": "2026-12-17T10:38:55Z",
-      "updatedAt": "2026-12-17T10:38:55Z",
+      "updatedAt": "2026-12-17T10:51:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50033546462",
-      "durationSec": 0
+      "durationSec": 762
     },
     {
       "id": 50033546241,
@@ -355,15 +381,15 @@
     {
       "id": 50031370978,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "83b3236993e74f1a7dce77130fc164d36b5fd188",
       "displayTitle": "feat(privacy): the new privacy policy, put on its page by the server …",
       "createdAt": "2026-12-17T10:26:44Z",
-      "updatedAt": "2026-12-17T10:39:07Z",
+      "updatedAt": "2026-12-17T10:52:06Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50031370978",
-      "durationSec": 743
+      "durationSec": 1522
     },
     {
       "id": 50025433036,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-16T21:42:48Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/49912033832",
       "durationSec": 28
-    },
-    {
-      "id": 49911991299,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-16T21:42:07Z",
-      "updatedAt": "2026-12-16T21:42:21Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49911991299",
-      "durationSec": 14
-    },
-    {
-      "id": 49911373551,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-16T21:39:01Z",
-      "updatedAt": "2026-12-16T21:40:47Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/49911373551",
-      "durationSec": 106
     }
   ]
 }
