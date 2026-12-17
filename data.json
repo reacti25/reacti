@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-17T20:30:40Z",
+  "generatedAt": "2026-12-17T20:31:27Z",
   "runs": [
     {
-      "id": 50150714956,
+      "id": 50150890397,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "6a66638e1c509115810f692d9369d2e79b377514",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-17T20:31:21Z",
+      "updatedAt": "2026-12-17T20:31:23Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50150890397",
+      "durationSec": 2
+    },
+    {
+      "id": 50150765354,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "67de2c7b544019a48517cf6c5d305e8906279940",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-17T20:30:44Z",
+      "updatedAt": "2026-12-17T20:31:09Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50150765354",
+      "durationSec": 25
+    },
+    {
+      "id": 50150714956,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "6a66638e1c509115810f692d9369d2e79b377514",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-17T20:30:30Z",
-      "updatedAt": "2026-12-17T20:30:36Z",
+      "updatedAt": "2026-12-17T20:30:45Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50150714956",
-      "durationSec": 6
+      "durationSec": 15
     },
     {
       "id": 50150625400,
@@ -108,15 +134,15 @@
     {
       "id": 50150487350,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "main",
       "headSha": "201dd2f52bb1775352218fe78dde2a225e1d4bb2",
       "displayTitle": "Merge pull request #656 from reacti25/develop",
       "createdAt": "2026-12-17T20:29:20Z",
-      "updatedAt": "2026-12-17T20:29:46Z",
+      "updatedAt": "2026-12-17T20:31:18Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50150487350",
-      "durationSec": 26
+      "durationSec": 118
     },
     {
       "id": 50150260103,
@@ -753,32 +779,6 @@
       "createdAt": "2026-12-17T16:46:17Z",
       "updatedAt": "2026-12-17T16:48:06Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50105138215",
-      "durationSec": 109
-    },
-    {
-      "id": 50103198527,
-      "name": "Staging Chat Prune",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "c37e7bbd561c088e2bcba899445033eb191a76df",
-      "displayTitle": "Staging Chat Prune",
-      "createdAt": "2026-12-17T16:37:07Z",
-      "updatedAt": "2026-12-17T16:37:22Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50103198527",
-      "durationSec": 15
-    },
-    {
-      "id": 50101061950,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "c37e7bbd561c088e2bcba899445033eb191a76df",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-17T16:27:20Z",
-      "updatedAt": "2026-12-17T16:29:09Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50101061950",
       "durationSec": 109
     }
   ]
