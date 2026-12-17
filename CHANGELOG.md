@@ -4,6 +4,20 @@ All notable user-facing and operational changes to Reacti (app + backend),
 newest first. Versions follow the app's `pubspec.yaml` marketing version.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.11.1] - Prepared 2026-12-16
+
+**Theme: Watch together.** Build **1.11.1+28**. It takes the place of 1.11.0
+on the App Store, which was uploaded but never sent to Apple for review: the
+release waits for Watch together. Android testers had 1.11.0 first.
+
+"Watch together" is switched on from PostHog, not in the build, once the new
+privacy policy is live and the server part of 1.11.0 (which keeps the timing
+of the two videos) is deployed.
+
+### Fixed
+- Watch together: a tap to pause just as the pair starts over now pauses it.
+  Before, the restart undid the tap.
+
 ## [1.11.0] - Prepared 2026-12-15
 
 **Theme: a calmer way around the app, and a more private App Lock.**
