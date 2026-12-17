@@ -55,6 +55,37 @@ class PrivacyTest extends TestCase
         $resp->assertJsonPath('data', null);
     }
 
+    /**
+     * The December 2026 migration replaces the old text, and both the app's
+     * endpoint and the web page show the new one, formatted.
+     */
+    #[Test]
+    public function the_december_2026_policy_replaces_the_old_text(): void
+    {
+        DynamicPage::create([
+            'page_slug' => 'privacy-policy',
+            'page_title' => 'Privacy Policy',
+            'page_content' => '<p>the old text</p>',
+        ]);
+        DynamicPage::create([
+            'page_slug' => 'another-page',
+            'page_title' => 'Another page',
+            'page_content' => '<p>untouched</p>',
+        ]);
+
+        (require database_path('migrations/2026_12_16_000000_publish_privacy_policy_2026_12.php'))->up();
+
+        $this->get('/privacy-policy')->assertOk()
+            ->assertDontSee('the old text')
+            ->assertSee('<h2>3. Who can see what</h2>', false)
+            ->assertSee('<strong>Watch together</strong>', false)
+            ->assertDontSee('**');
+        $this->actingAs(User::factory()->create(), 'api')->getJson('/api/privacy-policy')
+            ->assertJsonPath('data.page_title', 'Privacy Policy')
+            ->assertSee('Watch together');
+        $this->assertSame('<p>untouched</p>', DynamicPage::where('page_slug', 'another-page')->value('page_content'));
+    }
+
     /** No auth → 401. The endpoint sits behind auth:api in the routes file. */
     #[Test]
     public function privacy_policy_requires_auth(): void
