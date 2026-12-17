@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-17T12:40:51Z",
+  "generatedAt": "2026-12-17T12:41:27Z",
   "runs": [
     {
-      "id": 50055045034,
+      "id": 50055221805,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "c37e7bbd561c088e2bcba899445033eb191a76df",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-17T12:41:18Z",
+      "updatedAt": "2026-12-17T12:41:21Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50055221805",
+      "durationSec": 3
+    },
+    {
+      "id": 50055145907,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "a939ce7284bef286663756e6f40687927df77967",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-17T12:40:53Z",
+      "updatedAt": "2026-12-17T12:41:20Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50055145907",
+      "durationSec": 27
+    },
+    {
+      "id": 50055045034,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "c37e7bbd561c088e2bcba899445033eb191a76df",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-17T12:40:20Z",
-      "updatedAt": "2026-12-17T12:40:43Z",
+      "updatedAt": "2026-12-17T12:40:56Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50055045034",
-      "durationSec": 23
+      "durationSec": 36
     },
     {
       "id": 50054892912,
@@ -43,15 +69,15 @@
     {
       "id": 50054890311,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "fix/privacy-page-when-missing",
       "headSha": "508c3f6c6956c0d975a35456db30814acbdc4d47",
       "displayTitle": "fix(privacy): add the privacy page on a server that has none",
       "createdAt": "2026-12-17T12:39:29Z",
-      "updatedAt": "2026-12-17T12:39:41Z",
+      "updatedAt": "2026-12-17T12:41:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50054890311",
-      "durationSec": 12
+      "durationSec": 107
     },
     {
       "id": 50054890264,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-17T09:06:27Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50016814089",
       "durationSec": 21
-    },
-    {
-      "id": 50015867436,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "cancelled",
-      "headBranch": "develop",
-      "headSha": "9f264857c6394c8fe3754aea3c9ecaa0e31d265b",
-      "displayTitle": "Testing lab",
-      "createdAt": "2026-12-17T09:00:48Z",
-      "updatedAt": "2026-12-17T10:31:02Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50015867436",
-      "durationSec": 5414
-    },
-    {
-      "id": 50013326608,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "66a9bf27233cdf7e36520d5123c5b68d249d3f46",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-17T08:45:48Z",
-      "updatedAt": "2026-12-17T08:46:29Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50013326608",
-      "durationSec": 41
     }
   ]
 }
