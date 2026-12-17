@@ -320,6 +320,7 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     );
     if (media != null) _mediaAspect = media.value.aspectRatio;
     await media?.setVolume(_mediaVolume);
+    _playing = true;
     await _restart();
   }
 
@@ -332,7 +333,8 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     await _load();
   }
 
-  /// Plays the pair from its first moment.
+  /// Plays the pair from its first moment, unless it is paused while the
+  /// players are still on their way there.
   Future<void> _restart() async {
     final timeline = _timeline;
     if (timeline == null) return;
@@ -340,23 +342,26 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     await _media?.seekTo(timeline.mediaAt(Duration.zero));
     if (!mounted) return;
     _progress.value = 0;
-    await _play();
+    if (_playing) await _play();
   }
 
+  /// Plays both halves. [_playing] changes before the players are told, here
+  /// and in [_pause]: the last tap decides, and nothing still under way can
+  /// undo it.
   Future<void> _play() async {
-    final media = _media;
-    await Future.wait([_reaction.play(), if (media != null) media.play()]);
-    if (!mounted) return;
     setState(() => _playing = true);
     _sync ??= Timer.periodic(_syncEvery, (_) => _compare());
+    final media = _media;
+    await Future.wait([_reaction.play(), if (media != null) media.play()]);
   }
 
+  /// Pauses both halves.
   Future<void> _pause() async {
+    setState(() => _playing = false);
     _sync?.cancel();
     _sync = null;
     final media = _media;
     await Future.wait([_reaction.pause(), if (media != null) media.pause()]);
-    if (mounted) setState(() => _playing = false);
   }
 
   /// A tap on the pair: pause, or carry on.
