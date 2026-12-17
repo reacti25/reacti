@@ -15,7 +15,7 @@ the invite check, who can see what, and finding the face in a reaction
 
 How it goes live (staging first, golden rule 5):
 
-1. A server migration (`2026_12_16_000000_publish_privacy_policy_2026_12`) puts
+1. A server migration (`2026_12_17_000000_publish_privacy_policy_2026_12`) puts
    the text on the page. Merging into develop puts it on the **staging** page,
    where Achia reads it.
 2. Only after Achia's second yes, the production server deploy puts it on the

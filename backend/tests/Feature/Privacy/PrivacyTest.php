@@ -18,6 +18,13 @@ class PrivacyTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Start with no pages: a migration adds the privacy policy page. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DynamicPage::query()->delete();
+    }
+
     /**
      * Happy path: a `privacy-policy` row is seeded in `dynamic_pages`,
      * the endpoint returns it inside the standard envelope. We assert
@@ -73,7 +80,7 @@ class PrivacyTest extends TestCase
             'page_content' => '<p>untouched</p>',
         ]);
 
-        (require database_path('migrations/2026_12_16_000000_publish_privacy_policy_2026_12.php'))->up();
+        (require database_path('migrations/2026_12_17_000000_publish_privacy_policy_2026_12.php'))->up();
 
         $this->get('/privacy-policy')->assertOk()
             ->assertDontSee('the old text')
@@ -84,6 +91,16 @@ class PrivacyTest extends TestCase
             ->assertJsonPath('data.page_title', 'Privacy Policy')
             ->assertSee('Watch together');
         $this->assertSame('<p>untouched</p>', DynamicPage::where('page_slug', 'another-page')->value('page_content'));
+    }
+
+    /** A server that has no privacy page yet (staging) gets one. */
+    #[Test]
+    public function the_december_2026_policy_adds_the_page_when_there_is_none(): void
+    {
+        (require database_path('migrations/2026_12_17_000000_publish_privacy_policy_2026_12.php'))->up();
+
+        $this->get('/privacy-policy')->assertOk()->assertSee('<h2>3. Who can see what</h2>', false);
+        $this->assertDatabaseCount('dynamic_pages', 1);
     }
 
     /** No auth → 401. The endpoint sits behind auth:api in the routes file. */

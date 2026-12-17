@@ -20,6 +20,13 @@ class AdminDefaultsAndPagesTest extends TestCase
 {
     use RefreshDatabase;
 
+    /** Start with no pages: a migration adds the privacy policy page. */
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DynamicPage::query()->delete();
+    }
+
     #[Test]
     public function admin_page_list_loads_when_content_has_multibyte_characters(): void
     {
