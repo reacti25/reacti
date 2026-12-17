@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-17T19:22:02Z",
+  "generatedAt": "2026-12-17T19:39:21Z",
   "runs": [
     {
-      "id": 50137088730,
+      "id": 50140594755,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "6a66638e1c509115810f692d9369d2e79b377514",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-17T19:21:31Z",
-      "updatedAt": "2026-12-17T19:21:54Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50137088730",
+      "createdAt": "2026-12-17T19:39:05Z",
+      "updatedAt": "2026-12-17T19:39:13Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50140594755",
+      "durationSec": 8
+    },
+    {
+      "id": 50137201907,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "463fcedb0fb2f067f23f58654dd9cd7482932c44",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-17T19:22:05Z",
+      "updatedAt": "2026-12-17T19:22:28Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50137201907",
       "durationSec": 23
+    },
+    {
+      "id": 50137088730,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "6a66638e1c509115810f692d9369d2e79b377514",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-17T19:21:31Z",
+      "updatedAt": "2026-12-17T19:22:06Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50137088730",
+      "durationSec": 35
     },
     {
       "id": 50135401999,
@@ -199,15 +225,15 @@
     {
       "id": 50134802151,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "6a66638e1c509115810f692d9369d2e79b377514",
       "displayTitle": "Merge pull request #655 from reacti25/chore/sync-main-1.11.1",
       "createdAt": "2026-12-17T19:10:14Z",
-      "updatedAt": "2026-12-17T19:10:22Z",
+      "updatedAt": "2026-12-17T19:39:02Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50134802151",
-      "durationSec": 8
+      "durationSec": 1728
     },
     {
       "id": 50134801961,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-17T13:13:20Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50060977140",
       "durationSec": 49
-    },
-    {
-      "id": 50060977087,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/privacy-page-when-missing",
-      "headSha": "01ecc873778d15e0599b01df8a2f15d6c5252567",
-      "displayTitle": "fix(privacy): add the privacy page on a server that has none",
-      "createdAt": "2026-12-17T13:12:31Z",
-      "updatedAt": "2026-12-17T13:12:43Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50060977087",
-      "durationSec": 12
-    },
-    {
-      "id": 50060976924,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/privacy-page-when-missing",
-      "headSha": "01ecc873778d15e0599b01df8a2f15d6c5252567",
-      "displayTitle": "fix(privacy): add the privacy page on a server that has none",
-      "createdAt": "2026-12-17T13:12:31Z",
-      "updatedAt": "2026-12-17T13:12:56Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50060976924",
-      "durationSec": 25
     }
   ]
 }
