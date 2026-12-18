@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:share_plus/share_plus.dart';
 
@@ -23,7 +24,9 @@ import 'watch_together_screen.dart';
 ///
 /// A clip that goes out through the phone's list carries "Made with Reacti"
 /// and the sharer's invite link, unless they switch that off; the choice is
-/// remembered. Nothing is added when it stays inside Reacti or is saved.
+/// remembered. The line is copied as well, because some apps (WhatsApp on
+/// iPhone) take the video and leave the words out. Nothing is added when it
+/// stays inside Reacti or is saved.
 class ClipShareSheet extends StatefulWidget {
   /// Creates the sheet for [pair], laid out and timed by [recipe].
   const ClipShareSheet({super.key, required this.pair, required this.recipe});
@@ -197,12 +200,18 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
     final path = _path;
     if (path == null) return;
     final box = context.findRenderObject() as RenderBox?;
+    final inviteLine =
+        _inviteOn ? '$_madeWith\n${_inviteLink ?? 'https://reacti.io'}' : null;
+    // WhatsApp and Instagram on iPhone accept one thing from the share list:
+    // given a video and words, they keep the video and drop the words. So the
+    // line is copied too, ready to paste under the clip. Not waited for and
+    // its failure ignored: sharing must not hang on the clipboard.
+    if (inviteLine != null) {
+      Clipboard.setData(ClipboardData(text: inviteLine)).ignore();
+    }
     final result = await Share.shareXFiles(
       [XFile(path, mimeType: 'video/mp4')],
-      text:
-          _inviteOn
-              ? '$_madeWith\n${_inviteLink ?? 'https://reacti.io'}'
-              : null,
+      text: inviteLine,
       // The iPad anchors its share list to a place on screen.
       sharePositionOrigin:
           box == null ? null : box.localToGlobal(Offset.zero) & box.size,
@@ -226,6 +235,7 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
     }
   }
 
+  /// Turns the invite line on or off and remembers the choice.
   void _setInviteOn(bool on) {
     setState(() => _inviteOn = on);
     appData.write(kKeyClipInviteLink, on);
@@ -366,7 +376,7 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
               ),
             ),
             subtitle: Text(
-              'Friends who join from it are connected to you',
+              'It is copied too. Paste it if the app leaves it out.',
               style: TextStyle(fontSize: 12.sp, color: colors.textSecondary),
             ),
           ),
