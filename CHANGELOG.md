@@ -4,6 +4,17 @@ All notable user-facing and operational changes to Reacti (app + backend),
 newest first. Versions follow the app's `pubspec.yaml` marketing version.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.11.2] - Prepared 2026-12-19
+
+**Theme: the invite link reaches WhatsApp.** Build **1.11.2+29**, the code
+of staging TestFlight build **1253**, confirmed by Achia on 2026-12-19.
+App only: the server is unchanged, so no server deploy is needed.
+
+### Fixed
+- Share on Watch together: with "Add my invite link" on, the line is also
+  copied, ready to paste. WhatsApp and Instagram on iPhone keep the video and
+  drop any words sent with it, so the link never arrived (#657).
+
 ## [1.11.1] - Prepared 2026-12-16
 
 **Theme: Watch together.** Build **1.11.1+28**. It takes the place of 1.11.0
