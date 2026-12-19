@@ -1,6 +1,32 @@
 {
-  "generatedAt": "2026-12-19T21:10:34Z",
+  "generatedAt": "2026-12-19T21:12:09Z",
   "runs": [
+    {
+      "id": 50540273796,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "e9fb872eb7424a8a592fc1b6c8012e73c234e14d",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-19T21:11:44Z",
+      "updatedAt": "2026-12-19T21:12:02Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50540273796",
+      "durationSec": 18
+    },
+    {
+      "id": 50540157850,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "e25bae6e08d5c7cfb0c11f991e8d9b0a18e8f103",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-19T21:10:36Z",
+      "updatedAt": "2026-12-19T21:11:20Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50540157850",
+      "durationSec": 44
+    },
     {
       "id": 50540123075,
       "name": "iOS Staging to TestFlight",
@@ -56,15 +82,15 @@
     {
       "id": 50540104849,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "e9fb872eb7424a8a592fc1b6c8012e73c234e14d",
       "displayTitle": "feat(chat): calmer chat, a reaction is one photo-shaped message (#659)",
       "createdAt": "2026-12-19T21:10:08Z",
-      "updatedAt": "2026-12-19T21:10:27Z",
+      "updatedAt": "2026-12-19T21:10:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50540104849",
-      "durationSec": 19
+      "durationSec": 29
     },
     {
       "id": 50540104822,
@@ -75,22 +101,22 @@
       "headSha": "e9fb872eb7424a8a592fc1b6c8012e73c234e14d",
       "displayTitle": "feat(chat): calmer chat, a reaction is one photo-shaped message (#659)",
       "createdAt": "2026-12-19T21:10:08Z",
-      "updatedAt": "2026-12-19T21:10:27Z",
+      "updatedAt": "2026-12-19T21:10:41Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50540104822",
-      "durationSec": 19
+      "durationSec": 33
     },
     {
       "id": 50540104816,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "e9fb872eb7424a8a592fc1b6c8012e73c234e14d",
       "displayTitle": "feat(chat): calmer chat, a reaction is one photo-shaped message (#659)",
       "createdAt": "2026-12-19T21:10:08Z",
-      "updatedAt": "2026-12-19T21:10:22Z",
+      "updatedAt": "2026-12-19T21:11:42Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50540104816",
-      "durationSec": 14
+      "durationSec": 94
     },
     {
       "id": 50531454184,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-18T23:24:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50409907191",
       "durationSec": 16
-    },
-    {
-      "id": 50409907182,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "737f0db493eb3687dbac1482a70b36f933c9aae4",
-      "displayTitle": "fix(chat): the invite line of a shared clip is also copied, ready to …",
-      "createdAt": "2026-12-18T23:24:00Z",
-      "updatedAt": "2026-12-19T00:48:04Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50409907182",
-      "durationSec": 5044
-    },
-    {
-      "id": 50409907177,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "develop",
-      "headSha": "737f0db493eb3687dbac1482a70b36f933c9aae4",
-      "displayTitle": "fix(chat): the invite line of a shared clip is also copied, ready to …",
-      "createdAt": "2026-12-18T23:24:00Z",
-      "updatedAt": "2026-12-18T23:25:46Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50409907177",
-      "durationSec": 106
     }
   ]
 }
