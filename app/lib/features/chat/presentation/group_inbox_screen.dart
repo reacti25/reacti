@@ -578,9 +578,9 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     );
   }
 
-  /// Puts WhatsApp's "N unread messages" line above the message at [index]
-  /// when it is where the unread part started (the list is newest-first and
-  /// drawn bottom-up, so "above" comes first in the column).
+  /// Message [index] with its emoji chips, after finding (once, on open)
+  /// where the unread part starts; [_unreadLine] then draws WhatsApp's
+  /// "N unread messages" line above that message, under its day pill.
   Widget _withUnreadLine(int index, Widget item) {
     if (_markUnreadStartOnce && !_unreadStartPlaced) {
       _unreadStartPlaced = true;
@@ -591,14 +591,16 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
         idOf: (m) => m.id,
       );
     }
-    item = _withEmojiChips(index, item);
-    final id = index < cList.length ? cList[index].id : null;
-    if (id == null || id != _firstUnreadId) return item;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [UnreadDivider(count: widget.unreadOnOpen), item],
-    );
+    return _withEmojiChips(index, item);
   }
+
+  /// The "N unread messages" line for the message with [id], or null when
+  /// the unread part does not start there.
+  Widget? _unreadLine(int? id) =>
+      id != null && id == _firstUnreadId
+          ? UnreadDivider(count: widget.unreadOnOpen)
+          : null;
+
 
   /// Toggles [_showScrollToBottom] and triggers older-page loading.
   void _scrollListener() {
@@ -1489,6 +1491,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                                         index + 1 < rows.length
                                             ? rows[index + 1].message.sentAtUtc
                                             : null,
+                                    under: _unreadLine(data.id),
                                   );
                                   if (row.reactions.isEmpty &&
                                       !reactionsLocked) {

@@ -70,18 +70,27 @@ String? dayPillLabel({
 }
 
 /// [bubble] with a [DayPill] above it when it is the first message of its
-/// day (see [dayPillLabel]); otherwise [bubble] itself, untouched.
+/// day (see [dayPillLabel]), and [under] (the "N unread messages" line)
+/// between the pill and the bubble; otherwise [bubble] itself, untouched.
+///
+/// The unread line goes under the day's name, as in WhatsApp: "Today" names
+/// the day, then the line marks where the unread part of it starts.
 Widget withDayPill(
   Widget bubble, {
   required DateTime? current,
   required DateTime? older,
+  Widget? under,
 }) {
   final label = dayPillLabel(current: current, older: older);
-  if (label == null) return bubble;
+  if (label == null && under == null) return bubble;
   return Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [Center(child: DayPill(label: label)), bubble],
+    children: [
+      if (label != null) Center(child: DayPill(label: label)),
+      if (under != null) under,
+      bubble,
+    ],
   );
 }
 

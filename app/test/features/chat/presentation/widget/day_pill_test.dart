@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/presentation/widget/day_pill.dart';
+import 'package:reacti_app/features/chat/presentation/widget/unread_divider.dart';
 
 import '../../../../support/widget_harness.dart';
 
@@ -140,6 +141,44 @@ void main() {
 
       expect(find.byKey(const Key('day-pill')), findsNothing);
       expect(find.text('hello'), findsOneWidget);
+    });
+
+    testWidgets('puts the unread line under the day pill, above the message', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        withDayPill(
+          bubble,
+          current: DateTime.now(),
+          older: null,
+          under: const UnreadDivider(count: 1),
+        ),
+      );
+
+      final pill = tester.getTopLeft(find.byKey(const Key('day-pill'))).dy;
+      final line = tester.getTopLeft(find.byKey(const Key('unread-divider')));
+      final message = tester.getTopLeft(find.text('hello')).dy;
+      expect(pill, lessThan(line.dy));
+      expect(line.dy, lessThan(message));
+    });
+
+    testWidgets('an unread line alone still sits above its message', (
+      tester,
+    ) async {
+      final sent = DateTime.now();
+      await pumpInApp(
+        tester,
+        withDayPill(
+          bubble,
+          current: sent,
+          older: sent,
+          under: const UnreadDivider(count: 2),
+        ),
+      );
+
+      expect(find.byKey(const Key('day-pill')), findsNothing);
+      expect(find.text('2 unread messages'), findsOneWidget);
     });
   });
 }
