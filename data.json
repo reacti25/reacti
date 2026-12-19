@@ -1,31 +1,57 @@
 {
-  "generatedAt": "2026-12-19T18:29:51Z",
+  "generatedAt": "2026-12-19T18:56:03Z",
   "runs": [
     {
-      "id": 50523806192,
+      "id": 50526502804,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "737f0db493eb3687dbac1482a70b36f933c9aae4",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-19T18:55:34Z",
+      "updatedAt": "2026-12-19T18:55:56Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50526502804",
+      "durationSec": 22
+    },
+    {
+      "id": 50523830701,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "e0f6b8ca69495096978fc955f575081b0899a9bc",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-19T18:29:54Z",
+      "updatedAt": "2026-12-19T18:30:24Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50523830701",
+      "durationSec": 30
+    },
+    {
+      "id": 50523806192,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "737f0db493eb3687dbac1482a70b36f933c9aae4",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-19T18:29:39Z",
-      "updatedAt": "2026-12-19T18:29:45Z",
+      "updatedAt": "2026-12-19T18:29:56Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50523806192",
-      "durationSec": 6
+      "durationSec": 17
     },
     {
       "id": 50523722182,
       "name": "Staging Chat Prune",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "737f0db493eb3687dbac1482a70b36f933c9aae4",
       "displayTitle": "Staging Chat Prune",
       "createdAt": "2026-12-19T18:28:48Z",
-      "updatedAt": "2026-12-19T18:28:57Z",
+      "updatedAt": "2026-12-19T18:31:18Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50523722182",
-      "durationSec": 9
+      "durationSec": 150
     },
     {
       "id": 50523570228,
@@ -43,15 +69,15 @@
     {
       "id": 50523570222,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "design/calm-chat",
       "headSha": "0e59188ff9110c5bb0663bc4327c935a009c9d1b",
       "displayTitle": "feat(chat): calmer chat, a reaction is one photo-shaped message",
       "createdAt": "2026-12-19T18:27:17Z",
-      "updatedAt": "2026-12-19T18:27:24Z",
+      "updatedAt": "2026-12-19T18:55:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50523570222",
-      "durationSec": 7
+      "durationSec": 1695
     },
     {
       "id": 50523570192,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-18T22:04:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50397851900",
       "durationSec": 34
-    },
-    {
-      "id": 50397851893,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/clip-invite-link-copied",
-      "headSha": "595cc1b745750a7fb3812da5271679b973716f48",
-      "displayTitle": "fix(chat): the invite line of a shared clip is also copied, ready to paste",
-      "createdAt": "2026-12-18T22:03:51Z",
-      "updatedAt": "2026-12-18T22:04:13Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50397851893",
-      "durationSec": 22
-    },
-    {
-      "id": 50397851878,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/clip-invite-link-copied",
-      "headSha": "595cc1b745750a7fb3812da5271679b973716f48",
-      "displayTitle": "fix(chat): the invite line of a shared clip is also copied, ready to paste",
-      "createdAt": "2026-12-18T22:03:51Z",
-      "updatedAt": "2026-12-18T22:04:30Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50397851878",
-      "durationSec": 39
     }
   ]
 }
