@@ -49,6 +49,14 @@ String clockTime(
   return TimeOfDay.fromDateTime(sentAt.toLocal()).format(context);
 }
 
+/// The time a chat shows in the Chats list for its last message at [at],
+/// as WhatsApp does: the clock time today ([clockTime]), then the day's
+/// name as the pills write it ([dayLabel]: "Yesterday", "Friday", "12 Nov").
+String chatListTime(BuildContext context, DateTime at, {DateTime? now}) {
+  final label = dayLabel(at, now: now ?? DateTime.now());
+  return label == 'Today' ? clockTime(context, at) : label;
+}
+
 /// The label of the pill to draw above a message sent at [current], or null
 /// when it needs none.
 ///

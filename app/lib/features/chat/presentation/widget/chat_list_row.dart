@@ -9,6 +9,7 @@ import 'package:reacti_app/features/chat/model/chat_list_response.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/theme/reacti_scale.dart';
 import 'package:shimmer/shimmer.dart';
+import 'package:reacti_app/features/chat/presentation/widget/day_pill.dart';
 
 /// One conversation in the Chats list: avatar, name, time, preview and an
 /// unread count.
@@ -147,7 +148,9 @@ class _RowText extends StatelessWidget {
                 ),
               ),
               Text(
-                chat.lastMessageTime ?? "",
+                chat.lastMessageAt == null
+                    ? chat.lastMessageTime ?? ""
+                    : chatListTime(context, chat.lastMessageAt!),
                 style: ReactiType.meta.copyWith(
                   // Unread time: lime on dark; bold black on light, where
                   // lime text would vanish and the lime count badge already

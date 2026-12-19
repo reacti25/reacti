@@ -26,6 +26,9 @@ class CombinedChatResource extends JsonResource
      *                              - `last_message`: text, or a typed media/
      *                              reaction label, or null
      *                              - `last_message_time`: short relative time or null
+     *                              - `last_message_at`: the same moment as an ISO
+     *                              8601 UTC time, or null (additive: new apps
+     *                              show it as a clock time, old apps ignore it)
      *                              - `is_active`: presence flag (false default)
      *                              - `member_count`: group size, null for direct chats
      *                              - `unread_count`: unseen messages, 0 default
@@ -45,6 +48,12 @@ class CombinedChatResource extends JsonResource
             'last_message' => $this->previewLabel($data),
             'last_message_time' => $data->last_message_time
                 ? Carbon::parse($data->last_message_time)->diffForHumans(short: true)
+                : null,
+            // Additive: the exact moment, so the app can show "10:04 PM",
+            // "Yesterday" or a weekday in the phone's own clock style, as
+            // in the chat itself, instead of a "21m ago" that goes stale.
+            'last_message_at' => $data->last_message_time
+                ? Carbon::parse($data->last_message_time)->utc()->toIso8601ZuluString()
                 : null,
             'is_active' => $data->is_active ?? false,
             'member_count' => $data->member_count ?? null,

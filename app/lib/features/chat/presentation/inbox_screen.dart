@@ -625,7 +625,6 @@ class _InboxScreenState extends State<InboxScreen>
           ? UnreadDivider(count: widget.unreadOnOpen)
           : null;
 
-
   /// Toggles [_showScrollToBottom] and triggers older-page loading.
   void _scrollListener() {
     if (!_scrollController.hasClients) {
@@ -941,7 +940,9 @@ class _InboxScreenState extends State<InboxScreen>
                 (context, _) => ChatAppBarTitle(
                   name: widget.name,
                   imageUrl: widget.image,
-                  subtitle: _peer.line,
+                  subtitle: _peer.line(
+                    clock: (time) => clockTime(context, time),
+                  ),
                 ),
           ),
         ),

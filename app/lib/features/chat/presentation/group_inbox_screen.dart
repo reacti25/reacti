@@ -601,7 +601,6 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           ? UnreadDivider(count: widget.unreadOnOpen)
           : null;
 
-
   /// Toggles [_showScrollToBottom] and triggers older-page loading.
   void _scrollListener() {
     if (!_scrollController.hasClients) {
@@ -1360,7 +1359,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                       // The shared stream replays the last group looked at,
                       // so only this group's own details count.
                       subtitle:
-                          _typers.line ??
+                          _typers.line() ??
                           (group?.id == widget.roomId
                               ? groupMemberLine(
                                 (group?.members ?? const []).map(

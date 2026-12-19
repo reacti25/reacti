@@ -117,6 +117,41 @@ void main() {
     });
   });
 
+  group('chatListTime', () {
+    final now = DateTime(2026, 12, 20, 23);
+
+    /// What the Chats list shows for a last message at [at], on a 12 hour
+    /// phone.
+    Future<String> shown(WidgetTester tester, DateTime at) async {
+      late String text;
+      await pumpInApp(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(alwaysUse24HourFormat: false),
+          child: Builder(
+            builder: (context) {
+              text = chatListTime(context, at, now: now);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return text;
+    }
+
+    testWidgets('today shows the clock time', (tester) async {
+      expect(await shown(tester, DateTime(2026, 12, 20, 22, 4)), '10:04 PM');
+    });
+
+    testWidgets('earlier days show the day as the pills name it', (
+      tester,
+    ) async {
+      expect(await shown(tester, DateTime(2026, 12, 19, 9)), 'Yesterday');
+      expect(await shown(tester, DateTime(2026, 12, 18, 9)), 'Friday');
+      expect(await shown(tester, DateTime(2026, 11, 2, 9)), '2 Nov');
+    });
+  });
+
   group('withDayPill', () {
     const bubble = Text('hello');
 
