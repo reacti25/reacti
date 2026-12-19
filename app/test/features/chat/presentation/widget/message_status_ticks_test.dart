@@ -148,25 +148,24 @@ void main() {
                 .decoration
             as BoxDecoration;
 
-    testWidgets('is a hollow ring when not seen, a filled dot when seen, in '
-        'colours that read on a light page', (tester) async {
+    testWidgets('is a hollow white ring when not seen, a filled lime dot when '
+        'seen: colours for the dark chip it sits in, in light mode too', (
+      tester,
+    ) async {
       await pumpInApp(
         tester,
         const ReactionSeenDot(seen: false),
         theme: AppTheme.light,
       );
       expect(dotOf(tester).color, isNull);
-      expect(
-        (dotOf(tester).border! as Border).top.color,
-        ReactiColors.light.textTertiary,
-      );
+      expect((dotOf(tester).border! as Border).top.color, Colors.white70);
 
       await pumpInApp(
         tester,
         const ReactionSeenDot(seen: true),
         theme: AppTheme.light,
       );
-      expect(dotOf(tester).color, ReactiColors.light.brandAccent);
+      expect(dotOf(tester).color, ReactiColors.light.brandFill);
       expect(dotOf(tester).border, isNull);
     });
   });

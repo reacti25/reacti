@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../../common_widget/custom_network_image.dart';
+import '../../../../common_widget/avatar_circle.dart';
 import '../../../../common_widget/group_avatar.dart';
 import '../../../../constants/text_font_style.dart';
 import '../../../../theme/app_theme.dart';
@@ -39,15 +39,18 @@ class ChatAppBarTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // The words of the name, for the initials ("Maya Cohen" gives "MC").
+    final names = name.trim().split(RegExp(r'\s+'));
     final avatar =
         isGroup
             ? GroupAvatar(url: imageUrl, size: 36.w)
-            : ClipOval(
-              child: CustomNetworkImage(
-                width: 36.w,
-                height: 36.h,
-                urls: imageUrl,
-              ),
+            // Initials on a soft colour when there is no photo, as in the
+            // chat list, instead of a grey silhouette.
+            : AvatarCircle(
+              size: 36.w,
+              url: imageUrl,
+              firstName: names.first,
+              lastName: names.length > 1 ? names.last : null,
             );
     return Row(
       spacing: 14.w,

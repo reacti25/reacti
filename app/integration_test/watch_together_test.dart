@@ -89,12 +89,13 @@ void main() {
     await pumpUntilFound(tester, find.text('Smoke Bravo'));
     await tester.tap(find.text('Smoke Bravo'));
 
-    // Earlier journeys leave other reactions in this chat: tap this one's.
+    // Earlier journeys leave other reactions in this chat: tap this one.
+    // A tap on the reaction itself opens Watch together.
     final button = find.descendant(
       of: find.byWidgetPredicate(
         (w) => w is ReceiverMessageWidget && w.messageId == reactionId,
       ),
-      matching: find.byKey(const Key('reaction-watch-together')),
+      matching: find.byKey(const Key('reaction-open')),
     );
     await pumpUntilFound(tester, button);
     await tester.ensureVisible(button);
@@ -201,9 +202,9 @@ VideoPlayerController _playerOf(WidgetTester tester, String half) =>
         )
         .controller;
 
-/// In the chat: the circle of the reaction [reactionId] must come to show
+/// In the chat: the bubble of the reaction [reactionId] must come to show
 /// the picture moved in on the face. The face in the lab's reaction is
-/// small, so a circle that found it lays the picture out bigger than a plain
+/// small, so a bubble that found it lays the picture out bigger than a plain
 /// fill would; one that did not keeps the plain fill for ever.
 Future<void> seeTheCircleFramed(WidgetTester tester, int reactionId) async {
   final circle = find.descendant(
@@ -220,7 +221,7 @@ Future<void> seeTheCircleFramed(WidgetTester tester, int reactionId) async {
     () async =>
         picture.evaluate().isNotEmpty &&
         tester.getSize(picture).width > tester.getSize(circle).width * 1.2,
-    what: 'the reaction circle to move in on the face',
+    what: 'the reaction bubble to move in on the face',
     tester: tester,
     // The phone downloads the reaction and looks at it twice a second.
     timeout: const Duration(minutes: 3),

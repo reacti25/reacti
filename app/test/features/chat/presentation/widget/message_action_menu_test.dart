@@ -139,4 +139,40 @@ void main() {
       expect(picked, isNull);
     });
   });
+
+  group('menuExtrasOf', () {
+    testWidgets("gives the rows of the bubble the key is on", (tester) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(_Extras(key: key));
+      expect([for (final a in menuExtrasOf(key)) a.label], ['Replay']);
+    });
+
+    testWidgets('nothing for a bubble that adds no rows, or none on screen', (
+      tester,
+    ) async {
+      final key = GlobalKey();
+      await tester.pumpWidget(SizedBox(key: key));
+      expect(menuExtrasOf(key), isEmpty);
+      expect(menuExtrasOf(GlobalKey()), isEmpty);
+      expect(menuExtrasOf(null), isEmpty);
+    });
+  });
+}
+
+/// A bubble with one row of its own, for [menuExtrasOf].
+class _Extras extends StatefulWidget {
+  const _Extras({super.key});
+
+  @override
+  State<_Extras> createState() => _ExtrasState();
+}
+
+class _ExtrasState extends State<_Extras> implements MessageMenuExtras {
+  @override
+  List<MessageAction> get menuExtras => [
+    MessageAction(icon: Icons.replay, label: 'Replay', onTap: () {}),
+  ];
+
+  @override
+  Widget build(BuildContext context) => const SizedBox();
 }

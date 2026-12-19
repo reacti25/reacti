@@ -219,8 +219,8 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
   }
 
   /// The input row: attachment button, the multiline text field, and the
-  /// send button (lit when [canSend]). [offerOneTime] puts the "1" button in
-  /// the text field (media is staged).
+  /// send button, which shows only when [canSend], as WhatsApp's does.
+  /// [offerOneTime] puts the "1" button in the text field (media is staged).
   Widget _buildInputRow({required bool canSend, required bool offerOneTime}) {
     return Row(
       spacing: 8.w,
@@ -260,25 +260,25 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// The attachment icon itself, without any coach-mark wrapping: a 44 pt
-  /// round button on the card colour.
+  /// The attachment icon itself, without any coach-mark wrapping: a plain
+  /// icon with a 44 pt touch area, no circle behind it, so the composer
+  /// holds one shape (the message box) and the lime send button.
   Widget _buildAttachmentIcon() {
     return Semantics(
       button: true,
       label: 'Attach a photo or video',
       child: GestureDetector(
         onTap: widget.onTapMedia,
+        // Opaque, so the whole 44 pt square takes the tap, not only the
+        // icon's lines.
+        behavior: HitTestBehavior.opaque,
         child: Container(
-          width: 44.w,
+          width: 36.w,
           height: 44.w,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: context.reacti.card,
-          ),
           child: SvgPicture.asset(
             Assets.icons.attachmentIcon,
-            width: 16.w,
+            width: 18.w,
             colorFilter:
                 Theme.of(context).brightness == Brightness.light
                     ? ColorFilter.mode(
@@ -363,11 +363,22 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// The 44 pt round send button with an up arrow. Lime with a black arrow
-  /// when [canSend] (something staged or typed), resting grey otherwise, so
-  /// it visibly signals that an action is still required to actually send
-  /// the staged media.
+  /// The 44 pt round lime send button with an up arrow, shown only when
+  /// [canSend] (something staged or typed), as WhatsApp shows its own: an
+  /// empty composer has nothing to send, so a resting grey button was one
+  /// more shape with nothing to do. It fades in when the first letter is
+  /// typed or media is staged.
   Widget _buildSendButton({required bool canSend}) {
+    // A fade only, no grow: the button is full size at once, so a tap right
+    // after typing never misses it.
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 150),
+      child: canSend ? _buildLitSendButton() : const SizedBox.shrink(),
+    );
+  }
+
+  /// The lit send button itself (see [_buildSendButton]).
+  Widget _buildLitSendButton() {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 2.h),
       child: Semantics(
@@ -383,18 +394,12 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color:
-                  canSend
-                      ? context.reacti.brandFill
-                      : context.reacti.surfaceVariant,
+              color: context.reacti.brandFill,
             ),
             child: Icon(
               Icons.arrow_upward_rounded,
               size: 22.sp,
-              color:
-                  canSend
-                      ? context.reacti.onBrandFill
-                      : context.reacti.textSecondary,
+              color: context.reacti.onBrandFill,
             ),
           ),
         ),

@@ -42,7 +42,11 @@ import 'package:reacti_app/common_widget/inbox_custom_network_image.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/widget/chat_bubble_layout.dart';
+import 'package:reacti_app/features/chat/presentation/full_screen_video_viewer.dart';
+import 'package:reacti_app/features/chat/presentation/widget/message_action_menu.dart';
 import 'package:reacti_app/features/chat/presentation/widget/one_time_notice.dart';
+import 'package:reacti_app/features/chat/presentation/widget/quoted_video_tile.dart';
+import 'package:reacti_app/features/chat/presentation/widget/returned_reaction_bubble.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_reply_quote.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_message_widget.dart';
@@ -101,9 +105,13 @@ ReceiverMessageWidget _build({
   ReplyTo? replyTo,
   bool closeToNext = false,
   bool startsRun = true,
+  bool inCluster = false,
+  String? time,
 }) {
   return ReceiverMessageWidget(
     replyTo: replyTo,
+    inCluster: inCluster,
+    time: time,
     closeToNext: closeToNext,
     startsRun: startsRun,
     message: message,
@@ -372,23 +380,22 @@ void main() {
     });
   });
 
-  testWidgets(
-    'renders the reaction bubble label when messageType is "reaction"',
-    (tester) async {
-      await tester.pumpWidget(
-        _wrap(
-          _build(
-            file: 'https://example.invalid/reaction.mp4',
-            fileType: 'reaction',
-            messageType: 'reaction',
-          ),
+  testWidgets('renders the reaction bubble when messageType is "reaction"', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _wrap(
+        _build(
+          file: 'https://example.invalid/reaction.mp4',
+          fileType: 'reaction',
+          messageType: 'reaction',
         ),
-      );
-      await tester.pump();
+      ),
+    );
+    await tester.pump();
 
-      expect(find.text('Reaction'), findsOneWidget);
-    },
-  );
+    expect(find.byType(ReturnedReactionBubble), findsOneWidget);
+  });
 
   testWidgets(
     'syncs local blur state when parent rebuilds with updated isBlurred',
@@ -486,43 +493,222 @@ void main() {
       expect(find.byType(ReceiverReplyQuote), findsOneWidget);
     });
 
-    testWidgets("is titled with the reactor's name", (tester) async {
-      await tester.pumpWidget(_wrap(reaction(firstName: 'Maya')));
-      await tester.pump();
-
-      expect(find.text("Maya's reaction"), findsOneWidget);
-    });
-
-    testWidgets('sits in a circle ringed in lime in dark', (tester) async {
-      await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.dark));
-      await tester.pump();
-
-      final ring = tester.widget<Container>(
-        find.byKey(const Key('reaction-ring')),
+    testWidgets('to my own video pins a video tile in its corner', (
+      tester,
+    ) async {
+      await appData.write(kKeyUserId, 99);
+      addTearDown(() => appData.remove(kKeyUserId));
+      final video = ReplyTo(
+        id: 5,
+        senderId: 99,
+        file: 'https://example.invalid/original.mp4',
+        mediaType: 'video',
       );
-      final deco = ring.decoration! as BoxDecoration;
-      expect(deco.shape, BoxShape.circle);
-      expect((deco.border! as Border).top.color, ReactiColors.dark.brandAccent);
+      await tester.pumpWidget(_wrap(reaction(replyTo: video)));
+      await tester.pump();
+
       expect(
         find.descendant(
-          of: find.byKey(const Key('reaction-ring')),
-          matching: find.byType(ClipOval),
+          of: find.byKey(const Key('reaction-original')),
+          matching: find.byType(QuotedVideoTile),
         ),
         findsOneWidget,
       );
+      expect(find.byType(ReceiverReplyQuote), findsNothing);
     });
 
-    testWidgets('rings in the dark olive accent in light, so it shows', (
-      tester,
-    ) async {
-      await tester.pumpWidget(_wrap(reaction(), theme: AppTheme.light));
+    testWidgets("is one photo-shaped bubble named for a screen reader by the "
+        "reactor, with the time in its corner", (tester) async {
+      final semantics = tester.ensureSemantics();
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: 'https://example.invalid/reaction.mp4',
+            fileType: 'reaction',
+            messageType: 'reaction',
+            firstName: 'Maya',
+            time: '18:41',
+          ),
+        ),
+      );
       await tester.pump();
 
-      final ring = tester.widget<Container>(
-        find.byKey(const Key('reaction-ring')),
+      expect(find.byType(ReturnedReactionBubble), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp("Maya's reaction")), findsOneWidget);
+      // A one-to-one chat: the top bar says who it is, the corner only when.
+      expect(find.text('18:41'), findsOneWidget);
+      expect(find.text("Maya's reaction"), findsNothing);
+      semantics.dispose();
+    });
+
+    testWidgets('in a group the corner says whose face it is', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: 'https://example.invalid/reaction.mp4',
+            fileType: 'reaction',
+            messageType: 'reaction',
+            firstName: 'Maya',
+            isGroup: true,
+            time: '18:41',
+          ),
+        ),
       );
-      final border = (ring.decoration! as BoxDecoration).border! as Border;
-      expect(border.top.color, ReactiColors.light.brandAccent);
+      await tester.pump();
+
+      expect(find.text('Maya · 18:41'), findsOneWidget);
+    });
+
+    testWidgets('in a group reaction card: no picture beside it and no room '
+        'kept for one', (tester) async {
+      Future<double> leftEdge({required bool inCluster}) async {
+        await tester.pumpWidget(
+          _wrap(
+            _build(
+              file: 'https://example.invalid/reaction.mp4',
+              fileType: 'reaction',
+              messageType: 'reaction',
+              firstName: 'Maya',
+              isGroup: true,
+              inCluster: inCluster,
+            ),
+          ),
+        );
+        await tester.pump();
+        return tester.getTopLeft(find.byKey(const Key('reaction-bubble'))).dx;
+      }
+
+      final inCard = await leftEdge(inCluster: true);
+      expect(find.byType(AvatarCircle), findsNothing);
+      final alone = await leftEdge(inCluster: false);
+      expect(find.byType(AvatarCircle), findsOneWidget);
+      expect(inCard, lessThan(alone));
+    });
+
+    testWidgets('a sealed reaction adds nothing to the press-and-hold menu', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: 'https://example.invalid/reaction.mp4',
+            fileType: 'reaction',
+            messageType: 'reaction',
+            isBlurred: true,
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final bubble = tester.state(find.byType(ReceiverMessageWidget));
+      expect((bubble as MessageMenuExtras).menuExtras, isEmpty);
+    });
+
+    testWidgets('a photo adds nothing to the press-and-hold menu', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: 'https://example.invalid/photo.jpg',
+            fileType: 'image',
+            messageType: 'normal',
+          ),
+        ),
+      );
+      await tester.pump();
+
+      final bubble = tester.state(find.byType(ReceiverMessageWidget));
+      expect((bubble as MessageMenuExtras).menuExtras, isEmpty);
+    });
+  });
+
+  group('an opened reaction with its player', () {
+    const address = 'https://example.invalid/menu-reaction.mp4';
+    late VideoPlayerPlatform realPlatform;
+
+    setUp(() => realPlatform = installFakeVideoPlayerPlatform());
+
+    tearDown(() async {
+      await VideoControllerCache.clear();
+      VideoPlayerPlatform.instance = realPlatform;
+    });
+
+    /// Takes the reaction off the screen and closes its player, then lets
+    /// the player's own five-second timer run out.
+    Future<void> close(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(VideoControllerCache.clear);
+      await tester.pump(const Duration(seconds: 6));
+    }
+
+    testWidgets('puts Full screen and Replay in the press-and-hold menu', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(file: address, fileType: 'video', messageType: 'reaction'),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final bubble = tester.state(find.byType(ReceiverMessageWidget));
+      final labels = [
+        for (final a in (bubble as MessageMenuExtras).menuExtras) a.label,
+      ];
+      // No "Watch together" here: this chat offered no pair for it.
+      expect(labels, ['Full screen', 'Replay']);
+      await close(tester);
+    });
+
+    testWidgets('a tap opens it full screen when Watch together is not '
+        'offered', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(file: address, fileType: 'video', messageType: 'reaction'),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.tap(find.byKey(const Key('reaction-open')));
+      // The page slides in over a few frames.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(FullScreenVideoViewer), findsOneWidget);
+
+      // Opening it big played it with sound; the cache's clean-up expects
+      // a paused player.
+      await tester.runAsync(
+        () =>
+            VideoControllerCache.getFlickManager(
+              address,
+            ).flickVideoManager!.videoPlayerController!.pause(),
+      );
+      await close(tester);
+    });
+
+    testWidgets('a one-time reaction plays once: only Full screen in the '
+        "menu, and the player keeps its own tap", (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: address,
+            fileType: 'video',
+            messageType: 'reaction',
+            oneTime: true,
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      final bubble = tester.state(find.byType(ReceiverMessageWidget));
+      final labels = [
+        for (final a in (bubble as MessageMenuExtras).menuExtras) a.label,
+      ];
+      expect(labels, ['Full screen']);
+      expect(find.byKey(const Key('reaction-open')), findsNothing);
+      await close(tester);
     });
   });
 
