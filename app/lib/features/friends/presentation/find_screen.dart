@@ -688,9 +688,12 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
         final match = _matchFor(contact)!;
         return _actionPill('Add friend', (_) => _addFriend(match.userId));
       case _ContactState.invite:
+        // Grey, not lime: the list's one lime action is "Invite friends"
+        // above it, and a lime pill on every row made lime mean nothing.
         return _actionPill(
           'Invite',
           (origin) => _inviteViaWhatsApp(contact, origin),
+          quiet: true,
         );
     }
   }
@@ -710,16 +713,22 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
     return null;
   }
 
-  /// A tappable lime action pill (Add friend / Invite).
-  Widget _actionPill(String label, void Function(Rect origin) onTap) {
+  /// A tappable action pill: lime for "Add friend", grey ([quiet]) for
+  /// "Invite".
+  Widget _actionPill(
+    String label,
+    void Function(Rect origin) onTap, {
+    bool quiet = false,
+  }) {
     // Builder so we can read THIS pill's RenderBox for the share-sheet origin
     // (iOS requires a non-zero sharePositionOrigin or it throws).
     return Builder(
-      builder:
-          (pillContext) => PillButton.primary(
-            label: label,
-            onPressed: () => onTap(_originOf(pillContext)),
-          ),
+      builder: (pillContext) {
+        void tap() => onTap(_originOf(pillContext));
+        return quiet
+            ? PillButton.quiet(label: label, onPressed: tap)
+            : PillButton.primary(label: label, onPressed: tap);
+      },
     );
   }
 
