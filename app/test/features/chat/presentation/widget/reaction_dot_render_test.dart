@@ -7,7 +7,10 @@
 // The reaction renders a video; the fake platform resolves its controller with
 // no timers, and the trailing pump drains the controls' 5s auto-hide timer.
 
+import 'package:reacti_app/features/chat/model/inbox_response.dart';
+import 'package:reacti_app/features/chat/presentation/widget/message_action_menu.dart';
 import 'package:reacti_app/features/chat/presentation/widget/message_status_ticks.dart';
+import 'package:reacti_app/features/chat/presentation/widget/sender_reply_quote.dart';
 import 'package:flick_video_player/flick_video_player.dart';
 import 'package:reacti_app/features/chat/logic/face_framing.dart';
 import 'package:reacti_app/features/chat/presentation/widget/face_framed_video.dart';
@@ -103,6 +106,47 @@ void main() {
 
     expect(find.byType(ReactionSeenDot), findsNothing);
     expect(find.byType(MessageStatusTicks), findsOneWidget);
+  });
+
+  testWidgets('my reaction puts Full screen and Replay in the press-and-hold '
+      'menu', (tester) async {
+    await tester.pumpWidget(_wrap(_reaction(isLocal: false, isSeen: false)));
+    await tester.pump(const Duration(seconds: 6));
+
+    final bubble = tester.state(find.byType(SenderMessageWidget));
+    final labels = [
+      for (final a in (bubble as MessageMenuExtras).menuExtras) a.label,
+    ];
+    expect(labels, ['Full screen', 'Replay']);
+  });
+
+  testWidgets('my reaction pins the photo it answers in its corner instead '
+      'of a quote tile above', (tester) async {
+    await tester.pumpWidget(
+      _wrap(
+        SenderMessageWidget(
+          message: '',
+          time: 'now',
+          file: 'fake/reaction.mp4',
+          mediaType: 'reaction',
+          messageType: 'reaction',
+          isLocal: false,
+          messageId: 1,
+          replyTo: ReplyTo(
+            id: 5,
+            senderId: 7,
+            file: 'https://example.invalid/original.jpg',
+            mediaType: 'image',
+          ),
+          onLongPress: (_) {},
+          onReply: () {},
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 6));
+
+    expect(find.byKey(const Key('reaction-original')), findsOneWidget);
+    expect(find.byType(SenderReplyQuote), findsNothing);
   });
 
   group('face framing of my own reaction circle', () {

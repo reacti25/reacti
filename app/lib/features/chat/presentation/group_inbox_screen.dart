@@ -261,6 +261,9 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
     // viewing (the server refuses both too).
     final isOneTime = data.isOneTime;
     final actions = <MessageAction>[
+      // A reaction's own rows first (Watch together, Full screen, Replay):
+      // its bubble holds the player they need.
+      ...menuExtrasOf(_messageKeys[data.id]),
       if (!isOneTime)
         MessageAction(
           icon: Icons.reply_rounded,
@@ -1267,6 +1270,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           isForwarded: data.isForwarded == true,
           closeToNext: closeToNext,
           startsRun: startsRun,
+          inCluster: inCluster,
           onLongPress: (position) {
             _showMessageMenu(context, position, data, isMine: false);
           },

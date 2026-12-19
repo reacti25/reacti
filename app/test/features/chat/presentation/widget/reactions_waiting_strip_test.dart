@@ -109,5 +109,31 @@ void main() {
       expect(find.text('reaction'), findsOneWidget);
       expect(find.text('1 reaction waiting'), findsOneWidget);
     });
+
+    testWidgets('lays the reactions two to a row, every cell the same width, '
+        'under the original', (tester) async {
+      Widget cell(String key) =>
+          SizedBox(key: Key(key), height: 40, width: double.infinity);
+      await pumpInApp(
+        tester,
+        GroupReactionCluster(
+          original: const Text('original'),
+          reactions: [cell('r1'), cell('r2'), cell('r3')],
+        ),
+      );
+
+      final r1 = tester.getRect(find.byKey(const Key('r1')));
+      final r2 = tester.getRect(find.byKey(const Key('r2')));
+      final r3 = tester.getRect(find.byKey(const Key('r3')));
+      // The first two side by side, the third starting the next row.
+      expect(r2.top, r1.top);
+      expect(r2.left, greaterThan(r1.right));
+      expect(r3.top, greaterThan(r1.bottom));
+      expect(r3.left, r1.left);
+      // A row with one reaction keeps it at half width.
+      expect(r3.width, r1.width);
+      expect(r1.width, r2.width);
+      expect(r1.top, greaterThan(tester.getRect(find.text('original')).bottom));
+    });
   });
 }

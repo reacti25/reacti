@@ -227,19 +227,18 @@ void main() {
   });
 
   testWidgets(
-    'send button is resting when empty and lit when text or media is staged',
+    'send button is hidden when empty and shows, lit, when text or media is '
+    'staged',
     (tester) async {
       usePhoneSurface(tester);
       await tester.pumpWidget(_wrap(composer()));
       await tester.pump();
+      final send = find.byKey(const Key('composer_send_button'));
 
-      // Empty composer → resting surface (the neutral token).
-      expect(
-        sendButtonDecoration(tester).color,
-        ReactiColors.dark.surfaceVariant,
-      );
+      // Empty composer → nothing to send, so no button (as in WhatsApp).
+      expect(send, findsNothing);
 
-      // Typed text → lit accent.
+      // Typed text → the lit accent, at once.
       controller.text = 'hello';
       await tester.pump();
       expect(sendButtonDecoration(tester).color, AppColors.allPrimaryColor);
@@ -250,6 +249,12 @@ void main() {
       mediaType.value = 'video';
       await tester.pump();
       expect(sendButtonDecoration(tester).color, AppColors.allPrimaryColor);
+
+      // Emptied again → gone once the fade ends.
+      image.value = null;
+      mediaType.value = null;
+      await tester.pumpAndSettle();
+      expect(send, findsNothing);
     },
   );
 

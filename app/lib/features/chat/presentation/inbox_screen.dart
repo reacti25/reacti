@@ -1509,6 +1509,9 @@ class _InboxScreenState extends State<InboxScreen>
     // copy its media a second time. The server refuses the forward as well.
     final isOneTime = data.oneTime == true;
     final actions = <MessageAction>[
+      // A reaction's own rows first (Watch together, Full screen, Replay):
+      // its bubble holds the player they need.
+      ...menuExtrasOf(_messageKeys[data.id]),
       if (!isOneTime)
         MessageAction(
           icon: Icons.reply_rounded,

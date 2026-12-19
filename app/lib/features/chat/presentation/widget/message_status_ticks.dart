@@ -1,4 +1,3 @@
-import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -114,12 +113,14 @@ class MessageStatusTicks extends StatelessWidget {
   }
 }
 
-/// Small status dot for an outgoing reaction: grey until the recipient has
-/// watched it, then [AppColors.allPrimaryColor] green.
+/// Small status dot for an outgoing reaction: a hollow white ring until the
+/// recipient has watched it, then a filled lime dot.
 ///
-/// Reactions are the app's only "did they see my reaction" signal, so the dot
-/// is intentionally quiet. Honours the reciprocal read-receipts setting:
-/// [seen] is only passed `true` when the local user keeps receipts on.
+/// It sits in the dark corner chip on the reaction ([MediaMetaChip]), so it
+/// is drawn for a dark ground in both modes. Reactions are the app's only
+/// "did they see my reaction" signal, so the dot is intentionally quiet.
+/// Honours the reciprocal read-receipts setting: [seen] is only passed
+/// `true` when the local user keeps receipts on.
 class ReactionSeenDot extends StatelessWidget {
   /// Creates the reaction status dot.
   const ReactionSeenDot({super.key, required this.seen, this.size});
@@ -148,11 +149,10 @@ class ReactionSeenDot extends StatelessWidget {
       // differ by shape as well as colour, and both read on a light page.
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: seen ? context.reacti.brandAccent : null,
-        border:
-            seen
-                ? null
-                : Border.all(color: context.reacti.textTertiary, width: 1.5),
+        // The brand lime fill, which reads on the chip's black in light and
+        // dark mode alike (brandAccent turns olive in light mode).
+        color: seen ? context.reacti.brandFill : null,
+        border: seen ? null : Border.all(color: Colors.white70, width: 1.5),
       ),
     );
   }
