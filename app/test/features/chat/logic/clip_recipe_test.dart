@@ -1,5 +1,6 @@
 // Tests for ClipRecipe: where the two halves and the mark sit in the shared
-// clip's 720 by 1280 picture, and the timing handed to the phone's video tool.
+// clip's picture (720 wide, as tall as the pair needs, at most 1280), and the
+// timing handed to the phone's video tool.
 
 import 'dart:ui' show Rect;
 
@@ -14,7 +15,9 @@ const _timeline = PairTimeline(
   offsetMs: -300,
 );
 
-const _picture = Rect.fromLTWH(0, 0, 720, 1280);
+/// The whole picture of [recipe].
+Rect _picture(ClipRecipe recipe) =>
+    Rect.fromLTWH(0, 0, 720, recipe.height.toDouble());
 
 /// Whether [inner] lies fully inside [outer].
 bool _inside(Rect inner, Rect outer) =>
@@ -24,13 +27,28 @@ bool _inside(Rect inner, Rect outer) =>
     inner.bottom <= outer.bottom;
 
 void main() {
-  test('tall media sits beside the face, two equal halves', () {
+  test('tall media shows whole beside the face, in a frame shaped to the '
+      'pair', () {
     final recipe = ClipRecipe(mediaAspect: 9 / 16, timeline: _timeline);
 
-    expect(recipe.media, const Rect.fromLTWH(0, 183, 359, 851));
-    expect(recipe.reaction, const Rect.fromLTWH(361, 183, 359, 851));
+    // Nearly square: no empty bands above and below the pair.
+    expect(recipe.height, 704);
+    expect(recipe.media, const Rect.fromLTWH(0, 1, 359, 638));
+    expect(recipe.reaction, const Rect.fromLTWH(361, 1, 359, 638));
+    // The media's own 9:16 shape: nothing of it is cut.
+    expect(recipe.media.width / recipe.media.height, closeTo(9 / 16, 0.002));
     // The mark is right under the pair, across the picture.
-    expect(recipe.mark, const Rect.fromLTWH(0, 1034, 720, 64));
+    expect(recipe.mark, const Rect.fromLTWH(0, 639, 720, 64));
+  });
+
+  test('a tall photo of any shape keeps all of itself', () {
+    for (final aspect in [0.4, 9 / 16, 3 / 4, 1.0]) {
+      final recipe = ClipRecipe(mediaAspect: aspect, timeline: _timeline);
+
+      final shown = recipe.media.width / recipe.media.height;
+      expect(shown, closeTo(aspect, 0.005), reason: 'aspect $aspect');
+      expect(recipe.height % 16, 0, reason: 'encoders take multiples of 16');
+    }
   });
 
   test('a square photo counts as tall', () {
@@ -52,12 +70,24 @@ void main() {
     for (final aspect in [0.3, 9 / 16, 1.0, 1.01, 4 / 3, 16 / 9, 3.0]) {
       final recipe = ClipRecipe(mediaAspect: aspect, timeline: _timeline);
 
+      expect(recipe.height, lessThanOrEqualTo(1280));
       for (final rect in [recipe.media, recipe.reaction, recipe.mark]) {
-        expect(_inside(rect, _picture), isTrue, reason: 'aspect $aspect');
+        expect(
+          _inside(rect, _picture(recipe)),
+          isTrue,
+          reason: 'aspect $aspect',
+        );
       }
       expect(recipe.media.overlaps(recipe.reaction), isFalse);
       expect(recipe.mark.overlaps(recipe.reaction), isFalse);
-      // Room for other apps' own buttons over a story.
+    }
+  });
+
+  test('wide media keeps a 9:16 picture with room for a story\'s buttons', () {
+    for (final aspect in [1.01, 4 / 3, 16 / 9, 3.0]) {
+      final recipe = ClipRecipe(mediaAspect: aspect, timeline: _timeline);
+
+      expect(recipe.height, 1280);
       expect(recipe.media.top, greaterThanOrEqualTo(120), reason: '$aspect');
       expect(recipe.mark.bottom, lessThanOrEqualTo(1160), reason: '$aspect');
     }
@@ -67,23 +97,23 @@ void main() {
     final map = ClipRecipe(mediaAspect: 9 / 16, timeline: _timeline).toMap();
 
     expect(map['width'], 720);
-    expect(map['height'], 1280);
-    expect(map['media'], [0, 183, 359, 851]);
-    expect(map['reaction'], [361, 183, 359, 851]);
-    expect(map['mark'], [0, 1034, 720, 64]);
+    expect(map['height'], 704);
+    expect(map['media'], [0, 1, 359, 638]);
+    expect(map['reaction'], [361, 1, 359, 638]);
+    expect(map['mark'], [0, 639, 720, 64]);
     expect(map['markText'], 'reacti.io');
     // The camera ran 0.3 s before the media appeared: that part is skipped.
     expect(map['reactionStartMs'], 300);
     expect(map['mediaStartMs'], 0);
     expect(map['lengthMs'], 19700);
-    // The end card's time, and the whole face: both halves have its shape
-    // here bar a hair of rounding.
+    // The end card's time, and the whole face: a 9:16 face fills a 9:16
+    // half bar a hair of rounding.
     expect(map['endCardMs'], 1500);
     final kept = map['reactionCrop']! as List<double>;
-    expect(kept[0], closeTo(0.125, 0.001));
-    expect(kept[1], 0);
-    expect(kept[2], closeTo(0.75, 0.001));
-    expect(kept[3], 1);
+    expect(kept[0], closeTo(0, 0.001));
+    expect(kept[1], closeTo(0, 0.001));
+    expect(kept[2], closeTo(1, 0.001));
+    expect(kept[3], closeTo(1, 0.001));
   });
 
   test('under wide media the face is cut around where it is', () {

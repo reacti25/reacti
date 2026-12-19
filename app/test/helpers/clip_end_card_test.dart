@@ -12,14 +12,21 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('the end card is a PNG as big as the clip, drawn once', () async {
-    final card = await clipEndCard();
+    final card = await clipEndCard(704);
 
     // A PNG opens with its signature; width and height follow in its first
     // block, four bytes each.
     expect(card.sublist(1, 4), 'PNG'.codeUnits);
     final header = ByteData.sublistView(card, 16, 24);
     expect(header.getUint32(0), ClipRecipe.width);
-    expect(header.getUint32(4), ClipRecipe.height);
-    expect(identical(await clipEndCard(), card), isTrue);
+    expect(header.getUint32(4), 704);
+    expect(identical(await clipEndCard(704), card), isTrue);
+  });
+
+  test('a clip of another height gets a card of its own height', () async {
+    final card = await clipEndCard(ClipRecipe.maxHeight);
+
+    final header = ByteData.sublistView(card, 16, 24);
+    expect(header.getUint32(4), ClipRecipe.maxHeight);
   });
 }

@@ -15,7 +15,9 @@ import 'dart:ui' show Rect, Size;
 /// much of each picture shows:
 ///
 /// * beside: both halves share one shape, a little narrower than the media
-///   so the pair stands taller. At least [_kept] of the media's width shows.
+///   so the pair stands taller. At least [kept] of the media's width shows;
+///   with [kept] at 1 the halves take the media's own shape and all of it
+///   shows (the shared clip, whose frame is shaped to the pair).
 /// * above: the media keeps its own shape (up to half the box), and the face
 ///   takes what is left below it, up to its own shape.
 ///
@@ -26,12 +28,15 @@ import 'dart:ui' show Rect, Size;
 /// ```
 class PairLayout {
   /// Lays out a pair in [box] for media and a reaction whose width over
-  /// height are [mediaAspect] and [reactionAspect], [gap] apart.
+  /// height are [mediaAspect] and [reactionAspect], [gap] apart. [kept] is
+  /// how much of a tall media's width must show, from 0.75 (the screen,
+  /// which stands taller) to 1 (all of it).
   PairLayout({
     required Size box,
     required double mediaAspect,
     double reactionAspect = 9 / 16,
     double gap = 6,
+    double kept = 0.75,
   }) : wide = mediaAspect > 1 {
     if (wide) {
       final mediaHeight = math.min(
@@ -52,19 +57,18 @@ class PairLayout {
       );
     } else {
       final half = (box.width - gap) / 2;
-      final shape = (mediaAspect * _kept).clamp(_narrowest, 9 / 16);
+      // Cut to stand taller, but never narrower than [kept] of a 9:16
+      // picture nor wider than 9:16; whole media keeps its own shape.
+      final shape =
+          kept >= 1
+              ? mediaAspect
+              : (mediaAspect * kept).clamp(9 / 16 * kept, 9 / 16);
       final height = math.min(box.height, half / shape);
       final top = (box.height - height) / 2;
       media = Rect.fromLTWH(0, top, half, height);
       reaction = Rect.fromLTWH(half + gap, top, half, height);
     }
   }
-
-  /// How much of a tall media's width always shows beside the face.
-  static const double _kept = 0.75;
-
-  /// The narrowest a half gets: [_kept] of a 9:16 picture.
-  static const double _narrowest = 9 / 16 * _kept;
 
   /// Whether the media sits above the face (otherwise beside it).
   final bool wide;
