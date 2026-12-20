@@ -43,6 +43,7 @@ import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/full_screen_image_viewer.dart';
 import 'package:reacti_app/features/chat/presentation/full_screen_video_viewer.dart';
 import 'package:reacti_app/features/chat/presentation/inbox_screen.dart';
+import 'package:reacti_app/features/chat/presentation/widget/media_meta_chip.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/helpers/secure_screen.dart';
@@ -1061,6 +1062,24 @@ void main() {
       await drain(tester);
 
       expect(_currentSealStep(tester), 'Opened');
+    });
+
+    // On a narrow portrait photo the corner chip had no room for both, and
+    // the time was cut off (staging 1255): the status now sits under it.
+    testWidgets('the status is a line under the photo, not in its corner', (
+      tester,
+    ) async {
+      await openChat(tester, [mySealedPhoto()]);
+
+      final status = find.byKey(const Key('seal-tracker'));
+      expect(
+        find.ancestor(of: status, matching: find.byType(MediaMetaChip)),
+        findsNothing,
+      );
+      expect(
+        tester.getTopLeft(status).dy,
+        greaterThan(tester.getBottomLeft(find.byType(MediaMetaChip).first).dy),
+      );
     });
 
     testWidgets(

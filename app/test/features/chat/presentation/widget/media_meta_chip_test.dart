@@ -93,5 +93,32 @@ void main() {
               .first;
       expect(tester.widget<IgnorePointer>(nearest).ignoring, isTrue);
     });
+
+    testWidgets('a chip wider than a narrow photo stays inside it, its start '
+        'kept and its end cut', (tester) async {
+      await pumpInApp(
+        tester,
+        Center(
+          child: SizedBox(
+            key: const Key('media'),
+            width: 80,
+            height: 150,
+            child: Stack(
+              children: [
+                mediaCorner(
+                  isVideo: true,
+                  child: const MediaMetaChip(text: 'Maya Cohen-Levi · 18:41'),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      final media = tester.getRect(find.byKey(const Key('media')));
+      final chip = tester.getRect(find.byType(MediaMetaChip));
+      expect(chip.left, greaterThanOrEqualTo(media.left));
+      expect(chip.right, lessThanOrEqualTo(media.right));
+      expect(tester.takeException(), isNull);
+    });
   });
 }
