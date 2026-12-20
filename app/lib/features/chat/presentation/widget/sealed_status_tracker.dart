@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../theme/app_theme.dart';
-import 'media_meta_chip.dart';
 
 /// Where a sender's sealed photo or video stands, as far as the app knows.
 enum SealStep {
@@ -55,25 +54,22 @@ SealStep sealStepFor({required bool opened, required bool reacted}) {
   );
 }
 
-/// Where the sender's own sealed photo or video stands, written in the
-/// media's bottom corner beside its time: "18:41 · Sealed", then "Opened",
-/// then "Reaction back" in the brand lime.
+/// Where the sender's own sealed photo or video stands, as a quiet line
+/// under it: "Sealed", then "Opened", then "Reaction back" beside a lime
+/// tick, the way iMessage writes "Delivered" and "Read" under a message.
 ///
-/// It used to be a row of three bars and a word under the media; in the
-/// corner it is part of the picture, the way WhatsApp puts the time and
-/// ticks on a photo, and the chat keeps one object per message.
+/// It used to share the media's corner chip with the time ("18:41 ·
+/// Reaction back"). On a narrow portrait photo that chip was wider than the
+/// photo and its start, the time, was cut off (Achia, staging 1255). Now the
+/// corner keeps only the time, as on every other photo, and the word has the
+/// whole width of the bubble under it.
 ///
 /// It reads the step only from data the chat already has (the opened flag
 /// the read events keep live, and whether a reaction replying to the media
 /// is in the thread), so it adds no new socket wiring.
 class SealedStatusTracker extends StatelessWidget {
-  /// Creates the corner mark showing [step], after [time] when given.
-  const SealedStatusTracker({
-    super.key,
-    required this.step,
-    this.label,
-    this.time,
-  });
+  /// Creates the status line showing [step], or [label] in its place.
+  const SealedStatusTracker({super.key, required this.step, this.label});
 
   /// The step the media is at.
   final SealStep step;
@@ -81,10 +77,6 @@ class SealedStatusTracker extends StatelessWidget {
   /// The word to show instead of the step's own, e.g. a group's
   /// "1 of 2 reactions back" ([groupSealStatus]).
   final String? label;
-
-  /// The send time shown before the word; null or empty leaves it out (a
-  /// captioned photo, whose caption bubble already shows the time).
-  final String? time;
 
   /// The word shown for each step.
   static const Map<SealStep, String> labels = {
@@ -99,49 +91,74 @@ class SealedStatusTracker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final reacti = context.reacti;
     final word = label ?? labels[step]!;
     final finished = step == SealStep.reactionBack;
-    final t = time?.trim() ?? '';
     return Semantics(
       label: 'Status: $word',
       excludeSemantics: true,
-      child: MediaMetaChip(
+      // When the step moves on while the sender is watching (it was opened,
+      // the reaction came back) the new line pops in, so the moment is
+      // noticed without anything larger on screen.
+      child: AnimatedSwitcher(
         key: const Key('seal-tracker'),
-        text: t.isEmpty ? '' : '$t ·',
-        // When the step moves on while the sender is watching (it was
-        // opened, the reaction came back) the new word pops in, so the
-        // moment is noticed without anything larger on screen.
-        trailing: Flexible(
-          child: AnimatedSwitcher(
-            duration: fillDuration,
-            transitionBuilder:
-                (child, animation) => FadeTransition(
-                  opacity: animation,
-                  child: ScaleTransition(
-                    scale: Tween<double>(begin: 0.8, end: 1).animate(animation),
-                    alignment: Alignment.centerLeft,
-                    child: child,
-                  ),
-                ),
-            child: KeyedSubtree(
-              key: ValueKey(word),
+        duration: fillDuration,
+        transitionBuilder:
+            (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.8, end: 1).animate(animation),
+                alignment: Alignment.centerRight,
+                child: child,
+              ),
+            ),
+        child: Row(
+          key: ValueKey(word),
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4.w,
+          children: [
+            _mark(reacti),
+            Flexible(
               child: Text(
                 word,
                 key: const Key('seal-tracker-current'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11.sp,
+                  fontSize: 12.sp,
                   height: 1.3,
-                  fontWeight: finished ? FontWeight.w700 : FontWeight.w500,
-                  // The brand lime reads on the chip's black in both modes.
-                  color: finished ? context.reacti.brandFill : Colors.white,
+                  fontWeight: finished ? FontWeight.w600 : FontWeight.w400,
+                  color: finished ? reacti.textPrimary : reacti.textSecondary,
                 ),
               ),
             ),
-          ),
+          ],
         ),
       ),
+    );
+  }
+
+  /// The small mark before the word: a grey lock while sealed, a grey eye
+  /// once opened, and a lime disc with a black tick when the reaction is
+  /// back. Lime is a fill here, never thin lime lines, so it reads on white.
+  Widget _mark(ReactiColors reacti) {
+    if (step != SealStep.reactionBack) {
+      return Icon(
+        step == SealStep.sealed
+            ? Icons.lock_outline_rounded
+            : Icons.visibility_outlined,
+        size: 13.r,
+        color: reacti.textSecondary,
+      );
+    }
+    return Container(
+      width: 14.r,
+      height: 14.r,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: reacti.brandFill,
+      ),
+      child: Icon(Icons.check_rounded, size: 10.r, color: reacti.onBrandFill),
     );
   }
 }
