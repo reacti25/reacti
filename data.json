@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-20T13:26:51Z",
+  "generatedAt": "2026-12-20T13:27:55Z",
   "runs": [
     {
-      "id": 50631108866,
+      "id": 50631227345,
+      "name": "Post-deploy Smoke Tests",
+      "status": "completed",
+      "conclusion": "skipped",
+      "headBranch": "develop",
+      "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-20T13:27:50Z",
+      "updatedAt": "2026-12-20T13:27:51Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50631227345",
+      "durationSec": 1
+    },
+    {
+      "id": 50631213297,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-20T13:27:42Z",
+      "updatedAt": "2026-12-20T13:27:51Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50631213297",
+      "durationSec": 9
+    },
+    {
+      "id": 50631131332,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "b5d07cd8cc9b966e68549ad64ae6b647455ccb90",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-20T13:26:53Z",
+      "updatedAt": "2026-12-20T13:27:33Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50631131332",
+      "durationSec": 40
+    },
+    {
+      "id": 50631108866,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-20T13:26:40Z",
-      "updatedAt": "2026-12-20T13:26:46Z",
+      "updatedAt": "2026-12-20T13:26:55Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50631108866",
-      "durationSec": 6
+      "durationSec": 15
     },
     {
       "id": 50631051254,
@@ -82,15 +121,15 @@
     {
       "id": 50631051156,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "feat/watch-reaction-alone",
       "headSha": "71330f4ea4613f07c02144586b9788dedab8713a",
       "displayTitle": "feat(watch-together): tap the face to watch the reaction alone",
       "createdAt": "2026-12-20T13:26:05Z",
-      "updatedAt": "2026-12-20T13:26:13Z",
+      "updatedAt": "2026-12-20T13:27:40Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50631051156",
-      "durationSec": 8
+      "durationSec": 95
     },
     {
       "id": 50630958444,
@@ -160,15 +199,15 @@
     {
       "id": 50630920224,
       "name": "Staging Deploy",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
       "displayTitle": "fix(chat): the sealed status sits under the photo, so its time is nev…",
       "createdAt": "2026-12-20T13:24:53Z",
-      "updatedAt": "2026-12-20T13:25:11Z",
+      "updatedAt": "2026-12-20T13:27:48Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50630920224",
-      "durationSec": 18
+      "durationSec": 175
     },
     {
       "id": 50630920222,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-20T09:20:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50606796987",
       "durationSec": 51
-    },
-    {
-      "id": 50606796958,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "design/recommended-round",
-      "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
-      "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
-      "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T09:20:03Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50606796958",
-      "durationSec": 22
-    },
-    {
-      "id": 50606796928,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "design/recommended-round",
-      "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
-      "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
-      "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T09:19:57Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50606796928",
-      "durationSec": 16
-    },
-    {
-      "id": 50606794928,
-      "name": "Post-deploy Smoke Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "0694ae4484e59b378f2d9605722a97061ca8a3be",
-      "displayTitle": "Post-deploy Smoke Tests",
-      "createdAt": "2026-12-20T09:19:40Z",
-      "updatedAt": "2026-12-20T09:19:59Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50606794928",
-      "durationSec": 19
     }
   ]
 }
