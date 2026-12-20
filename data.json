@@ -1,31 +1,57 @@
 {
-  "generatedAt": "2026-12-20T09:20:31Z",
+  "generatedAt": "2026-12-20T09:21:15Z",
   "runs": [
     {
-      "id": 50606864007,
+      "id": 50606934601,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "0694ae4484e59b378f2d9605722a97061ca8a3be",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-20T09:21:02Z",
+      "updatedAt": "2026-12-20T09:21:10Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50606934601",
+      "durationSec": 8
+    },
+    {
+      "id": 50606888516,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "d0ac899917190476b9083f89ef0847a80fcd246c",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-20T09:20:34Z",
+      "updatedAt": "2026-12-20T09:21:04Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50606888516",
+      "durationSec": 30
+    },
+    {
+      "id": 50606864007,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "0694ae4484e59b378f2d9605722a97061ca8a3be",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-20T09:20:20Z",
-      "updatedAt": "2026-12-20T09:20:27Z",
+      "updatedAt": "2026-12-20T09:20:35Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50606864007",
-      "durationSec": 7
+      "durationSec": 15
     },
     {
       "id": 50606797052,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "design/recommended-round",
       "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
       "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
       "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T09:19:48Z",
+      "updatedAt": "2026-12-20T09:21:00Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50606797052",
-      "durationSec": 7
+      "durationSec": 79
     },
     {
       "id": 50606797005,
@@ -56,15 +82,15 @@
     {
       "id": 50606796987,
       "name": "Migration Tests",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "design/recommended-round",
       "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
       "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
       "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T09:19:48Z",
+      "updatedAt": "2026-12-20T09:20:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50606796987",
-      "durationSec": 7
+      "durationSec": 51
     },
     {
       "id": 50606796958,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-19T22:52:11Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50550094141",
       "durationSec": 109
-    },
-    {
-      "id": 50550094123,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/clip-media-whole",
-      "headSha": "f8337a81c8619119458f43fe9ae5b3872457ede8",
-      "displayTitle": "fix(chat): a shared clip shows the media whole, in a frame shaped to the pair",
-      "createdAt": "2026-12-19T22:50:22Z",
-      "updatedAt": "2026-12-19T23:59:27Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50550094123",
-      "durationSec": 4145
-    },
-    {
-      "id": 50550094100,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/clip-media-whole",
-      "headSha": "f8337a81c8619119458f43fe9ae5b3872457ede8",
-      "displayTitle": "fix(chat): a shared clip shows the media whole, in a frame shaped to the pair",
-      "createdAt": "2026-12-19T22:50:22Z",
-      "updatedAt": "2026-12-19T23:13:47Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50550094100",
-      "durationSec": 1405
     }
   ]
 }
