@@ -12,7 +12,6 @@ import '../../../../support/widget_harness.dart';
 
 void main() {
   const clip = ColoredBox(key: Key('clip'), color: Colors.black);
-  const photo = ColoredBox(key: Key('photo'), color: Colors.blue);
 
   test('label names the reactor, says "Your reaction" for mine, and '
       '"Reaction" without a name', () {
@@ -109,45 +108,42 @@ void main() {
     expect(clipTaps, 1);
   });
 
-  testWidgets('pins the original in the corner; its tap is its own', (
+  testWidgets('the corner button opens it full screen; its tap is its own', (
     tester,
   ) async {
-    var originalTaps = 0;
+    var fullScreen = 0;
     var bubbleTaps = 0;
     await pumpInApp(
       tester,
       ReturnedReactionBubble(
         meta: '18:41',
         video: clip,
-        original: photo,
-        onOriginalTap: () => originalTaps++,
+        onFullScreen: () => fullScreen++,
         onTap: () => bubbleTaps++,
       ),
     );
 
-    final sticker = find.byKey(const Key('reaction-original'));
-    expect(
-      find.descendant(of: sticker, matching: find.byKey(const Key('photo'))),
-      findsOneWidget,
-    );
-    // Top-left corner of the face, inside it.
+    final button = find.byKey(const Key('reaction-full-screen'));
+    // Top-right corner of the face, inside it.
     final bubble = tester.getRect(find.byKey(const Key('reaction-bubble')));
-    final pinned = tester.getRect(sticker);
-    expect(pinned.left, greaterThan(bubble.left));
-    expect(pinned.top, greaterThan(bubble.top));
-    expect(pinned.center.dx, lessThan(bubble.center.dx));
-    expect(pinned.center.dy, lessThan(bubble.center.dy));
+    final corner = tester.getRect(button);
+    expect(corner.right, lessThanOrEqualTo(bubble.right));
+    expect(corner.top, greaterThanOrEqualTo(bubble.top));
+    expect(corner.center.dx, greaterThan(bubble.center.dx));
+    expect(corner.center.dy, lessThan(bubble.center.dy));
 
-    await tester.tap(sticker);
-    expect(originalTaps, 1);
+    await tester.tap(button);
+    expect(fullScreen, 1);
     expect(bubbleTaps, 0);
   });
 
-  testWidgets('no sticker without an original', (tester) async {
+  testWidgets('no corner button without a full screen action, and no '
+      'picture of the original inside the face', (tester) async {
     await pumpInApp(
       tester,
       const ReturnedReactionBubble(meta: '18:41', video: clip),
     );
+    expect(find.byKey(const Key('reaction-full-screen')), findsNothing);
     expect(find.byKey(const Key('reaction-original')), findsNothing);
   });
 
@@ -192,18 +188,17 @@ void main() {
   });
 
   testWidgets('a screen reader hears whose reaction it is, can open it, and '
-      'can open the photo it answers', (tester) async {
+      'can open it full screen', (tester) async {
     final semantics = tester.ensureSemantics();
     var opened = 0;
-    var originals = 0;
+    var fullScreen = 0;
     await pumpInApp(
       tester,
       ReturnedReactionBubble(
         name: 'Maya',
         meta: '18:41',
         video: clip,
-        original: photo,
-        onOriginalTap: () => originals++,
+        onFullScreen: () => fullScreen++,
         onTap: () => opened++,
       ),
     );
@@ -211,10 +206,8 @@ void main() {
     expect(find.bySemanticsLabel(RegExp("Maya's reaction")), findsOneWidget);
     tester.semantics.tap(find.semantics.byLabel(RegExp("Maya's reaction")));
     expect(opened, 1);
-    tester.semantics.tap(
-      find.semantics.byLabel('The photo this reaction answers'),
-    );
-    expect(originals, 1);
+    tester.semantics.tap(find.semantics.byLabel('Full screen'));
+    expect(fullScreen, 1);
     semantics.dispose();
   });
 }

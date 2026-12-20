@@ -24,7 +24,6 @@ import '../../../../analytics/chat_send_analytics.dart';
 import '../../../../analytics/events.dart';
 import '../../../../analytics/media_authenticity.dart';
 import '../../../../analytics/media_timeline.dart';
-import '../../../../helpers/di.dart';
 import '../../../../helpers/feature_flags.dart';
 import '../../../../common_widget/avatar_circle.dart';
 import '../../../../common_widget/inbox_custom_network_image.dart';
@@ -49,7 +48,6 @@ import 'media_meta_chip.dart';
 import 'message_action_menu.dart';
 import 'one_time_notice.dart';
 import 'one_time_stage.dart';
-import 'quoted_video_tile.dart';
 import 'receiver_reply_quote.dart';
 import 'receiver_text_bubble.dart';
 import 'returned_reaction_bubble.dart';
@@ -1210,7 +1208,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                           // A reaction that already shows the photo it
                           // answers as its own thumbnail needs no quote tile
                           // above it: that drew the same photo twice.
-                          if (widget.replyTo != null && !_reactionShowsOriginal)
+                          if (widget.replyTo != null)
                             ReceiverReplyQuote(
                               replyTo: widget.replyTo,
                               onTapReply: widget.onTapReply,
@@ -1380,13 +1378,14 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   }
 
   /// Builds a reaction as one media message ([ReturnedReactionBubble]):
-  /// the face fills a photo-shaped bubble, with the photo it answers pinned
-  /// in its corner when that is ours. A reaction that arrives sealed shows
-  /// the sealed card instead, exactly as before.
+  /// the face fills a photo-shaped bubble, under the quote of what it
+  /// answers. A reaction that arrives sealed shows the sealed card instead,
+  /// exactly as before.
   ///
   /// The clip is the same cached player as before. A tap opens it big
-  /// ([_openReaction]); Replay and Full screen are in the press-and-hold
-  /// menu ([menuExtras]). Watching it still sends "watched".
+  /// ([_openReaction]), its corner button full screen alone; Replay is in
+  /// the press-and-hold menu ([menuExtras]). Watching it still sends
+  /// "watched".
   Widget _buildReactionBubble() {
     if (_isBlurred) return _buildBlurPlaceholder();
     return ReturnedReactionBubble(
@@ -1395,15 +1394,14 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
       // the top bar already does.
       nameInCorner: widget.isGroup,
       meta: widget.oneTime ? 'Plays once' : widget.time ?? '',
-      original: _buildOriginalThumbnail(),
-      // The thumbnail stands in for the quote tile, so it jumps to the
-      // original message the way a tap on the tile did.
-      onOriginalTap: () {
-        final id = widget.replyTo?.id;
-        if (id is int) widget.onTapReply?.call(id);
-      },
       video: _buildReactionVideo(),
       onTap: _openReaction,
+      // Where a tap opens "Watch together", the corner button is the way
+      // to watch the reaction alone.
+      onFullScreen:
+          !widget.oneTime && widget.watchTogether != null
+              ? _openFullScreenVideo
+              : null,
     );
   }
 
@@ -1459,37 +1457,6 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     if (pair == null) return;
     _markReactionWatched();
     WatchTogetherScreen.open(context, pair);
-  }
-
-  /// Whether this is an opened reaction whose bubble already carries a
-  /// thumbnail of the photo it answers (see [_buildOriginalThumbnail]).
-  bool get _reactionShowsOriginal =>
-      widget.messageType == 'reaction' &&
-      !_isBlurred &&
-      _buildOriginalThumbnail() != null;
-
-  /// A tiny thumbnail of the media this reaction answers, or null: the
-  /// photo itself, or a dark tile with a play mark for a video (no still of
-  /// a video is stored).
-  ///
-  /// Shown only for our own, already-delivered media: the reaction exists
-  /// because it was opened, and it is ours, so showing it reveals nothing
-  /// sealed. Never for one-time media (its file may not be loaded again), or
-  /// for someone else's media in a group (which may still be sealed for us).
-  Widget? _buildOriginalThumbnail() {
-    final original = widget.replyTo;
-    if (original == null || widget.oneTime) return null;
-    final String? file = original.file is String ? original.file : null;
-    if (file == null ||
-        !file.startsWith('http') ||
-        original.senderId != appData.read(kKeyUserId)) {
-      return null;
-    }
-    return switch (original.mediaType) {
-      'image' => InboxCustomNetworkImage(urls: file, fit: BoxFit.cover),
-      'video' => const QuotedVideoTile(),
-      _ => null,
-    };
   }
 
   /// The reaction clip filling its bubble: the same cached player as

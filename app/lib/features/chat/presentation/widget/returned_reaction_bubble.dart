@@ -7,20 +7,22 @@ import 'chat_bubble_layout.dart';
 import 'media_meta_chip.dart';
 
 /// A reaction in the chat, drawn as one media message: the face fills a
-/// photo-shaped bubble, the photo it answers is pinned in its top corner,
-/// and the time sits in its bottom corner, as WhatsApp puts the time on a
-/// photo.
+/// photo-shaped bubble and the time sits in its bottom corner, as WhatsApp
+/// puts the time on a photo. What it answers is the quote above it, drawn
+/// by the message like any reply (Achia, staging 1257: no picture inside
+/// the face).
 ///
 /// It is the same shape and corners as every other photo in the thread, so
-/// the column of messages keeps one line. Nothing is drawn around it: a tap
-/// opens it big ([onTap], "Watch together" where it is offered), and the
-/// rest (Replay, Full screen) is in the message's press-and-hold menu.
+/// the column of messages keeps one line. A tap opens it big ([onTap],
+/// "Watch together" where it is offered); the small button in its top
+/// corner opens the reaction alone, full screen ([onFullScreen]). Replay is
+/// in the message's press-and-hold menu.
 ///
 /// Both sides of a chat use it, so my own reaction looks like the one I get
 /// back: a friend's sits on the left, mine ([outgoing]) on the right.
 ///
 /// Pure layout. The message bubble passes in the [video] (its existing
-/// player), the optional [original] thumbnail, and the callbacks; how
+/// player) and the callbacks; how
 /// reactions are uploaded, received, watched or erased is not touched here.
 class ReturnedReactionBubble extends StatelessWidget {
   /// Creates the reaction layout.
@@ -28,9 +30,9 @@ class ReturnedReactionBubble extends StatelessWidget {
   /// [video] is the clip that fills the bubble and [meta] the small corner
   /// text (the time, or "Plays once"). [name] is the reactor's first name,
   /// for a screen reader, and put before [meta] when [nameInCorner] (a group,
-  /// where the chat needs it said whose face this is). [original] is an optional thumbnail of the media it answers,
-  /// pinned in the top corner; [onOriginalTap] runs when it is tapped (jump
-  /// to that message). [onTap] runs on a tap anywhere else on the bubble;
+  /// where the chat needs it said whose face this is). [onFullScreen] opens
+  /// the reaction alone, full screen, from a small button in the top corner
+  /// (null shows none). [onTap] runs on a tap anywhere else on the bubble;
   /// null lets taps reach the [video] itself (a one-time reaction's single
   /// play). [outgoing] marks my own reaction, laid out against the right
   /// edge. [trailing] is a small mark after [meta] (the sender's "watched"
@@ -41,8 +43,7 @@ class ReturnedReactionBubble extends StatelessWidget {
     required this.meta,
     this.name,
     this.nameInCorner = false,
-    this.original,
-    this.onOriginalTap,
+    this.onFullScreen,
     this.onTap,
     this.outgoing = false,
     this.trailing,
@@ -68,11 +69,8 @@ class ReturnedReactionBubble extends StatelessWidget {
   /// Whether [name] is written before [meta] in the corner.
   final bool nameInCorner;
 
-  /// Thumbnail of the media this reaction answers, if it may be shown.
-  final Widget? original;
-
-  /// Runs when the [original] thumbnail is tapped; null leaves it inert.
-  final VoidCallback? onOriginalTap;
+  /// Opens the reaction alone, full screen; null hides its button.
+  final VoidCallback? onFullScreen;
 
   /// Runs on a tap on the bubble; null lets the tap reach [video].
   final VoidCallback? onTap;
@@ -128,14 +126,11 @@ class ReturnedReactionBubble extends StatelessWidget {
                         onTap: onTap,
                       ),
                     ),
-                  if (original != null)
+                  if (onFullScreen != null)
                     Positioned(
-                      left: 8.w,
-                      top: 8.w,
-                      child: _PinnedOriginal(
-                        onTap: onOriginalTap,
-                        child: original!,
-                      ),
+                      right: 2.w,
+                      top: 2.w,
+                      child: _FullScreenButton(onTap: onFullScreen!),
                     ),
                   Positioned(
                     right: 8.w,
@@ -152,41 +147,42 @@ class ReturnedReactionBubble extends StatelessWidget {
   }
 }
 
-/// The photo a reaction answers, as a small sticker in the reaction's
-/// corner: rounded, with a thin white edge so it stands off the face.
-class _PinnedOriginal extends StatelessWidget {
-  const _PinnedOriginal({required this.child, this.onTap});
+/// The small round button in a reaction's top corner that opens it alone,
+/// full screen: white on the corner chip's see-through black, drawn small
+/// but with a finger-sized tap area around it.
+class _FullScreenButton extends StatelessWidget {
+  const _FullScreenButton({required this.onTap});
 
-  /// The thumbnail.
-  final Widget child;
-
-  /// Jumps to the original message; null leaves the sticker inert.
-  final VoidCallback? onTap;
+  /// Opens the reaction full screen.
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
-      button: onTap != null,
-      label: 'The photo this reaction answers',
-      // The picture's own label is left out, and the tap with it: say the
-      // tap here so a screen reader can still open the photo.
+      button: true,
+      label: 'Full screen',
+      // The icon's own label is left out, and the tap with it: say the tap
+      // here so a screen reader can still open it.
       excludeSemantics: true,
       onTap: onTap,
       child: GestureDetector(
-        key: const Key('reaction-original'),
+        key: const Key('reaction-full-screen'),
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: Container(
-          width: 60.w,
-          height: 45.w,
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(9.r),
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [
-              BoxShadow(color: Color(0x40000000), blurRadius: 4),
-            ],
+        child: Padding(
+          padding: EdgeInsets.all(6.w),
+          child: Container(
+            padding: EdgeInsets.all(5.w),
+            decoration: const BoxDecoration(
+              color: MediaMetaChip.background,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.open_in_full_rounded,
+              size: 15.w,
+              color: Colors.white,
+            ),
           ),
-          child: child,
         ),
       ),
     );
