@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-20T00:20:28Z",
+  "generatedAt": "2026-12-20T00:40:40Z",
   "runs": [
     {
-      "id": 50558695445,
+      "id": 50560572982,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "e9fb872eb7424a8a592fc1b6c8012e73c234e14d",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-20T00:40:13Z",
+      "updatedAt": "2026-12-20T00:40:31Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50560572982",
+      "durationSec": 18
+    },
+    {
+      "id": 50558720163,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "affb810a2573f8a9835c83a83e534464e03d87e1",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-20T00:20:30Z",
+      "updatedAt": "2026-12-20T00:21:11Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50558720163",
+      "durationSec": 41
+    },
+    {
+      "id": 50558695445,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "e9fb872eb7424a8a592fc1b6c8012e73c234e14d",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-20T00:20:16Z",
-      "updatedAt": "2026-12-20T00:20:23Z",
+      "updatedAt": "2026-12-20T00:20:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50558695445",
-      "durationSec": 7
+      "durationSec": 16
     },
     {
       "id": 50558098710,
@@ -121,15 +147,15 @@
     {
       "id": 50557916866,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "design/recommended-round",
       "headSha": "992a7758454d9090be974de773f39109f9b2e4fc",
       "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
       "createdAt": "2026-12-20T00:11:49Z",
-      "updatedAt": "2026-12-20T00:11:56Z",
+      "updatedAt": "2026-12-20T00:40:11Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50557916866",
-      "durationSec": 7
+      "durationSec": 1702
     },
     {
       "id": 50557628761,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-19T18:28:03Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50523570192",
       "durationSec": 46
-    },
-    {
-      "id": 50523570170,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "design/calm-chat",
-      "headSha": "0e59188ff9110c5bb0663bc4327c935a009c9d1b",
-      "displayTitle": "feat(chat): calmer chat, a reaction is one photo-shaped message",
-      "createdAt": "2026-12-19T18:27:17Z",
-      "updatedAt": "2026-12-19T19:34:52Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50523570170",
-      "durationSec": 4055
-    },
-    {
-      "id": 50523570167,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "design/calm-chat",
-      "headSha": "0e59188ff9110c5bb0663bc4327c935a009c9d1b",
-      "displayTitle": "feat(chat): calmer chat, a reaction is one photo-shaped message",
-      "createdAt": "2026-12-19T18:27:17Z",
-      "updatedAt": "2026-12-19T18:27:49Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50523570167",
-      "durationSec": 32
     }
   ]
 }
