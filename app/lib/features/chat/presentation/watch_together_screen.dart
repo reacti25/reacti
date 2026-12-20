@@ -205,6 +205,13 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   /// Whether a finger is on the progress line.
   bool _scrubbing = false;
 
+  /// Whether the reaction fills the screen with the media in a small window
+  /// in its corner, as in a video call, instead of the two side by side.
+  bool _alone = false;
+
+  /// How long the panes take to move between side by side and alone.
+  static const Duration _focusMove = Duration(milliseconds: 250);
+
   /// Whether the pair carries on once the finger lifts: it was playing when
   /// the finger came down.
   bool _resumeAfterScrub = false;
@@ -630,15 +637,25 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
             mediaAspect: _mediaAspect,
             reactionAspect: _reaction.value.aspectRatio,
           );
+          final box = Offset.zero & room.biggest;
+          // The media is drawn after the face, so its window lies on top
+          // when the face fills the screen; side by side they never overlap.
           return Stack(
             key: Key(
               layout.wide ? 'watch-together-wide' : 'watch-together-tall',
             ),
             children: [
-              Positioned.fromRect(rect: layout.media, child: _buildMediaPane()),
-              Positioned.fromRect(
-                rect: layout.reaction,
+              AnimatedPositioned.fromRect(
+                duration: _focusMove,
+                curve: Curves.easeOutCubic,
+                rect: _alone ? box : layout.reaction,
                 child: _buildReactionPane(),
+              ),
+              AnimatedPositioned.fromRect(
+                duration: _focusMove,
+                curve: Curves.easeOutCubic,
+                rect: _alone ? _windowIn(box.size) : layout.media,
+                child: _buildMediaPane(),
               ),
               if (!_playing && !_scrubbing)
                 Center(
@@ -677,11 +694,29 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
     );
   }
 
+  /// Where the media's small window sits while the reaction fills [box]:
+  /// the top right corner, a third of the width, in the media's own shape
+  /// (held between a wide strip and a tall card).
+  Rect _windowIn(Size box) {
+    final inset = 12.w;
+    final width = box.width / 3;
+    final height = (width / _mediaAspect).clamp(width * 0.6, box.height * 0.4);
+    return Rect.fromLTWH(box.width - width - inset, inset, width, height);
+  }
+
+  /// Turns watching the reaction alone on or off.
+  void _toggleAlone() => setState(() => _alone = !_alone);
+
+  /// The photo or video that was sent. While the reaction is alone it is
+  /// the small window, and a tap on it brings the two back side by side.
   Widget _buildMediaPane() {
     final media = _media;
     return _Pane(
       key: const Key('watch-together-media'),
       dimmed: !_playing && !_scrubbing,
+      onTap: _alone ? _toggleAlone : null,
+      hint: _alone ? Icons.close_fullscreen_rounded : null,
+      hintLabel: 'Back to side by side',
       child:
           media == null
               ? InboxCustomNetworkImage(
@@ -693,12 +728,17 @@ class _WatchTogetherScreenState extends State<WatchTogetherScreen> {
   }
 
   /// The face. It carries a name only where that tells something: someone
-  /// else's face in a group.
+  /// else's face in a group. Side by side, a tap on it makes it fill the
+  /// screen, to watch the reaction alone (its corner mark says so); once it
+  /// fills the screen a tap pauses, as anywhere else.
   Widget _buildReactionPane() {
     final pair = widget.pair;
     return _Pane(
       key: const Key('watch-together-reaction'),
       dimmed: !_playing && !_scrubbing,
+      onTap: _alone ? null : _toggleAlone,
+      hint: _alone ? null : Icons.open_in_full_rounded,
+      hintLabel: 'Watch the reaction alone',
       label: pair.isGroup && !pair.viewerIsReactor ? pair.reactionLabel : null,
       child: FaceFramedVideo(controller: _reaction, framing: _framing),
     );
@@ -739,7 +779,20 @@ class _Pane extends StatelessWidget {
     required this.child,
     required this.dimmed,
     this.label,
+    this.onTap,
+    this.hint,
+    this.hintLabel,
   });
+
+  /// What a tap on the pane does; null leaves the tap to the pair (pause).
+  final VoidCallback? onTap;
+
+  /// A small mark in the top right corner saying what a tap does; null
+  /// shows none.
+  final IconData? hint;
+
+  /// What a screen reader says the tap does, when [onTap] is set.
+  final String? hintLabel;
 
   /// What fills the pane.
   final Widget child;
@@ -753,7 +806,8 @@ class _Pane extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = label;
-    return ClipRRect(
+    final mark = hint;
+    final pane = ClipRRect(
       borderRadius: BorderRadius.circular(20.r),
       child: Stack(
         fit: StackFit.expand,
@@ -780,7 +834,33 @@ class _Pane extends StatelessWidget {
                 ),
               ),
             ),
+          if (mark != null)
+            Positioned(
+              top: 8.r,
+              right: 8.r,
+              child: IgnorePointer(
+                child: Container(
+                  key: const Key('watch-together-pane-hint'),
+                  padding: EdgeInsets.all(5.r),
+                  decoration: const BoxDecoration(
+                    color: Colors.black45,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(mark, size: 16.r, color: Colors.white),
+                ),
+              ),
+            ),
         ],
+      ),
+    );
+    if (onTap == null) return pane;
+    return Semantics(
+      button: true,
+      label: hintLabel,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: pane,
       ),
     );
   }
