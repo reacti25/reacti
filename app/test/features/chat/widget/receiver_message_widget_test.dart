@@ -45,7 +45,6 @@ import 'package:reacti_app/features/chat/presentation/widget/chat_bubble_layout.
 import 'package:reacti_app/features/chat/presentation/full_screen_video_viewer.dart';
 import 'package:reacti_app/features/chat/presentation/widget/message_action_menu.dart';
 import 'package:reacti_app/features/chat/presentation/widget/one_time_notice.dart';
-import 'package:reacti_app/features/chat/presentation/widget/quoted_video_tile.dart';
 import 'package:reacti_app/features/chat/presentation/widget/returned_reaction_bubble.dart';
 import 'package:reacti_app/features/chat/presentation/widget/receiver_reply_quote.dart';
 import 'package:reacti_app/helpers/di.dart';
