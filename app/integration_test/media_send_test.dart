@@ -10,7 +10,6 @@ import 'package:flick_video_player/flick_video_player.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker_platform_interface/image_picker_platform_interface.dart';
 import 'package:integration_test/integration_test.dart';
@@ -47,12 +46,8 @@ Future<XFile> assetFile(String asset) async {
   return XFile(file.path);
 }
 
-/// The composer's attach button.
-final attachButton = find.byWidgetPredicate(
-  (w) =>
-      w is SvgPicture &&
-      (w.bytesLoader as SvgAssetLoader).assetName.contains('attachment_icon'),
-);
+/// The composer's attach button, the round "+" at the start of the bar.
+final attachButton = find.byKey(const Key('composer_attach_button'));
 
 /// Opens the attach sheet and picks [option] ('Gallery' or 'Camera').
 Future<void> attach(WidgetTester tester, String option) async {
