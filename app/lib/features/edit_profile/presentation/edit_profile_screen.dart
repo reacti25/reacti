@@ -1,4 +1,3 @@
-import 'dart:developer';
 import 'dart:io';
 
 import 'package:reacti_app/common_widget/custom_button.dart';
@@ -6,7 +5,6 @@ import 'package:reacti_app/common_widget/custom_form_field.dart';
 import 'package:reacti_app/features/edit_profile/presentation/widget/choose_username_dialog.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/profile/model/profile_response.dart';
-import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/helpers/toast.dart';
@@ -14,10 +12,9 @@ import 'package:reacti_app/helpers/ui_helpers.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/svg.dart';
 import 'package:image_picker/image_picker.dart';
 
-import '../../../common_widget/custom_network_image.dart';
+import '../../../common_widget/avatar_circle.dart';
 import '../../../gen/colors.gen.dart';
 import '../../../theme/app_theme.dart';
 
@@ -299,72 +296,69 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
   /// Builds the circular avatar preview with an overlaid camera button.
   ///
-  /// Shows the newly picked image when one exists, otherwise the remote
-  /// avatar from [data], falling back to a placeholder asset. Tapping the
-  /// camera button triggers [_pickProfileImage].
+  /// Shows the newly picked image when one exists, otherwise the person as
+  /// every other screen shows them ([AvatarCircle]: their photo, or their
+  /// initials on their colour), never an empty ring. Tapping the camera
+  /// badge triggers [_pickProfileImage].
   Widget _imagePickerSection(Data? data) {
+    final size = 90.r;
     return Center(
       child: Stack(
         children: [
           ValueListenableBuilder(
             valueListenable: _profileImage,
             builder: (context, imageFile, _) {
-              return Container(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: context.reacti.brandAccent,
-                    width: 2.sp,
-                  ),
-                ),
-                child: ClipOval(
-                  child:
-                      imageFile == null
-                          ? data?.avatar != null
-                              ? CustomNetworkImage(
-                                height: 90.h,
-                                width: 90.w,
-                                urls: data?.avatar ?? "",
-                              )
-                              : Image.asset(
-                                Assets.images.noImage.path,
-                                height: 90.h,
-                                width: 90.w,
-                              )
-                          : Image.file(
-                            File(imageFile.path),
-                            height: 90.h,
-                            width: 90.w,
-                            fit: BoxFit.cover,
-                          ),
+              if (imageFile == null) {
+                return AvatarCircle(
+                  key: const Key('edit-profile-avatar'),
+                  url: data?.avatar,
+                  firstName: data?.firstName,
+                  lastName: data?.lastName,
+                  size: size,
+                );
+              }
+              return ClipOval(
+                child: Image.file(
+                  File(imageFile.path),
+                  height: size,
+                  width: size,
+                  fit: BoxFit.cover,
                 ),
               );
             },
           ),
-
-          Positioned(
-            bottom: 0,
-            right: 0,
-            child: InkWell(
-              onTap: () {
-                log("Click");
-                _pickProfileImage();
-              },
-              child: Container(
-                padding: EdgeInsets.all(6.sp),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: AppColors.allPrimaryColor,
-                ),
-                child: SvgPicture.asset(
-                  Assets.icons.cameraIcon,
-                  height: 16.h,
-                  width: 16.w,
-                ),
-              ),
-            ),
-          ),
+          Positioned(bottom: 0, right: 0, child: _cameraBadge()),
         ],
+      ),
+    );
+  }
+
+  /// The small round camera badge on the avatar: white with a dark camera,
+  /// so the screen's one lime thing stays its Save button.
+  Widget _cameraBadge() {
+    return Semantics(
+      button: true,
+      label: 'Change photo',
+      child: InkWell(
+        onTap: _pickProfileImage,
+        customBorder: const CircleBorder(),
+        child: Container(
+          width: 30.r,
+          height: 30.r,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: context.reacti.card,
+            boxShadow: const [
+              BoxShadow(color: Color(0x33000000), blurRadius: 4),
+            ],
+          ),
+          child: Icon(
+            Icons.photo_camera_outlined,
+            size: 17.r,
+            color: context.reacti.iconPrimary,
+          ),
+        ),
       ),
     );
   }

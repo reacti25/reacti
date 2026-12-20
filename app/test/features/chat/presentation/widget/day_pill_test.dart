@@ -4,6 +4,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/features/chat/presentation/widget/day_pill.dart';
+import 'package:reacti_app/features/chat/presentation/widget/unread_divider.dart';
 
 import '../../../../support/widget_harness.dart';
 
@@ -116,6 +117,41 @@ void main() {
     });
   });
 
+  group('chatListTime', () {
+    final now = DateTime(2026, 12, 20, 23);
+
+    /// What the Chats list shows for a last message at [at], on a 12 hour
+    /// phone.
+    Future<String> shown(WidgetTester tester, DateTime at) async {
+      late String text;
+      await pumpInApp(
+        tester,
+        MediaQuery(
+          data: const MediaQueryData(alwaysUse24HourFormat: false),
+          child: Builder(
+            builder: (context) {
+              text = chatListTime(context, at, now: now);
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      return text;
+    }
+
+    testWidgets('today shows the clock time', (tester) async {
+      expect(await shown(tester, DateTime(2026, 12, 20, 22, 4)), '10:04 PM');
+    });
+
+    testWidgets('earlier days show the day as the pills name it', (
+      tester,
+    ) async {
+      expect(await shown(tester, DateTime(2026, 12, 19, 9)), 'Yesterday');
+      expect(await shown(tester, DateTime(2026, 12, 18, 9)), 'Friday');
+      expect(await shown(tester, DateTime(2026, 11, 2, 9)), '2 Nov');
+    });
+  });
+
   group('withDayPill', () {
     const bubble = Text('hello');
 
@@ -140,6 +176,44 @@ void main() {
 
       expect(find.byKey(const Key('day-pill')), findsNothing);
       expect(find.text('hello'), findsOneWidget);
+    });
+
+    testWidgets('puts the unread line under the day pill, above the message', (
+      tester,
+    ) async {
+      await pumpInApp(
+        tester,
+        withDayPill(
+          bubble,
+          current: DateTime.now(),
+          older: null,
+          under: const UnreadDivider(count: 1),
+        ),
+      );
+
+      final pill = tester.getTopLeft(find.byKey(const Key('day-pill'))).dy;
+      final line = tester.getTopLeft(find.byKey(const Key('unread-divider')));
+      final message = tester.getTopLeft(find.text('hello')).dy;
+      expect(pill, lessThan(line.dy));
+      expect(line.dy, lessThan(message));
+    });
+
+    testWidgets('an unread line alone still sits above its message', (
+      tester,
+    ) async {
+      final sent = DateTime.now();
+      await pumpInApp(
+        tester,
+        withDayPill(
+          bubble,
+          current: sent,
+          older: sent,
+          under: const UnreadDivider(count: 2),
+        ),
+      );
+
+      expect(find.byKey(const Key('day-pill')), findsNothing);
+      expect(find.text('2 unread messages'), findsOneWidget);
     });
   });
 }

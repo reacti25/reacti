@@ -49,6 +49,14 @@ String clockTime(
   return TimeOfDay.fromDateTime(sentAt.toLocal()).format(context);
 }
 
+/// The time a chat shows in the Chats list for its last message at [at],
+/// as WhatsApp does: the clock time today ([clockTime]), then the day's
+/// name as the pills write it ([dayLabel]: "Yesterday", "Friday", "12 Nov").
+String chatListTime(BuildContext context, DateTime at, {DateTime? now}) {
+  final label = dayLabel(at, now: now ?? DateTime.now());
+  return label == 'Today' ? clockTime(context, at) : label;
+}
+
 /// The label of the pill to draw above a message sent at [current], or null
 /// when it needs none.
 ///
@@ -70,18 +78,27 @@ String? dayPillLabel({
 }
 
 /// [bubble] with a [DayPill] above it when it is the first message of its
-/// day (see [dayPillLabel]); otherwise [bubble] itself, untouched.
+/// day (see [dayPillLabel]), and [under] (the "N unread messages" line)
+/// between the pill and the bubble; otherwise [bubble] itself, untouched.
+///
+/// The unread line goes under the day's name, as in WhatsApp: "Today" names
+/// the day, then the line marks where the unread part of it starts.
 Widget withDayPill(
   Widget bubble, {
   required DateTime? current,
   required DateTime? older,
+  Widget? under,
 }) {
   final label = dayPillLabel(current: current, older: older);
-  if (label == null) return bubble;
+  if (label == null && under == null) return bubble;
   return Column(
     mainAxisSize: MainAxisSize.min,
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [Center(child: DayPill(label: label)), bubble],
+    children: [
+      if (label != null) Center(child: DayPill(label: label)),
+      if (under != null) under,
+      bubble,
+    ],
   );
 }
 

@@ -83,6 +83,24 @@ void main() {
       expect(chat.memberCount, isNull);
     });
 
+    test('lastMessageAt parses the exact moment and round-trips', () {
+      final chat = Chat.fromJson({
+        'last_message_time': '21m ago',
+        'last_message_at': '2026-12-20T22:04:05Z',
+      });
+
+      expect(chat.lastMessageAt, DateTime.utc(2026, 12, 20, 22, 4, 5));
+      expect(
+        Chat.fromRawJson(chat.toRawJson()).lastMessageAt,
+        chat.lastMessageAt,
+      );
+    });
+
+    test('lastMessageAt is null from an old server or a bad value', () {
+      expect(Chat.fromJson({'last_message_time': '2m'}).lastMessageAt, isNull);
+      expect(Chat.fromJson({'last_message_at': 'soon'}).lastMessageAt, isNull);
+    });
+
     test('unreadCount defaults to 0 when absent (old backend)', () {
       expect(Chat.fromJson(<String, dynamic>{}).unreadCount, 0);
       expect(Chat.fromJson(chatMap).unreadCount, 0);

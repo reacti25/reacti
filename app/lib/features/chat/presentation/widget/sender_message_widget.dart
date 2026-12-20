@@ -400,6 +400,8 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         padding: EdgeInsets.only(right: 3.w, bottom: 10.h),
                         child: OneTimeNotice(
                           key: const Key('one-time-sent'),
+                          // A caption bubble under it shows the time instead.
+                          time: hasMessage ? null : widget.time,
                           label: _oneTimeText,
                         ),
                       )

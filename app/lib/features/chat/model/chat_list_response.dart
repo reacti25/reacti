@@ -130,8 +130,13 @@ class Chat {
   /// Text preview of the most recent message.
   String? lastMessage;
 
-  /// Human-readable timestamp of the most recent message.
+  /// Human-readable timestamp of the most recent message ("21m ago"), as
+  /// older servers send it; shown only when [lastMessageAt] is missing.
   String? lastMessageTime;
+
+  /// The exact moment of the most recent message (UTC), from newer servers;
+  /// the list shows it as a clock time, "Yesterday" or a weekday.
+  DateTime? lastMessageAt;
 
   /// Whether the conversation is currently active.
   bool? isActive;
@@ -160,6 +165,7 @@ class Chat {
     this.avatar,
     this.lastMessage,
     this.lastMessageTime,
+    this.lastMessageAt,
     this.isActive,
     this.memberCount,
     this.unreadCount = 0,
@@ -176,6 +182,7 @@ class Chat {
     String? avatar,
     String? lastMessage,
     String? lastMessageTime,
+    DateTime? lastMessageAt,
     bool? isActive,
     int? memberCount,
     int? unreadCount,
@@ -189,6 +196,7 @@ class Chat {
     avatar: avatar ?? this.avatar,
     lastMessage: lastMessage ?? this.lastMessage,
     lastMessageTime: lastMessageTime ?? this.lastMessageTime,
+    lastMessageAt: lastMessageAt ?? this.lastMessageAt,
     isActive: isActive ?? this.isActive,
     memberCount: memberCount ?? this.memberCount,
     unreadCount: unreadCount ?? this.unreadCount,
@@ -211,6 +219,9 @@ class Chat {
     avatar: json["avatar"],
     lastMessage: json["last_message"],
     lastMessageTime: json["last_message_time"],
+    // Additive field: a server without it, or an unreadable value, falls
+    // back to the relative text.
+    lastMessageAt: DateTime.tryParse('${json["last_message_at"] ?? ''}'),
     isActive: json["is_active"],
     memberCount: json["member_count"],
     // Tolerate a missing/null field (old backend) by defaulting to 0.
@@ -228,6 +239,7 @@ class Chat {
     "avatar": avatar,
     "last_message": lastMessage,
     "last_message_time": lastMessageTime,
+    "last_message_at": lastMessageAt?.toUtc().toIso8601String(),
     "is_active": isActive,
     "member_count": memberCount,
     "unread_count": unreadCount,

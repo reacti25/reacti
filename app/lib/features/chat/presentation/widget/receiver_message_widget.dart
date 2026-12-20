@@ -1300,6 +1300,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     if (_isSpent) {
       return OneTimeNotice(
         key: const Key('one-time-opened'),
+        // A caption bubble under it shows the time instead.
+        time: hasMessage ? null : widget.time,
         label:
             widget.oneTimeErased
                 ? widget.oneTimeTrace ??

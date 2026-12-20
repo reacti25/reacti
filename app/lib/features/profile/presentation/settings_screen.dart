@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import 'package:reacti_app/constants/text_font_style.dart';
-import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
@@ -15,6 +14,11 @@ import 'package:reacti_app/theme/app_theme.dart';
 
 import 'package:reacti_app/common_widget/settings_group.dart';
 import 'package:reacti_app/common_widget/settings_row.dart';
+import 'package:provider/provider.dart';
+import 'package:reacti_app/analytics/analytics_consent.dart';
+import 'package:reacti_app/constants/app_constants.dart';
+import 'package:reacti_app/helpers/di.dart';
+import 'package:reacti_app/theme/theme_controller.dart';
 
 /// The dedicated settings screen reached from the profile tab.
 ///
@@ -22,12 +26,25 @@ import 'package:reacti_app/common_widget/settings_row.dart';
 /// About & Data — with the sign-out and delete-account actions isolated at the
 /// bottom. Each row reuses an existing sub-screen; this screen only organises
 /// the entry points.
-class SettingsScreen extends StatelessWidget {
+class SettingsScreen extends StatefulWidget {
   /// Creates the settings screen.
   const SettingsScreen({super.key});
 
   @override
+  State<SettingsScreen> createState() => _SettingsScreenState();
+}
+
+class _SettingsScreenState extends State<SettingsScreen> {
+  /// Opens a sub-screen ([open]) and redraws on the way back, so each row's
+  /// value shows what was just chosen there.
+  Future<void> _visit(Future<dynamic> Function() open) async {
+    await open();
+    if (mounted) setState(() {});
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final themeMode = context.watch<ThemeController>().themeMode;
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -49,7 +66,7 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   SettingsRow(
                     title: 'Change Password',
-                    icon: Assets.icons.passwordIcon,
+                    materialIcon: Icons.key_outlined,
                     onTap:
                         () => NavigationService.navigateTo(
                           Routes.changePasswordRoute,
@@ -62,31 +79,37 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   SettingsRow(
                     title: 'Read Receipts',
-                    icon: Assets.icons.privacyIcon,
+                    materialIcon: Icons.done_all_rounded,
+                    value: readReceiptsValue(),
                     onTap:
-                        () => NavigationService.navigateTo(
-                          Routes.readReceiptsRoute,
+                        () => _visit(
+                          () => NavigationService.navigateTo(
+                            Routes.readReceiptsRoute,
+                          ),
                         ),
                   ),
                   SettingsRow(
                     title: 'Last Seen and Online',
-                    icon: Assets.icons.privacyIcon,
+                    materialIcon: Icons.access_time_rounded,
+                    value: lastSeenValue(),
                     onTap:
-                        () => Navigator.of(context).push(
-                          MaterialPageRoute(
-                            builder: (_) => const LastSeenSettingsScreen(),
+                        () => _visit(
+                          () => Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const LastSeenSettingsScreen(),
+                            ),
                           ),
                         ),
                   ),
                   SettingsRow(
                     title: 'Blocked Users',
-                    icon: Assets.icons.blockIcon,
+                    materialIcon: Icons.block_rounded,
                     onTap:
                         () => NavigationService.navigateTo(Routes.blockRoute),
                   ),
                   SettingsRow(
                     title: 'Permissions',
-                    icon: Assets.icons.passwordIcon,
+                    materialIcon: Icons.shield_outlined,
                     onTap:
                         () => NavigationService.navigateTo(
                           Routes.permissionRoute,
@@ -99,7 +122,8 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   SettingsRow(
                     title: 'Appearance',
-                    icon: Assets.icons.privacyIcon,
+                    materialIcon: Icons.contrast_rounded,
+                    value: appearanceValue(themeMode),
                     onTap:
                         () => NavigationService.navigateTo(
                           Routes.appearanceRoute,
@@ -120,15 +144,18 @@ class SettingsScreen extends StatelessWidget {
                 children: [
                   SettingsRow(
                     title: 'Usage Data',
-                    icon: Assets.icons.privacyIcon,
+                    materialIcon: Icons.bar_chart_rounded,
+                    value: usageDataValue(),
                     onTap:
-                        () => NavigationService.navigateTo(
-                          Routes.analyticsSettingsRoute,
+                        () => _visit(
+                          () => NavigationService.navigateTo(
+                            Routes.analyticsSettingsRoute,
+                          ),
                         ),
                   ),
                   SettingsRow(
                     title: 'Privacy Policy',
-                    icon: Assets.icons.privacyIcon,
+                    materialIcon: Icons.description_outlined,
                     onTap:
                         () => NavigationService.navigateTo(Routes.privacyRoute),
                   ),
@@ -218,3 +245,24 @@ class SettingsScreen extends StatelessWidget {
     }
   }
 }
+
+/// "On" or "Off" for [on].
+String _onOff(bool on) => on ? 'On' : 'Off';
+
+/// The Read Receipts row's value, from the choice mirrored on the phone
+/// (on unless turned off).
+String readReceiptsValue() => _onOff(appData.read(kKeyReadReceipts) != false);
+
+/// The Last Seen row's value: who may see it, as its own screen words it.
+String lastSeenValue() =>
+    appData.read(kKeyLastSeenPrivacy) == 'nobody' ? 'Nobody' : 'My friends';
+
+/// The Appearance row's value for [mode].
+String appearanceValue(ThemeMode mode) => switch (mode) {
+  ThemeMode.light => 'Light',
+  ThemeMode.dark => 'Dark',
+  ThemeMode.system => 'System',
+};
+
+/// The Usage Data row's value: off once the user opted out.
+String usageDataValue() => _onOff(!locator<AnalyticsConsent>().isOptedOut);

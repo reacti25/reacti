@@ -22,6 +22,16 @@ void main() {
       expect(at(DateTime(2026, 12, 3, 20, 41)), 'last seen 3/12/2026 at 20:41');
     });
 
+    test('a screen can write the time in the phone\'s own clock style', () {
+      final line = presenceLine(
+        lastSeenAt: DateTime(2026, 12, 7, 22, 4),
+        now: now,
+        clock: (_) => '10:04 PM',
+      );
+
+      expect(line, 'last seen today at 10:04 PM');
+    });
+
     test('hidden or unknown shows nothing', () {
       expect(presenceLine(), isNull);
     });
@@ -39,7 +49,7 @@ void main() {
         );
         peer.watch(5);
         async.flushMicrotasks();
-        expect(peer.line, 'online');
+        expect(peer.line(), 'online');
         async.elapse(const Duration(seconds: 61));
         expect(asks, 3);
         peer.dispose();
@@ -60,16 +70,16 @@ void main() {
         peer.watch(5);
         async.flushMicrotasks();
 
-        expect(peer.line, startsWith('last seen'));
+        expect(peer.line(), startsWith('last seen'));
         peer.typing();
-        expect(peer.line, 'typing…');
+        expect(peer.line(), 'typing…');
         // Someone typing is in the app: online once the signal fades.
         async.elapse(kTypingShowFor);
-        expect(peer.line, 'online');
+        expect(peer.line(), 'online');
 
         peer.typing();
         peer.messageArrived();
-        expect(peer.line, 'online');
+        expect(peer.line(), 'online');
         peer.dispose();
       });
     });
@@ -82,7 +92,7 @@ void main() {
         peer.watch(5);
         async.flushMicrotasks();
         peer.messageArrived();
-        expect(peer.line, isNull);
+        expect(peer.line(), isNull);
         peer.dispose();
       });
     });

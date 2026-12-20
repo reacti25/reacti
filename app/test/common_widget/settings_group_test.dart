@@ -52,45 +52,70 @@ void main() {
     expect(taps, ['Settings']);
   });
 
-  testWidgets('row text reads in light mode', (tester) async {
+  testWidgets('row text and icon read in light mode', (tester) async {
     await pumpInApp(tester, _group(['App Lock'], []), theme: AppTheme.light);
 
     final title = tester.widget<Text>(find.text('App Lock'));
     expect(title.style?.color, ReactiColors.light.textPrimary);
     final icon = tester.widget<Icon>(find.byIcon(Icons.lock));
-    expect(icon.color, ReactiColors.light.onBrandFill);
+    expect(icon.color, ReactiColors.light.textSecondary);
   });
 
-  /// The colour of the rounded tile behind the lock icon.
-  Color tileOf(WidgetTester tester) =>
-      (tester
-                  .widget<Container>(
-                    find
-                        .ancestor(
-                          of: find.byIcon(Icons.lock),
-                          matching: find.byType(Container),
-                        )
-                        .first,
-                  )
-                  .decoration!
-              as BoxDecoration)
-          .color!;
+  // Lime is kept for a screen's one main action (design review 2026-12-20),
+  // so the icon is a plain grey glyph with no coloured tile behind it.
+  for (final (name, theme, colors) in [
+    ('light', AppTheme.light, ReactiColors.light),
+    ('dark', AppTheme.dark, ReactiColors.dark),
+  ]) {
+    testWidgets('the icon is grey with no tile on $name', (tester) async {
+      await pumpInApp(tester, _group(['App Lock'], []), theme: theme);
 
-  testWidgets('icon tile is lime on light, so the brand shows on white', (
+      expect(
+        tester.widget<Icon>(find.byIcon(Icons.lock)).color,
+        colors.textSecondary,
+      );
+      final boxes = tester.widgetList<Container>(
+        find.ancestor(
+          of: find.byIcon(Icons.lock),
+          matching: find.byType(Container),
+        ),
+      );
+      for (final box in boxes) {
+        final color = (box.decoration as BoxDecoration?)?.color;
+        expect(color, isNot(colors.brandFill));
+        expect(color, isNot(colors.surfaceVariant));
+      }
+    });
+  }
+
+  testWidgets('a value shows before the chevron, and none without one', (
     tester,
   ) async {
-    await pumpInApp(tester, _group(['App Lock'], []), theme: AppTheme.light);
+    await pumpInApp(
+      tester,
+      SettingsGroup(
+        title: 'PRIVACY',
+        children: [
+          SettingsRow(
+            title: 'Read Receipts',
+            materialIcon: Icons.done_all,
+            value: 'On',
+            onTap: () {},
+          ),
+          SettingsRow(title: 'Help', materialIcon: Icons.help, onTap: () {}),
+        ],
+      ),
+    );
 
-    expect(tileOf(tester), ReactiColors.light.brandFill);
-  });
-
-  testWidgets('icon tile stays grey with a lime glyph on dark', (tester) async {
-    await pumpInApp(tester, _group(['App Lock'], []), theme: AppTheme.dark);
-
-    expect(tileOf(tester), ReactiColors.dark.surfaceVariant);
+    final value = find.byKey(const Key('settings-row-value'));
+    expect(value, findsOneWidget);
+    expect(tester.widget<Text>(value).data, 'On');
     expect(
-      tester.widget<Icon>(find.byIcon(Icons.lock)).color,
-      ReactiColors.dark.brandAccent,
+      tester.getTopRight(value).dx,
+      lessThanOrEqualTo(
+        tester.getTopLeft(find.byIcon(Icons.chevron_right_rounded).first).dx +
+            0.01,
+      ),
     );
   });
 }

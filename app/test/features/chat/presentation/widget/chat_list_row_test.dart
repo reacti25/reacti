@@ -160,4 +160,34 @@ void main() {
     // The count says it already: no second mark.
     expect(find.byKey(const Key('chat-row-marked-unread')), findsNothing);
   });
+
+  testWidgets('a chat with an exact time shows a clock time, not "2m"', (
+    tester,
+  ) async {
+    final at = DateTime.now();
+    await pumpRow(
+      tester,
+      Chat(
+        type: 'group',
+        id: 7,
+        name: 'Maya',
+        lastMessageTime: '2m',
+        lastMessageAt: at,
+      ),
+    );
+
+    expect(find.text('2m'), findsNothing);
+    expect(
+      find.text(
+        TimeOfDay.fromDateTime(at).format(tester.element(find.text('Maya'))),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('without an exact time it keeps the server text', (tester) async {
+    await pumpRow(tester, chat());
+
+    expect(find.text('2m'), findsOneWidget);
+  });
 }
