@@ -15,11 +15,13 @@ import '../gen/assets.gen.dart';
 /// each phone's video tool as a finished PNG, so both phones show the very
 /// same card and neither decides anything about its looks.
 ///
-/// The picture is the clip's size ([ClipRecipe.width] by
-/// [ClipRecipe.height]). Asking again returns the one already drawn.
-Future<Uint8List> clipEndCard() => _card ??= _paint();
+/// The picture is the clip's size: [ClipRecipe.width] by [height] (the
+/// recipe's, which follows the media's shape). Asking again for the same
+/// height returns the one already drawn.
+Future<Uint8List> clipEndCard(int height) => _cards[height] ??= _paint(height);
 
-Future<Uint8List>? _card;
+/// Cards already drawn, by height; a handful at most (one per media shape).
+final Map<int, Future<Uint8List>> _cards = {};
 
 /// What the card says under the logo.
 const String _title = 'Made with Reacti';
@@ -27,8 +29,8 @@ const String _title = 'Made with Reacti';
 /// The app's lime, for the address.
 const ui.Color _lime = ui.Color(0xFFDCFC53);
 
-Future<Uint8List> _paint() async {
-  const size = ui.Size(ClipRecipe.width + 0.0, ClipRecipe.height + 0.0);
+Future<Uint8List> _paint(int height) async {
+  final size = ui.Size(ClipRecipe.width + 0.0, height + 0.0);
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder, ui.Offset.zero & size);
   canvas.drawColor(const ui.Color(0xFF000000), ui.BlendMode.src);
@@ -58,7 +60,7 @@ Future<Uint8List> _paint() async {
   link.paint(canvas, ui.Offset((size.width - link.width) / 2, top));
 
   final picture = recorder.endRecording();
-  final image = await picture.toImage(ClipRecipe.width, ClipRecipe.height);
+  final image = await picture.toImage(ClipRecipe.width, height);
   final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
   logo.picture.dispose();
   picture.dispose();

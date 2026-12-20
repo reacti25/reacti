@@ -387,7 +387,8 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   );
   expect(clip!['message_type'], isNot('reaction'));
 
-  // The file that arrived is the recipe's tall picture, and lasts as long
+  // The file that arrived is the recipe's picture (the lab's video is wide,
+  // so 9:16; a tall media's clip is shaped to its pair), and lasts as long
   // as the reaction minus the 0.2 s the camera ran before the media, plus
   // the end card.
   final arrived = VideoPlayerController.networkUrl(

@@ -185,7 +185,7 @@ void main() {
     expect(find.byKey(const Key('clip-share-system')), findsNothing);
     // One kept clip per reaction, private and group ids kept apart.
     // The tail says how the reaction is cut (here: around the middle).
-    expect(maker.keys, ['v2-s42-13-0-75']);
+    expect(maker.keys, ['v3-s42-0-0-100']);
 
     maker.progress!(0.5);
     await tester.pump();
@@ -222,7 +222,7 @@ void main() {
       ),
     );
 
-    expect(maker.keys, ['v2-g42-13-0-75']);
+    expect(maker.keys, ['v3-g42-0-0-100']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 

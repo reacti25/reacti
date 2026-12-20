@@ -91,14 +91,14 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
 
   /// The name the finished clip is kept under on the phone.
   ///
-  /// "v2": a change to the recipe gets a new number, so clips kept under the
+  /// "v3": a change to the recipe gets a new number, so clips kept under the
   /// old look are not handed out again. The last three numbers say how the
   /// reaction is cut around the face: a clip made before the phone found the
   /// face is not handed out once it has.
   String get _key {
     final pair = widget.pair;
     final cut = widget.recipe.reactionCrop;
-    return 'v2-${pair.isGroup ? 'g' : 's'}${pair.reactionId}'
+    return 'v3-${pair.isGroup ? 'g' : 's'}${pair.reactionId}'
         '-${(cut.left * 100).round()}-${(cut.top * 100).round()}'
         '-${(cut.width * 100).round()}';
   }
