@@ -66,10 +66,15 @@ class MediaMetaChip extends StatelessWidget {
 /// For a [Stack] that fills the media.
 Widget mediaCorner({required bool isVideo, required Widget child}) {
   final inset = 8.w;
+  // Bounded on both sides, so a chip wider than a narrow photo is cut at its
+  // end with "…" instead of losing its start (the time) past the edge.
   return Positioned(
+    left: inset,
     right: inset,
     top: isVideo ? inset : null,
     bottom: isVideo ? null : inset,
-    child: IgnorePointer(child: child),
+    child: IgnorePointer(
+      child: Align(alignment: Alignment.centerRight, child: child),
+    ),
   );
 }

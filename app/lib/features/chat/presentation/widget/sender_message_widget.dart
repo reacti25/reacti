@@ -412,7 +412,11 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                             Padding(
                               padding: EdgeInsets.only(
                                 right: 3.w,
-                                bottom: 10.h,
+                                // The status line under it brings its own gap.
+                                bottom:
+                                    widget.sealStep != null && !hasMessage
+                                        ? 4.h
+                                        : 10.h,
                               ),
                               child: ClipRRect(
                                 // The corners of a text bubble, so a sent
@@ -574,6 +578,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         readReceiptsEnabled: widget.readReceiptsEnabled,
                         isEdited: widget.isEdited,
                       ),
+                    if (_buildSealStatus() case final status?) status,
                   ],
                 ),
               ),
@@ -590,22 +595,31 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
     return widget.isLocal && progress != null && progress < 1.0;
   }
 
-  /// The words in the bottom corner of my sent photo or video: the time and
-  /// where it stands for the recipient ("18:41 · Opened"), as WhatsApp puts
-  /// the time and ticks on a photo. A captioned photo leaves the time to its
-  /// caption bubble; with nothing to say the corner stays empty.
+  /// The time in the corner of my sent photo or video, as WhatsApp prints
+  /// it on a photo. A captioned photo leaves the time to its caption bubble;
+  /// then the corner stays empty. Where it stands for the recipient is the
+  /// line under it ([_buildSealStatus]), not in here: a narrow photo had no
+  /// room for both.
   Widget _buildMediaCorner() {
     final time = hasMessage ? null : widget.time;
-    final step = widget.sealStep;
-    if (step != null) {
-      return SealedStatusTracker(
-        step: step,
-        label: widget.sealLabel,
-        time: time,
-      );
-    }
     if (time == null || time.isEmpty) return const SizedBox.shrink();
     return MediaMetaChip(text: time);
+  }
+
+  /// "Sealed", "Opened" or "Reaction back" under my sent photo or video (and
+  /// under its caption, when it has one), or nothing for any other message.
+  Widget? _buildSealStatus() {
+    final step = widget.sealStep;
+    if (step == null ||
+        !hasFile ||
+        widget.oneTimeLabel != null ||
+        widget.messageType == 'reaction') {
+      return null;
+    }
+    return Padding(
+      padding: EdgeInsets.only(right: 8.w, bottom: 10.h),
+      child: SealedStatusTracker(step: step, label: widget.sealLabel),
+    );
   }
 
   /// Puts the one-time coach mark on [media], the first thing this install

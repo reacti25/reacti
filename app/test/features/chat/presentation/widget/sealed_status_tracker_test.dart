@@ -1,9 +1,8 @@
 // Tests for the sender's sealed-media status: how the step is picked from
-// the message's data, and how it is written in the media's corner.
+// the message's data, and how it is written in the line under the media.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:reacti_app/features/chat/presentation/widget/media_meta_chip.dart';
 import 'package:reacti_app/features/chat/presentation/widget/sealed_status_tracker.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 
@@ -73,29 +72,19 @@ void main() {
   });
 
   group('SealedStatusTracker', () {
-    testWidgets('writes one word, the current step, in the corner chip', (
+    testWidgets('writes one word, the current step, and no time', (
       tester,
     ) async {
       await _pumpAt(tester, SealStep.opened);
 
-      expect(find.byType(MediaMetaChip), findsOneWidget);
       expect(find.text('Opened'), findsOneWidget);
       expect(find.text('Sealed'), findsNothing);
       expect(find.text('Reaction back'), findsNothing);
+      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
     });
 
-    testWidgets('puts the time before the word when given one', (tester) async {
-      await pumpInApp(
-        tester,
-        const SealedStatusTracker(step: SealStep.sealed, time: '18:41'),
-      );
-
-      expect(find.text('18:41 ·'), findsOneWidget);
-      expect(find.text('Sealed'), findsOneWidget);
-    });
-
-    testWidgets('"Opened" is white, "Reaction back" bold lime, in light mode '
-        'too (the chip is dark in both)', (tester) async {
+    testWidgets('"Opened" is quiet grey; "Reaction back" is dark text beside '
+        'a lime tick, never lime text on white', (tester) async {
       await pumpInApp(
         tester,
         const SealedStatusTracker(step: SealStep.opened),
@@ -103,7 +92,7 @@ void main() {
       );
       expect(
         tester.widget<Text>(find.text('Opened')).style!.color,
-        Colors.white,
+        ReactiColors.light.textSecondary,
       );
 
       await pumpInApp(
@@ -112,16 +101,23 @@ void main() {
         theme: AppTheme.light,
       );
       final word = tester.widget<Text>(find.text('Reaction back'));
-      expect(word.style!.color, ReactiColors.light.brandFill);
-      expect(word.style!.fontWeight, FontWeight.w700);
+      expect(word.style!.color, ReactiColors.light.textPrimary);
+      expect(word.style!.fontWeight, FontWeight.w600);
+      final disc = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(Icons.check_rounded),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(
+        (disc.decoration! as BoxDecoration).color,
+        ReactiColors.light.brandFill,
+      );
     });
 
     testWidgets('a screen reader hears the status', (tester) async {
       final semantics = tester.ensureSemantics();
-      await pumpInApp(
-        tester,
-        const SealedStatusTracker(step: SealStep.opened, time: '18:41'),
-      );
+      await pumpInApp(tester, const SealedStatusTracker(step: SealStep.opened));
       expect(find.bySemanticsLabel('Status: Opened'), findsOneWidget);
       semantics.dispose();
     });
