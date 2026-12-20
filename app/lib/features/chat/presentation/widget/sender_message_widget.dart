@@ -390,7 +390,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                       ),
                     // My reaction pins the media it answers in its own
                     // corner, so the quote tile would show it twice.
-                    if (widget.replyTo != null && !_reactionShowsOriginal)
+                    if (widget.replyTo != null)
                       SenderReplyQuote(
                         replyTo: widget.replyTo,
                         onTapReply: widget.onTapReply,
@@ -660,12 +660,12 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
 
   /// Builds my own reaction the way a friend's reaction is drawn (see
   /// [ReturnedReactionBubble]): the face filling a photo-shaped bubble
-  /// against the right edge, the media it answers pinned in its corner, and
-  /// in its bottom corner the time and the quiet "watched" dot (a spinner
+  /// against the right edge, under the quote of what it answers, and in its
+  /// bottom corner the time and the quiet "watched" dot (a spinner
   /// while the reaction is still uploading).
   ///
-  /// A tap opens it big ([_openReaction]); Replay and Full screen are in the
-  /// press-and-hold menu ([menuExtras]). Drawing only: the clip is the same
+  /// A tap opens it big ([_openReaction]), its corner button full screen
+  /// alone; Replay is in the press-and-hold menu ([menuExtras]). Drawing only: the clip is the same
   /// cached player, and how the reaction is recorded and uploaded is
   /// untouched.
   Widget _buildReactionBubble() {
@@ -674,11 +674,6 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
       child: ReturnedReactionBubble(
         outgoing: true,
         meta: widget.time ?? '',
-        original: _buildOriginalThumbnail(),
-        onOriginalTap: () {
-          final id = widget.replyTo?.id;
-          if (id is int) widget.onTapReply?.call(id);
-        },
         // The reaction is the app's only "did they see my reaction" signal:
         // a hollow ring that fills once the recipient watches it.
         trailing:
@@ -694,35 +689,11 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                 ),
         video: _buildReactionVideo(),
         onTap: _openReaction,
+        // Where a tap opens "Watch together", the corner button is the way
+        // to watch the reaction alone.
+        onFullScreen: widget.watchTogether != null ? _openFullScreen : null,
       ),
     );
-  }
-
-  /// Whether this is my reaction with the media it answers pinned in its
-  /// corner (see [_buildOriginalThumbnail]).
-  bool get _reactionShowsOriginal =>
-      widget.messageType == 'reaction' && _buildOriginalThumbnail() != null;
-
-  /// A tiny thumbnail of the media my reaction answers, or null: the photo,
-  /// or a dark tile with a play mark for a video (no still of a video is
-  /// stored). I opened that media to react to it, so showing it reveals
-  /// nothing sealed, and the quote tile it replaces showed the same picture.
-  /// A quote the server still marks sealed is left to the quote tile, which
-  /// draws it sealed, and so is a one-time reaction (drawn as a notice).
-  Widget? _buildOriginalThumbnail() {
-    final original = widget.replyTo;
-    if (original == null ||
-        widget.oneTimeLabel != null ||
-        quoteIsSealed(original.isBlurred)) {
-      return null;
-    }
-    final String? file = original.file is String ? original.file : null;
-    if (file == null || !file.startsWith('http')) return null;
-    return switch (original.mediaType) {
-      'image' => InboxCustomNetworkImage(urls: file, fit: BoxFit.cover),
-      'video' => const QuotedVideoTile(),
-      _ => null,
-    };
   }
 
   /// What a tap on my reaction does: "Watch together" where it is offered,

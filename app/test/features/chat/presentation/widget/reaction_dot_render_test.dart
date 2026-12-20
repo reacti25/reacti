@@ -120,8 +120,8 @@ void main() {
     expect(labels, ['Full screen', 'Replay']);
   });
 
-  testWidgets('my reaction pins the photo it answers in its corner instead '
-      'of a quote tile above', (tester) async {
+  testWidgets('my reaction shows what it answers as the quote above it, '
+      'with no picture inside the face', (tester) async {
     await tester.pumpWidget(
       _wrap(
         SenderMessageWidget(
@@ -145,8 +145,8 @@ void main() {
     );
     await tester.pump(const Duration(seconds: 6));
 
-    expect(find.byKey(const Key('reaction-original')), findsOneWidget);
-    expect(find.byType(SenderReplyQuote), findsNothing);
+    expect(find.byKey(const Key('reaction-original')), findsNothing);
+    expect(find.byType(SenderReplyQuote), findsOneWidget);
   });
 
   group('face framing of my own reaction circle', () {

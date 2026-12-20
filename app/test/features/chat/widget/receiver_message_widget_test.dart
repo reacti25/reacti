@@ -63,6 +63,7 @@ import 'package:reacti_app/theme/app_theme.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reacti_app/features/chat/presentation/watch_together_screen.dart';
 
 import '../../../support/fake_video_player_platform.dart';
 import '../../../support/test_storage.dart';
@@ -107,8 +108,10 @@ ReceiverMessageWidget _build({
   bool startsRun = true,
   bool inCluster = false,
   String? time,
+  WatchTogetherPair? watchTogether,
 }) {
   return ReceiverMessageWidget(
+    watchTogether: watchTogether,
     replyTo: replyTo,
     inCluster: inCluster,
     time: time,
@@ -470,52 +473,26 @@ void main() {
       mediaType: 'image',
     );
 
-    testWidgets('to my own photo shows the photo once: as its thumbnail, '
-        'with no quote tile above', (tester) async {
-      await appData.write(kKeyUserId, 99);
-      addTearDown(() => appData.remove(kKeyUserId));
-      await tester.pumpWidget(_wrap(reaction(replyTo: photoFrom(99))));
-      await tester.pump();
+    // Achia, staging 1257: what a reaction answers is the quote above it,
+    // as in the live app, never a picture inside the face.
+    for (final (whose, sender) in [('my own', 99), ("someone else's", 7)]) {
+      testWidgets('to $whose photo shows the quote above it and nothing '
+          'inside the face', (tester) async {
+        await appData.write(kKeyUserId, 99);
+        addTearDown(() => appData.remove(kKeyUserId));
+        await tester.pumpWidget(_wrap(reaction(replyTo: photoFrom(sender))));
+        await tester.pump();
 
-      expect(find.byKey(const Key('reaction-original')), findsOneWidget);
-      expect(find.byType(ReceiverReplyQuote), findsNothing);
-    });
-
-    testWidgets("to someone else's photo keeps the quote tile (no thumbnail)", (
-      tester,
-    ) async {
-      await appData.write(kKeyUserId, 99);
-      addTearDown(() => appData.remove(kKeyUserId));
-      await tester.pumpWidget(_wrap(reaction(replyTo: photoFrom(7))));
-      await tester.pump();
-
-      expect(find.byKey(const Key('reaction-original')), findsNothing);
-      expect(find.byType(ReceiverReplyQuote), findsOneWidget);
-    });
-
-    testWidgets('to my own video pins a video tile in its corner', (
-      tester,
-    ) async {
-      await appData.write(kKeyUserId, 99);
-      addTearDown(() => appData.remove(kKeyUserId));
-      final video = ReplyTo(
-        id: 5,
-        senderId: 99,
-        file: 'https://example.invalid/original.mp4',
-        mediaType: 'video',
-      );
-      await tester.pumpWidget(_wrap(reaction(replyTo: video)));
-      await tester.pump();
-
-      expect(
-        find.descendant(
-          of: find.byKey(const Key('reaction-original')),
-          matching: find.byType(QuotedVideoTile),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byType(ReceiverReplyQuote), findsNothing);
-    });
+        expect(find.byType(ReceiverReplyQuote), findsOneWidget);
+        expect(find.byKey(const Key('reaction-original')), findsNothing);
+        expect(
+          tester.getBottomLeft(find.byType(ReceiverReplyQuote)).dy,
+          lessThanOrEqualTo(
+            tester.getTopLeft(find.byKey(const Key('reaction-bubble'))).dy,
+          ),
+        );
+      });
+    }
 
     testWidgets("is one photo-shaped bubble named for a screen reader by the "
         "reactor, with the time in its corner", (tester) async {
@@ -685,6 +662,52 @@ void main() {
               address,
             ).flickVideoManager!.videoPlayerController!.pause(),
       );
+      await close(tester);
+    });
+
+    testWidgets('where a tap opens Watch together, the corner button opens '
+        'the reaction alone, full screen', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(
+            file: address,
+            fileType: 'video',
+            messageType: 'reaction',
+            watchTogether: const WatchTogetherPair(
+              mediaUrl: 'https://example.invalid/photo.jpg',
+              mediaIsVideo: false,
+              reactionUrl: address,
+              reactionLabel: 'Maya',
+            ),
+          ),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+
+      await tester.tap(find.byKey(const Key('reaction-full-screen')));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(find.byType(FullScreenVideoViewer), findsOneWidget);
+
+      await tester.runAsync(
+        () =>
+            VideoControllerCache.getFlickManager(
+              address,
+            ).flickVideoManager!.videoPlayerController!.pause(),
+      );
+      await close(tester);
+    });
+
+    testWidgets('without Watch together there is no corner button: the tap '
+        'itself opens full screen', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          _build(file: address, fileType: 'video', messageType: 'reaction'),
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.byKey(const Key('reaction-full-screen')), findsNothing);
       await close(tester);
     });
 
