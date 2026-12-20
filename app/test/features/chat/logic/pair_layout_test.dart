@@ -25,6 +25,16 @@ void main() {
     expect(layout.media.width / layout.media.height, closeTo(0.42, 0.01));
   });
 
+  test('with all of it kept, tall media keeps its own shape', () {
+    for (final aspect in [0.45, 9 / 16, 3 / 4]) {
+      final layout = PairLayout(box: _box, mediaAspect: aspect, kept: 1);
+
+      final shape = layout.media.width / layout.media.height;
+      expect(shape, closeTo(aspect, 0.001), reason: 'aspect $aspect');
+      expect(layout.reaction.size, layout.media.size);
+    }
+  });
+
   test('a tall photo that is not as narrow keeps 9:16 halves', () {
     final layout = PairLayout(box: _box, mediaAspect: 3 / 4);
 
