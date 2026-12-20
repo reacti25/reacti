@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-20T13:50:37Z",
+  "generatedAt": "2026-12-20T13:55:36Z",
   "runs": [
     {
-      "id": 50633552837,
+      "id": 50634039928,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-20T13:50:26Z",
-      "updatedAt": "2026-12-20T13:50:32Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50633552837",
+      "createdAt": "2026-12-20T13:55:24Z",
+      "updatedAt": "2026-12-20T13:55:30Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50634039928",
       "durationSec": 6
+    },
+    {
+      "id": 50633576931,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "2c81268c6e3382086f65b351bf40eb99fb99d2dd",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-20T13:50:40Z",
+      "updatedAt": "2026-12-20T13:51:08Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50633576931",
+      "durationSec": 28
+    },
+    {
+      "id": 50633552837,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-20T13:50:26Z",
+      "updatedAt": "2026-12-20T13:50:41Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50633552837",
+      "durationSec": 15
     },
     {
       "id": 50631239544,
@@ -186,15 +212,15 @@
     {
       "id": 50630920395,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
       "displayTitle": "fix(chat): the sealed status sits under the photo, so its time is nev…",
       "createdAt": "2026-12-20T13:24:53Z",
-      "updatedAt": "2026-12-20T13:41:32Z",
+      "updatedAt": "2026-12-20T13:55:22Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50630920395",
-      "durationSec": 999
+      "durationSec": 1829
     },
     {
       "id": 50630920289,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-20T09:20:35Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50606864007",
       "durationSec": 15
-    },
-    {
-      "id": 50606797052,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "design/recommended-round",
-      "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
-      "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
-      "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T09:21:00Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50606797052",
-      "durationSec": 79
-    },
-    {
-      "id": 50606797005,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "design/recommended-round",
-      "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
-      "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
-      "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T09:50:23Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50606797005",
-      "durationSec": 1842
     }
   ]
 }
