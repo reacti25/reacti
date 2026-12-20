@@ -1,6 +1,32 @@
 {
-  "generatedAt": "2026-12-20T13:27:55Z",
+  "generatedAt": "2026-12-20T13:50:37Z",
   "runs": [
+    {
+      "id": 50633552837,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-20T13:50:26Z",
+      "updatedAt": "2026-12-20T13:50:32Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50633552837",
+      "durationSec": 6
+    },
+    {
+      "id": 50631239544,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "9e2bf59bc624bd7825b6ee8aa4d5e48a6226bd3f",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-20T13:27:57Z",
+      "updatedAt": "2026-12-20T13:28:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50631239544",
+      "durationSec": 37
+    },
     {
       "id": 50631227345,
       "name": "Post-deploy Smoke Tests",
@@ -17,15 +43,15 @@
     {
       "id": 50631213297,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
       "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-20T13:27:42Z",
-      "updatedAt": "2026-12-20T13:27:51Z",
+      "updatedAt": "2026-12-20T13:27:59Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50631213297",
-      "durationSec": 9
+      "durationSec": 17
     },
     {
       "id": 50631131332,
@@ -108,15 +134,15 @@
     {
       "id": 50631051180,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "feat/watch-reaction-alone",
       "headSha": "71330f4ea4613f07c02144586b9788dedab8713a",
       "displayTitle": "feat(watch-together): tap the face to watch the reaction alone",
       "createdAt": "2026-12-20T13:26:05Z",
-      "updatedAt": "2026-12-20T13:26:05Z",
+      "updatedAt": "2026-12-20T13:50:24Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50631051180",
-      "durationSec": 0
+      "durationSec": 1459
     },
     {
       "id": 50631051156,
@@ -147,15 +173,15 @@
     {
       "id": 50630929863,
       "name": "iOS Staging to TestFlight",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
       "displayTitle": "iOS Staging to TestFlight",
       "createdAt": "2026-12-20T13:24:58Z",
-      "updatedAt": "2026-12-20T13:25:03Z",
+      "updatedAt": "2026-12-20T13:38:17Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50630929863",
-      "durationSec": 5
+      "durationSec": 799
     },
     {
       "id": 50630920395,
@@ -166,9 +192,9 @@
       "headSha": "f469cf80c61914bae4b26dc95835398822d676e6",
       "displayTitle": "fix(chat): the sealed status sits under the photo, so its time is nev…",
       "createdAt": "2026-12-20T13:24:53Z",
-      "updatedAt": "2026-12-20T13:25:00Z",
+      "updatedAt": "2026-12-20T13:41:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50630920395",
-      "durationSec": 7
+      "durationSec": 999
     },
     {
       "id": 50630920289,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-20T09:50:23Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50606797005",
       "durationSec": 1842
-    },
-    {
-      "id": 50606796994,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "design/recommended-round",
-      "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
-      "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
-      "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T10:28:52Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50606796994",
-      "durationSec": 4151
-    },
-    {
-      "id": 50606796987,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "design/recommended-round",
-      "headSha": "601fdffd9372c39cb3147bfdab5e0b24f6bec2ff",
-      "displayTitle": "feat(design): one clock, WhatsApp chat bar, calmer settings and profile (design round 1)",
-      "createdAt": "2026-12-20T09:19:41Z",
-      "updatedAt": "2026-12-20T09:20:32Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50606796987",
-      "durationSec": 51
     }
   ]
 }
