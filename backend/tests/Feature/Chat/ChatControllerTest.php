@@ -207,8 +207,8 @@ class ChatControllerTest extends TestCase
     /**
      * The chat-list subtitle labels each conversation by what its last message
      * is AND its open/viewed state for this viewer: received-but-unopened media
-     * announces "New photo"/"New video"; once opened it's "Photo"/"Video"; a
-     * received reaction is "New reaction" until watched, then "Reaction viewed".
+     * reads "Sealed photo"/"Sealed video"; once opened it's "Photo"/"Video"; a
+     * received reaction is "Reaction back" until watched, then "Reaction".
      * Here the message is received (bob → alice) so the state labels apply.
      *
      * @param  array<string, mixed>  $overrides  Last-message factory overrides.
@@ -238,28 +238,35 @@ class ChatControllerTest extends TestCase
     public static function previewLabelCases(): array
     {
         return [
-            'new photo' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => null], '📷 New photo'],
-            'new video' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => null], '🎬 New video'],
+            'new photo' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => null], '🔒 Sealed photo'],
+            'new video' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => null], '🔒 Sealed video'],
             'opened photo' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => null, 'is_viewed' => true], '📷 Photo'],
             'opened video' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => null, 'is_viewed' => true], '🎬 Video'],
-            'new reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null], '🫣 New reaction'],
-            'reaction viewed' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null, 'is_viewed' => true], '🤭 Reaction viewed'],
+            'new reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null], '🤭 Reaction back'],
+            'reaction viewed' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null, 'is_viewed' => true], '🤭 Reaction'],
             'text' => [['text' => 'hello there'], 'hello there'],
             // A caption must not hide the media: a captioned sealed photo still
             // previews as a photo, so the list never leaks what the caption
             // says before the photo is opened.
-            'captioned new photo' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => 'look at this'], '📷 New photo'],
+            'captioned new photo' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => 'look at this'], '🔒 Sealed photo'],
             'captioned opened video' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => 'ha', 'is_viewed' => true], '🎬 Video'],
-            'captioned reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => 'lol'], '🫣 New reaction'],
+            'captioned reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => 'lol'], '🤭 Reaction back'],
             // An attachment that is not a photo or video keeps its caption.
             'captioned other file' => [['file' => 'x/notes.pdf', 'file_type' => 'file', 'text' => 'the notes'], 'the notes'],
             'uncaptioned other file' => [['file' => 'x/notes.pdf', 'file_type' => 'file', 'text' => null], '📎 File attachment'],
         ];
     }
 
-    /** The viewer's own sent media drops the "New" (it isn't waiting for them). */
+    /**
+     * The viewer's own media says where it stands: sent, then opened by the
+     * other person; the viewer's own reaction says so.
+     *
+     * @param  array<string, mixed>  $overrides  Last-message factory overrides.
+     * @param  string  $expected  The subtitle the row should render.
+     */
     #[Test]
-    public function list_combined_labels_own_sent_media_without_new(): void
+    #[DataProvider('ownPreviewLabelCases')]
+    public function list_combined_labels_own_sent_media_by_its_state(array $overrides, string $expected): void
     {
         $alice = User::factory()->create();
         $bob = User::factory()->create();
@@ -267,19 +274,32 @@ class ChatControllerTest extends TestCase
 
         Chat::factory()->create([
             'sender_id' => $alice->id, 'receiver_id' => $bob->id, 'room_id' => $room->id,
-            'file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => null,
-        ]);
+        ] + $overrides);
 
         $resp = $this->actingAs($alice, 'api')->getJson('/api/auth/chat/list');
         $resp->assertOk();
 
         $row = collect($resp->json('data.chats'))->firstWhere('id', $bob->id);
         $this->assertNotNull($row);
-        $this->assertSame('📷 Photo', $row['last_message']);
+        $this->assertSame($expected, $row['last_message']);
     }
 
-    /** Group media the viewer hasn't opened reads "New photo"; once a viewed
-     *  per-member status row exists it drops the "New". */
+    /** Cases for the subtitle of the viewer's own last message. */
+    public static function ownPreviewLabelCases(): array
+    {
+        return [
+            'photo not opened yet' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => null], '📷 Photo sent'],
+            'video not opened yet' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => null], '🎬 Video sent'],
+            'photo opened' => [['file' => 'x/photo.jpg', 'file_type' => 'image', 'text' => null, 'is_viewed' => true], '👀 Opened your photo'],
+            'video opened' => [['file' => 'x/clip.mp4', 'file_type' => 'video', 'text' => null, 'is_viewed' => true], '👀 Opened your video'],
+            'my reaction' => [['file' => 'x/reaction.mp4', 'message_type' => 'reaction', 'text' => null], '🤭 You reacted'],
+            'my text' => [['text' => 'on my way'], 'on my way'],
+        ];
+    }
+
+    /** Group media the viewer hasn't opened reads "Sealed photo" after who
+     *  sent it; once a viewed per-member status row exists it reads "Photo";
+     *  the viewer's own reads "Photo sent", with no name. */
     #[Test]
     public function list_combined_labels_group_media_by_view_state(): void
     {
@@ -293,11 +313,12 @@ class ChatControllerTest extends TestCase
             'group_id' => $group->id, 'sender_id' => $bob->id,
         ]);
 
-        // Unopened by alice → "New photo".
+        // Unopened by alice → "Sealed photo", after who sent it.
+        $name = $bob->first_name;
         $row = collect(
             $this->actingAs($alice, 'api')->getJson('/api/auth/chat/list')->json('data.chats')
         )->first(fn ($r) => $r['type'] === 'group' && $r['id'] === $group->id);
-        $this->assertSame('📷 New photo', $row['last_message']);
+        $this->assertSame("{$name}: 🔒 Sealed photo", $row['last_message']);
 
         // Alice has now viewed it → "Photo".
         GroupMessageUserStatus::create([
@@ -306,7 +327,16 @@ class ChatControllerTest extends TestCase
         $row = collect(
             $this->actingAs($alice, 'api')->getJson('/api/auth/chat/list')->json('data.chats')
         )->first(fn ($r) => $r['type'] === 'group' && $r['id'] === $group->id);
-        $this->assertSame('📷 Photo', $row['last_message']);
+        $this->assertSame("{$name}: 📷 Photo", $row['last_message']);
+
+        // Alice's own message in the group carries no name.
+        GroupMessage::factory()->withMedia()->create([
+            'group_id' => $group->id, 'sender_id' => $alice->id, 'created_at' => now()->addMinute(),
+        ]);
+        $row = collect(
+            $this->actingAs($alice, 'api')->getJson('/api/auth/chat/list')->json('data.chats')
+        )->first(fn ($r) => $r['type'] === 'group' && $r['id'] === $group->id);
+        $this->assertSame('📷 Photo sent', $row['last_message']);
     }
 
     /**

@@ -164,13 +164,10 @@ final class AppTheme {
           borderSide: BorderSide(color: c.brandAccent),
         ),
       ),
+      // A white knob on both sides, lime track when on: the iPhone switch,
+      // so a setting reads as on at a glance without a black dot on lime.
       switchTheme: SwitchThemeData(
-        thumbColor: WidgetStateProperty.resolveWith(
-          (s) =>
-              s.contains(WidgetState.selected)
-                  ? c.onBrandFill
-                  : const Color(0xFFFFFFFF),
-        ),
+        thumbColor: WidgetStateProperty.all(const Color(0xFFFFFFFF)),
         trackColor: WidgetStateProperty.resolveWith(
           (s) =>
               s.contains(WidgetState.selected) ? c.brandFill : c.surfaceVariant,

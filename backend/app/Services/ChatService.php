@@ -1118,9 +1118,10 @@ class ChatService
                 'last_message' => $lastChat?->text,
                 'last_message_file' => $lastChat?->file,
                 'last_message_type' => $lastChat?->message_type,
-                // View state drives the label ("New photo" vs "Photo",
-                // "New reaction" vs "Reaction viewed"). Received = the other
-                // party sent it; viewed = this user has opened/watched it.
+                // View state drives the label ("Sealed photo" vs "Photo",
+                // "Reaction back" vs "Reaction", "Photo sent" vs "Opened your
+                // photo"). Received = the other party sent it; viewed = the
+                // receiver has opened/watched it.
                 'last_message_received' => $lastChat !== null
                     && $lastChat->sender_id !== $authUser->id,
                 'last_message_viewed' => $lastChat !== null && (bool) $lastChat->is_viewed,
@@ -1153,8 +1154,14 @@ class ChatService
             // of listCombined already has — batch only if the list pages large.
             $gReceived = false;
             $gViewed = false;
+            $gSender = null;
             if ($lastMessage !== null) {
                 $gReceived = $lastMessage->getAttribute('sender_id') !== $authUser->id;
+                // Who sent it, so the list reads "Maya: 📷 Photo" as WhatsApp
+                // does in a group; nothing for the viewer's own message.
+                $gSender = $gReceived
+                    ? User::whereKey($lastMessage->getAttribute('sender_id'))->value('first_name')
+                    : null;
                 $status = GroupMessageUserStatus::where('message_id', $lastMessage->getAttribute('id'))
                     ->where('user_id', $authUser->id)
                     ->first();
@@ -1176,6 +1183,7 @@ class ChatService
                 'last_message_type' => $lastMessage?->getAttribute('message_type'),
                 'last_message_received' => $gReceived,
                 'last_message_viewed' => $gViewed,
+                'last_message_sender' => $gSender,
                 'last_message_time' => $lastMessage?->created_at,
                 'last_emoji' => $this->emojis->preview('group', $group->id, $lastMessage?->created_at, $authUser->id),
                 'is_active' => false,
