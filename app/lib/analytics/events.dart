@@ -156,6 +156,20 @@ final class Events {
   /// from someone who simply never sent a reaction.
   static const String permissionResult = 'permission_result';
 
+  // --- Notifications ---
+  /// A push was tapped and opened the app. `push_kind` says which kind
+  /// (messages, groups, reactions, friend_requests), so open rates can be
+  /// read per kind against what the server sent.
+  static const String pushOpened = 'push_opened';
+
+  /// The "Want to know when their reaction is back?" question was answered.
+  /// `decision` is `yes` or `not_now`.
+  static const String pushPrimerAnswered = 'push_primer_answered';
+
+  /// A switch on the Notifications page was flipped (`setting`, `enabled`).
+  static const String notificationSettingChanged =
+      'notification_setting_changed';
+
   // --- Returning users ---
   /// A sign-in attempt finished. `result` is success or failure.
   ///
@@ -224,6 +238,9 @@ final class Events {
     inviteOpened,
     inviteConnected,
     permissionResult,
+    pushOpened,
+    pushPrimerAnswered,
+    notificationSettingChanged,
     loginResult,
     friendRemoved,
     groupLeft,
@@ -427,6 +444,17 @@ final class Props {
   /// differently and a dashboard should not have to know that.
   static const String permission = 'permission';
 
+  /// Which kind of push an event refers to: `messages` | `groups` |
+  /// `reactions` | `friend_requests`, or `unknown` from an older server.
+  static const String pushKind = 'push_kind';
+
+  /// Which Notifications page switch: `messages` | `groups` | `reactions` |
+  /// `friend_requests` | `preview`.
+  static const String setting = 'setting';
+
+  /// Whether a switch was turned on (true) or off (false).
+  static const String enabled = 'enabled';
+
   /// The seven global property keys, always allowed on every event.
   static const Set<String> globals = {
     distinctId,
@@ -607,6 +635,10 @@ const Map<String, Set<String>> eventAllowlist = {
     Props.result,
     Props.msSinceFirstLaunch,
   },
+  // Notifications: only the kind or switch, never who sent what.
+  Events.pushOpened: {Props.pushKind},
+  Events.pushPrimerAnswered: {Props.decision, Props.msSinceFirstLaunch},
+  Events.notificationSettingChanged: {Props.setting, Props.enabled},
   // Sign-in. Never the email, never the reason text - only the coarse enum.
   Events.loginResult: {Props.result, Props.failureReason},
   // Leaving. Deliberately property-free: who was removed, or which group, is

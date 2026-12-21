@@ -1,5 +1,9 @@
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:reacti_app/analytics/analytics_locator.dart';
+import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/helpers/di.dart';
@@ -28,6 +32,17 @@ Future<bool> saveNotificationPrefs(Map<String, bool> changes) async {
   }
 }
 
+/// Whether this phone lets Reacti show notifications at all.
+Future<bool> pushAllowedOnPhone() async {
+  try {
+    final s = await FirebaseMessaging.instance.getNotificationSettings();
+    return s.authorizationStatus != AuthorizationStatus.denied;
+  } catch (_) {
+    // Unknown: say nothing rather than a wrong "off".
+    return true;
+  }
+}
+
 /// WhatsApp's Notifications page: Messages, Groups, Reaction notifications,
 /// Friend requests, Show preview, In-app sounds and vibration, and Reset.
 ///
@@ -35,14 +50,22 @@ Future<bool> saveNotificationPrefs(Map<String, bool> changes) async {
 /// in-app sounds are this phone's own. Banner sounds and styles stay in the
 /// phone's Settings, where iPhone and Android keep them.
 class NotificationSettingsScreen extends StatefulWidget {
-  /// [load] and [save] are injectable for tests.
-  const NotificationSettingsScreen({super.key, this.load, this.save});
+  /// [load], [save] and [pushAllowed] are injectable for tests.
+  const NotificationSettingsScreen({
+    super.key,
+    this.load,
+    this.save,
+    this.pushAllowed,
+  });
 
   /// Loads the switches; defaults to [fetchNotificationPrefs].
   final Future<Map<String, bool>?> Function()? load;
 
   /// Saves changed switches; defaults to [saveNotificationPrefs].
   final Future<bool> Function(Map<String, bool> changes)? save;
+
+  /// Whether the phone allows notifications; defaults to [pushAllowedOnPhone].
+  final Future<bool> Function()? pushAllowed;
 
   @override
   State<NotificationSettingsScreen> createState() =>
@@ -63,12 +86,32 @@ class _NotificationSettingsScreenState
   Map<String, bool> _prefs = {for (final r in _rows) r.$1: true};
   bool _sounds = appData.read(kKeySoundHapticsEnabled) != false;
 
+  /// False when the phone blocks Reacti's notifications: the switches below
+  /// then do nothing, so the page says so first.
+  bool _pushAllowed = true;
+
+  /// Checks again on coming back, typically from the phone's Settings.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     (widget.load ?? fetchNotificationPrefs)().then((p) {
       if (p != null && mounted) setState(() => _prefs = {..._prefs, ...p});
     });
+    _checkPush();
+    _lifecycle = AppLifecycleListener(onResume: _checkPush);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  Future<void> _checkPush() async {
+    final allowed = await (widget.pushAllowed ?? pushAllowedOnPhone)();
+    if (mounted) setState(() => _pushAllowed = allowed);
   }
 
   /// Saves [changes]; on failure puts the old values back and says so.
@@ -76,11 +119,24 @@ class _NotificationSettingsScreenState
     final before = Map.of(_prefs);
     setState(() => _prefs = {..._prefs, ...changes});
     final ok = await (widget.save ?? saveNotificationPrefs)(changes);
+    if (ok) _track(changes);
     if (ok || !mounted) return;
     setState(() => _prefs = before);
     ScaffoldMessenger.of(
       context,
     ).showSnackBar(const SnackBar(content: Text("Couldn't save. Try again.")));
+  }
+
+  /// Reports which switches moved, never anything else.
+  void _track(Map<String, bool> changes) {
+    try {
+      for (final e in changes.entries) {
+        analytics.track(Events.notificationSettingChanged, {
+          Props.setting: e.key,
+          Props.enabled: e.value,
+        });
+      }
+    } catch (_) {}
   }
 
   void _setSounds(bool value) {
@@ -113,6 +169,7 @@ class _NotificationSettingsScreenState
         padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 8.h),
         child: Column(
           children: [
+            if (!_pushAllowed) const _PushOffCard(),
             for (final (key, label, hint) in _rows)
               SwitchListTile(
                 key: Key('notify-$key'),
@@ -140,6 +197,36 @@ class _NotificationSettingsScreenState
               },
             ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// "Notifications are off": the phone blocks them, and only its Settings
+/// can turn them back on, so the one button opens Reacti's page there.
+class _PushOffCard extends StatelessWidget {
+  const _PushOffCard();
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return Card(
+      key: const Key('notify-off-card'),
+      margin: EdgeInsets.only(bottom: 8.h),
+      child: ListTile(
+        title: Text(
+          'Notifications are off',
+          style: TextStyle(color: scheme.onSurface),
+        ),
+        subtitle: Text(
+          "You won't know when a reaction is back. Turn them on in Settings.",
+          style: TextStyle(color: scheme.onSurfaceVariant),
+        ),
+        trailing: TextButton(
+          key: const Key('notify-open-settings'),
+          onPressed: openAppSettings,
+          child: const Text('Open Settings'),
         ),
       ),
     );

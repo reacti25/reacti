@@ -12,6 +12,7 @@ import 'package:reacti_app/features/chat/presentation/widget/sender_message_widg
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
+import 'package:reacti_app/helpers/notification_route.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/media_prefetch.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
@@ -475,6 +476,7 @@ class _InboxScreenState extends State<InboxScreen>
   @override
   void initState() {
     super.initState();
+    openChatKey = 'single:${widget.roomId}';
 
     userToken = AuthTokenStore.instance.token ?? '';
     connect();
@@ -757,6 +759,7 @@ class _InboxScreenState extends State<InboxScreen>
   /// client and clears the cached message list.
   @override
   void dispose() {
+    if (openChatKey == 'single:${widget.roomId}') openChatKey = null;
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
     _messageController.removeListener(_onComposerChanged);

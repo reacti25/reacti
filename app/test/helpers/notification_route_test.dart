@@ -92,4 +92,18 @@ void main() {
     final ok = decodeNotificationRoute({'type': 'friend_accepted', 'id': '3'});
     expect(ok!.args['tab'], 1);
   });
+
+  group('the chat a push belongs to', () {
+    test(
+      'a 1:1 push and a group push with the same id are different chats',
+      () {
+        expect(chatKeyOf({'type': 'chat_1to1', 'roomId': '7'}), 'single:7');
+        expect(chatKeyOf({'type': 'chat_group', 'roomId': '7'}), 'group:7');
+      },
+    );
+
+    test('a friends push is not about a chat', () {
+      expect(chatKeyOf({'type': 'friend_request', 'id': '3'}), isNull);
+    });
+  });
 }

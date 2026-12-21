@@ -7,13 +7,17 @@
 // in + a stored device id), never while logged out.
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reacti_app/analytics/analytics_service.dart';
+import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/profile/data/rx_add_token/rx.dart';
 import 'package:reacti_app/helpers/di.dart';
+import 'package:reacti_app/helpers/notification_route.dart';
 import 'package:reacti_app/helpers/notification_services.dart';
 import 'package:reacti_app/networks/api_access.dart' as api_access;
 import 'package:rxdart/subjects.dart';
 
+import '../support/fake_analytics_service.dart';
 import '../support/test_storage.dart';
 
 /// Records each backend re-registration so the test can assert whether — and
@@ -83,5 +87,48 @@ void main() {
     await saveAndRegisterFcmToken('rotated-token');
 
     expect(fake.calls, isEmpty);
+  });
+
+  group('the chat on screen', () {
+    tearDown(() => openChatKey = null);
+
+    test('a push for the open chat draws no banner, others still do', () {
+      openChatKey = 'single:7';
+      expect(isForOpenChat({'type': 'chat_1to1', 'roomId': '7'}), isTrue);
+      expect(isForOpenChat({'type': 'chat_1to1', 'roomId': '8'}), isFalse);
+      expect(isForOpenChat({'type': 'chat_group', 'roomId': '7'}), isFalse);
+      expect(isForOpenChat({'type': 'friend_request'}), isFalse);
+    });
+
+    test('with no chat open every push draws its banner', () {
+      expect(isForOpenChat({'type': 'chat_1to1', 'roomId': '7'}), isFalse);
+    });
+  });
+
+  group('a tapped push is counted', () {
+    late FakeAnalyticsService analytics;
+
+    setUp(() {
+      analytics = FakeAnalyticsService();
+      if (locator.isRegistered<AnalyticsService>()) {
+        locator.unregister<AnalyticsService>();
+      }
+      locator.registerSingleton<AnalyticsService>(analytics);
+    });
+
+    tearDown(() => locator.unregister<AnalyticsService>());
+
+    test('with the kind the server sent', () {
+      trackPushOpened({'type': 'chat_1to1', 'kind': 'reactions'});
+      expect(
+        analytics.propsOf(Events.pushOpened)![Props.pushKind],
+        'reactions',
+      );
+    });
+
+    test('as unknown from a server that sends no kind', () {
+      trackPushOpened({'type': 'chat_1to1'});
+      expect(analytics.propsOf(Events.pushOpened)![Props.pushKind], 'unknown');
+    });
   });
 }
