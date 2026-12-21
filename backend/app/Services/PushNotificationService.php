@@ -23,7 +23,8 @@ class PushNotificationService
      *
      * A no-op when the user has no Firebase tokens. Individual delivery
      * failures are swallowed and logged inside {@see Helper::sendNotifyMobile()},
-     * so this method never throws.
+     * so this method never throws. A token Firebase reports as gone (app
+     * uninstalled or signed out) is deleted, so we stop sending to it.
      *
      * @param  User  $user  Recipient whose device tokens to push to.
      * @param  array  $notifyData  Payload: `title`, `body`, `icon`, plus any
@@ -34,7 +35,9 @@ class PushNotificationService
     public function sendToUser(User $user, array $notifyData, ?int $badge = null): void
     {
         foreach ($user->firebaseTokens as $firebaseToken) {
-            Helper::sendNotifyMobile($firebaseToken->token, $notifyData, $badge);
+            if (Helper::sendNotifyMobile($firebaseToken->token, $notifyData, $badge)) {
+                $firebaseToken->delete();
+            }
         }
     }
 }

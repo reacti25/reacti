@@ -15,6 +15,7 @@ import 'package:reacti_app/features/chat/presentation/widget/receiver_message_wi
 import 'package:reacti_app/features/chat/presentation/widget/sender_message_widget.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
+import 'package:reacti_app/helpers/notification_route.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/media_prefetch.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
@@ -762,6 +763,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   @override
   void initState() {
     super.initState();
+    openChatKey = 'group:${widget.roomId}';
 
     userToken = AuthTokenStore.instance.token ?? '';
     connect();
@@ -793,6 +795,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   /// client and clears the cached message list.
   @override
   void dispose() {
+    if (openChatKey == 'group:${widget.roomId}') openChatKey = null;
     _scrollController.removeListener(_scrollListener);
     _scrollController.dispose();
     _messageController.removeListener(_onComposerChanged);

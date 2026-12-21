@@ -2,6 +2,8 @@ import 'dart:convert';
 import 'dart:developer';
 import 'dart:io';
 
+import 'package:reacti_app/analytics/analytics_locator.dart';
+import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/analytics/permission_analytics.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/helpers/di.dart';
@@ -102,6 +104,7 @@ class NotificationService {
   /// launched the app) or an unrecognised payload just opens the app normally.
   void handleMessage(RemoteMessage? message) {
     if (message == null) return;
+    trackPushOpened(message.data);
     final target = decodeNotificationRoute(
       Map<String, dynamic>.from(message.data),
     );
@@ -121,10 +124,12 @@ class NotificationService {
   /// JSON payload back into a [RemoteMessage] for [handleMessage]. The
   /// high-importance channel is created on Android only.
   Future<void> initLocalNotification() async {
+    // No questions here: initialising would otherwise show the iOS
+    // notifications prompt at launch, before PushPrimer's moment.
     const ios = DarwinInitializationSettings(
-      requestAlertPermission: true,
-      requestBadgePermission: true,
-      requestSoundPermission: true,
+      requestAlertPermission: false,
+      requestBadgePermission: false,
+      requestSoundPermission: false,
     );
     const android = AndroidInitializationSettings(kAndroidPushIcon);
     const settings = InitializationSettings(android: android, iOS: ios);
@@ -178,6 +183,8 @@ class NotificationService {
     FirebaseMessaging.onMessage.listen((message) {
       final notification = message.notification;
       if (notification == null) return;
+      // Reading that chat already: the message is on screen.
+      if (isForOpenChat(message.data)) return;
 
       // 3. THIS PREVENTS DUPLICATES ON iOS
       // Only show local notification on Android. iOS shows its own.
@@ -261,6 +268,21 @@ class NotificationService {
     }
   }
 
+  /// Registers this phone's push token with the server, for the account
+  /// just signed in. Called from the home screen after every sign-in.
+  ///
+  /// Signing out forgets the cached token, and [initNotification] runs only
+  /// once per launch, so without the fetch here a sign-out and sign-in got
+  /// no pushes until the app was restarted.
+  Future<void> registerToken() async {
+    try {
+      final token = appData.read(kKeyFCMToken) ?? await _fetchFcmToken();
+      if (token != null) await saveAndRegisterFcmToken(token);
+    } catch (e) {
+      log("FCM token error: $e");
+    }
+  }
+
   /// The device's FCM token, or null when none is available yet.
   ///
   /// iOS must have an APNS token before an FCM token can be issued. On a
@@ -277,6 +299,24 @@ class NotificationService {
       await Future.delayed(const Duration(seconds: 1));
     }
     return apnsToken == null ? null : _firebaseMessaging.getToken();
+  }
+}
+
+/// Whether a push [data] payload is about the chat on screen right now.
+bool isForOpenChat(Map<String, dynamic> data) {
+  final key = chatKeyOf(data);
+  return key != null && key == openChatKey;
+}
+
+/// Reports a tapped push, with the kind the server sent (`unknown` from an
+/// older server). Never the sender or the text.
+void trackPushOpened(Map<String, dynamic> data) {
+  try {
+    analytics.track(Events.pushOpened, {
+      Props.pushKind: data['kind']?.toString() ?? 'unknown',
+    });
+  } catch (_) {
+    // Measuring must never stop the tap from opening the chat.
   }
 }
 

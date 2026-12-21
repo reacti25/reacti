@@ -223,6 +223,9 @@ cannot: **why** a number is what it is.
 | Event | Name | Allowlisted props |
 |---|---|---|
 | `permissionResult` | `permission_result` | `permission` (`camera`\|`microphone`\|`notifications`\|`contacts`), `result` (`granted`\|`limited`\|`provisional`\|`denied`\|`permanently_denied`\|`restricted`\|`not_determined`\|`unknown`), `ms_since_first_launch` |
+| `pushOpened` | `push_opened` | `push_kind` (`messages`\|`groups`\|`reactions`\|`friend_requests`\|`unknown`) |
+| `pushPrimerAnswered` | `push_primer_answered` | `decision` (`yes`\|`not_now`), `ms_since_first_launch` |
+| `notificationSettingChanged` | `notification_setting_changed` | `setting` (`messages`\|`groups`\|`reactions`\|`friend_requests`\|`preview`), `enabled` (bool) |
 | `loginResult` | `login_result` | `result` (`success`\|`failure`), `failure_reason` (the send-failure enum; failures only) |
 | `friendRemoved` | `friend_removed` | _(globals only)_ |
 | `groupLeft` | `group_left` | _(globals only)_ |

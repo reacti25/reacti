@@ -30,6 +30,20 @@ class NotificationRoute {
   }
 }
 
+/// The chat on screen now, as [chatKeyOf] spells it, or null. Set by the chat
+/// screens so a push for the chat you are reading draws no banner.
+/// ponytail: one slot; with chat B opened over chat A, closing B clears it,
+/// so A shows banners again until reopened. A stack if that ever matters.
+String? openChatKey;
+
+/// The chat [data] (a push payload) belongs to: `single:<roomId>` or
+/// `group:<roomId>`, or null for a push that is not about a chat.
+String? chatKeyOf(Map<String, dynamic> data) => switch (data['type']) {
+  'chat_1to1' => 'single:${data['roomId']}',
+  'chat_group' => 'group:${data['roomId']}',
+  _ => null,
+};
+
 /// Decodes a push notification's FCM `data` map into a [NotificationRoute],
 /// or `null` when the payload can't route (unknown/missing `type`, missing ids,
 /// or non-numeric ids) — callers then just open the app normally.
