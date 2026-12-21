@@ -81,7 +81,9 @@ void main() {
       expect(find.text('Search contact..'), findsOneWidget);
     });
 
-    testWidgets('is one card-coloured pill with no frame inside it', (tester) async {
+    testWidgets('is one card-coloured pill with no frame inside it', (
+      tester,
+    ) async {
       await pumpField(tester, TextEditingController());
 
       // The theme's inputDecorationTheme supplies an enabledBorder that
