@@ -14,6 +14,8 @@ import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/notification_route.dart';
 import 'package:reacti_app/networks/api_access.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 
 /// Firebase background message handler for FCM pushes received while the app
@@ -48,14 +50,31 @@ Future<void> saveAndRegisterFcmToken(String token) async {
   }
 }
 
-/// The Android notification channel every Reacti push is shown on.
+/// The Android notification channel for a push of no listed kind, and the
+/// one an older server names.
 ///
 /// Shared by three places that must agree: the channel this app creates, the
-/// `default_notification_channel_id` in AndroidManifest.xml (used for pushes
-/// FCM draws while the app is in the background), and the `channel_id` the
-/// backend sets in `Helper::buildPushMessage`. Pinned by
+/// `default_notification_channel_id` in AndroidManifest.xml (Android falls
+/// back to it for a channel this phone does not have yet), and the backend's
+/// `Helper::buildPushMessage`. Pinned by
 /// test/helpers/android_push_config_test.dart.
 const kAndroidPushChannelId = 'high_importance_channel';
+
+/// One Android channel per push kind (the server's `data.kind`), so each can
+/// be turned down on its own in the phone's settings. The id is the kind;
+/// the server names the same channel.
+const kAndroidKindChannels = {
+  'messages': 'Messages',
+  'groups': 'Group messages',
+  'reactions': 'Reactions',
+  'friend_requests': 'Friends',
+};
+
+/// The channel a push [data] payload belongs on.
+String androidChannelOf(Map<String, dynamic> data) {
+  final kind = data['kind'];
+  return kAndroidKindChannels.containsKey(kind) ? kind : kAndroidPushChannelId;
+}
 
 /// Status-bar icon for Android notifications: a white silhouette, because
 /// Android draws the status-bar icon from its alpha channel only.
@@ -89,12 +108,16 @@ class NotificationService {
   // 2. THIS PREVENTS DUPLICATE LISTENERS
   bool _isInitialized = false;
 
-  /// Android notification channel used for high-importance push alerts.
-  final _androidChannel = const AndroidNotificationChannel(
-    kAndroidPushChannelId,
-    'High Importance Notifications',
-    importance: Importance.max,
-  );
+  /// The Android channels: one per kind, then the fallback. All heads-up.
+  final _androidChannels = [
+    for (final e in kAndroidKindChannels.entries)
+      AndroidNotificationChannel(e.key, e.value, importance: Importance.max),
+    const AndroidNotificationChannel(
+      kAndroidPushChannelId,
+      'Other',
+      importance: Importance.max,
+    ),
+  ];
 
   /// Opens the conversation a tapped notification points at.
   ///
@@ -122,7 +145,7 @@ class NotificationService {
   ///
   /// Configures iOS/Android init settings and a tap callback that decodes the
   /// JSON payload back into a [RemoteMessage] for [handleMessage]. The
-  /// high-importance channel is created on Android only.
+  /// channels are created on Android only.
   Future<void> initLocalNotification() async {
     // No questions here: initialising would otherwise show the iOS
     // notifications prompt at launch, before PushPrimer's moment.
@@ -150,7 +173,9 @@ class NotificationService {
               .resolvePlatformSpecificImplementation<
                 AndroidFlutterLocalNotificationsPlugin
               >();
-      await platform?.createNotificationChannel(_androidChannel);
+      for (final channel in _androidChannels) {
+        await platform?.createNotificationChannel(channel);
+      }
     }
   }
 
@@ -189,14 +214,19 @@ class NotificationService {
       // 3. THIS PREVENTS DUPLICATES ON iOS
       // Only show local notification on Android. iOS shows its own.
       if (Platform.isAndroid) {
+        final channel = androidChannelOf(message.data);
+        final chat = chatKeyOf(message.data);
         _localNotification.show(
-          id: notification.hashCode,
+          // As FCM draws it: tagged by chat with id 0, so a chat's newest
+          // message replaces its last and opening the chat clears it.
+          id: chat == null ? notification.hashCode : 0,
           title: notification.title,
           body: notification.body,
           notificationDetails: NotificationDetails(
             android: AndroidNotificationDetails(
-              _androidChannel.id,
-              _androidChannel.name,
+              channel,
+              kAndroidKindChannels[channel] ?? 'Other',
+              tag: chat,
               icon: kAndroidPushIcon,
               // Foreground only (this handler runs when the app is open), so keep
               // it silent — the in-app receive tone is the single sound. The
@@ -299,6 +329,29 @@ class NotificationService {
       await Future.delayed(const Duration(seconds: 1));
     }
     return apnsToken == null ? null : _firebaseMessaging.getToken();
+  }
+}
+
+/// The iPhone side of [setOpenChat] (AppDelegate.swift).
+const _nativeNotifications = MethodChannel('reacti/notifications');
+
+/// Marks [key] (as [chatKeyOf] spells it) as the chat on screen, or none.
+///
+/// Opening a chat also clears its notifications, so a read chat leaves
+/// nothing in the tray. On iPhone the native side also holds back banners
+/// for it: iOS decides a foreground banner before Dart sees the push.
+Future<void> setOpenChat(String? key) async {
+  openChatKey = key;
+  try {
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      await _nativeNotifications.invokeMethod('openChat', key);
+    } else if (key != null && defaultTargetPlatform == TargetPlatform.android) {
+      // FCM posts a tagged push with id 0, and so does the foreground path.
+      await FlutterLocalNotificationsPlugin().cancel(id: 0, tag: key);
+    }
+  } catch (e) {
+    // Tidying the tray must never stop a chat from opening.
+    log('setOpenChat failed: $e');
   }
 }
 

@@ -17,8 +17,7 @@ class AppBadge {
         AppBadgePlus.updateBadge(count);
       }
       // Everything read: clear the notifications left in the tray, as
-      // WhatsApp does. ponytail: all at once; clearing one chat's alone
-      // needs a thread id on every push.
+      // WhatsApp does. One chat's are cleared when it opens (setOpenChat).
       if (count == 0) await FlutterLocalNotificationsPlugin().cancelAll();
     } catch (e) {
       // A cosmetic badge must never surface as an error.
