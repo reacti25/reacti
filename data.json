@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-21T08:54:44Z",
+  "generatedAt": "2026-12-21T09:17:46Z",
   "runs": [
     {
-      "id": 50764447658,
+      "id": 50768239549,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-21T09:17:34Z",
+      "updatedAt": "2026-12-21T09:17:42Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50768239549",
+      "durationSec": 8
+    },
+    {
+      "id": 50764886143,
+      "name": "Staging Chat Prune",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
+      "displayTitle": "Staging Chat Prune",
+      "createdAt": "2026-12-21T08:57:21Z",
+      "updatedAt": "2026-12-21T08:57:49Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50764886143",
+      "durationSec": 28
+    },
+    {
+      "id": 50764480606,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "f3b3a032f44497256b080d25e6d27ab2735e7183",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-21T08:54:47Z",
+      "updatedAt": "2026-12-21T08:55:28Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50764480606",
+      "durationSec": 41
+    },
+    {
+      "id": 50764447658,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-21T08:54:34Z",
-      "updatedAt": "2026-12-21T08:54:41Z",
+      "updatedAt": "2026-12-21T08:54:48Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764447658",
-      "durationSec": 7
+      "durationSec": 14
     },
     {
       "id": 50764241154,
@@ -43,15 +82,15 @@
     {
       "id": 50764095652,
       "name": "iOS Staging to TestFlight",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "iOS Staging to TestFlight",
       "createdAt": "2026-12-21T08:52:19Z",
-      "updatedAt": "2026-12-21T08:52:24Z",
+      "updatedAt": "2026-12-21T09:03:56Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764095652",
-      "durationSec": 5
+      "durationSec": 697
     },
     {
       "id": 50764071181,
@@ -69,15 +108,15 @@
     {
       "id": 50764071177,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "feat(design): round 2: chats list story, calm empty screens, one fiel…",
       "createdAt": "2026-12-21T08:52:10Z",
-      "updatedAt": "2026-12-21T08:52:24Z",
+      "updatedAt": "2026-12-21T09:17:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764071177",
-      "durationSec": 14
+      "durationSec": 1522
     },
     {
       "id": 50764071169,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-20T21:13:10Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50680645934",
       "durationSec": 15
-    },
-    {
-      "id": 50680447782,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/reaction-reference",
-      "headSha": "61507aba9849e224d868c9bcc71f0d9b1629d55c",
-      "displayTitle": "feat(chat): a reaction shows what it answers as a quote again, and opens full screen from its corner",
-      "createdAt": "2026-12-20T21:10:58Z",
-      "updatedAt": "2026-12-20T22:21:18Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50680447782",
-      "durationSec": 4220
-    },
-    {
-      "id": 50680447701,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/reaction-reference",
-      "headSha": "61507aba9849e224d868c9bcc71f0d9b1629d55c",
-      "displayTitle": "feat(chat): a reaction shows what it answers as a quote again, and opens full screen from its corner",
-      "createdAt": "2026-12-20T21:10:58Z",
-      "updatedAt": "2026-12-20T21:34:40Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50680447701",
-      "durationSec": 1422
-    },
-    {
-      "id": 50680447698,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/reaction-reference",
-      "headSha": "61507aba9849e224d868c9bcc71f0d9b1629d55c",
-      "displayTitle": "feat(chat): a reaction shows what it answers as a quote again, and opens full screen from its corner",
-      "createdAt": "2026-12-20T21:10:58Z",
-      "updatedAt": "2026-12-20T21:11:46Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50680447698",
-      "durationSec": 48
     }
   ]
 }
