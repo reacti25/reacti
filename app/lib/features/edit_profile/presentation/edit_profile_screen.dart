@@ -15,7 +15,6 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../common_widget/avatar_circle.dart';
-import '../../../gen/colors.gen.dart';
 import '../../../theme/app_theme.dart';
 
 /// Screen that lets the user edit their own profile.
@@ -118,13 +117,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
             ProfileResponse response = asyncSnapshot.data;
             final data = response.data;
 
-            // Light: recessed grey field fill (the labels above are dark).
-            // Dark: keep the original c161618 so dark is unchanged.
-            final Color fieldFill =
-                Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.c161618
-                    : context.reacti.surfaceVariant;
-
             _userNameController.text = data?.username ?? "";
             _fNameController.text = data?.firstName ?? "";
             _lNameController.text = data?.lastName ?? "";
@@ -160,7 +152,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   CustomFormField(
                     hintText: data?.username ?? "",
-                    fillColor: fieldFill,
                     controller: _userNameController,
                     isRead: true,
                   ),
@@ -190,7 +181,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   CustomFormField(
                     hintText: "Enter your first name",
-                    fillColor: fieldFill,
                     controller: _fNameController,
                   ),
 
@@ -206,7 +196,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   CustomFormField(
                     hintText: "Enter your last name",
-                    fillColor: fieldFill,
                     controller: _lNameController,
                   ),
                   UIHelper.verticalSpace(20.h),
@@ -221,7 +210,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   CustomFormField(
                     hintText: "Enter your phone number",
-                    fillColor: fieldFill,
                     controller: _phoneController,
                     inputType: TextInputType.phone,
                   ),
@@ -236,7 +224,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   CustomFormField(
                     hintText: "Enter your email",
-                    fillColor: fieldFill,
                     controller: _emailController,
                     inputType: TextInputType.emailAddress,
                     isRead: true,
@@ -253,7 +240,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                   CustomFormField(
                     hintText: "Write a short bio",
-                    fillColor: fieldFill,
                     controller: _bioController,
                     maxline: 4,
                     minLine: 3,

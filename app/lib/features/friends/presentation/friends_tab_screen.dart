@@ -1,3 +1,4 @@
+import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/friends/presentation/find_screen.dart';
 import 'package:reacti_app/features/friends/presentation/friends_screen.dart';
@@ -177,9 +178,11 @@ class LocalSearchField extends StatelessWidget {
     return Container(
       height: 40.h,
       padding: EdgeInsets.symmetric(horizontal: 12.w),
-      decoration: BoxDecoration(
-        border: Border.all(color: scheme.outline, width: 1),
-        borderRadius: BorderRadius.circular(8.r),
+      // The same white pill as the Chats search, so every search box in
+      // the app looks alike.
+      decoration: ShapeDecoration(
+        color: context.reacti.card,
+        shape: const StadiumBorder(),
       ),
       child: Center(
         child: TextField(

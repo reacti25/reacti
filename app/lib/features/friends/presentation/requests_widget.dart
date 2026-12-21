@@ -1,6 +1,8 @@
+import 'package:reacti_app/common_widget/empty_state.dart';
+import 'package:reacti_app/features/navigation/presentation/navigation_screen.dart';
+import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/common_widget/person_row.dart';
 import 'package:reacti_app/common_widget/pill_button.dart';
-import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
 import 'package:reacti_app/helpers/loading_helper.dart';
 import 'package:reacti_app/helpers/toast.dart';
@@ -64,17 +66,21 @@ class _RequestsScreenState extends State<RequestsScreen> {
           return Scaffold(
             body:
                 requests.isEmpty
-                    ? Center(
-                      child: Text(
-                        'No friend request yet.',
-                        style: TextFontStyle.headline14w400C666666Poppins
-                            .copyWith(
-                              color:
-                                  Theme.of(
-                                    context,
-                                  ).colorScheme.onSurfaceVariant,
-                            ),
-                      ),
+                    ? EmptyState(
+                      icon: Icons.notifications_none_rounded,
+                      title: 'No friend requests',
+                      message: 'When someone adds you, you will see it here.',
+                      actions: [
+                        EmptyState.mainAction(
+                          context,
+                          key: const Key('requests-empty-action'),
+                          label: 'Find friends',
+                          onPressed:
+                              () => NavigationScreen.goToTab?.call(
+                                FirstRunTour.friendsTabIndex,
+                              ),
+                        ),
+                      ],
                     )
                     : ListView.builder(
                       shrinkWrap: true,
