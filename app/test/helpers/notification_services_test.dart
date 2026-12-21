@@ -6,6 +6,8 @@
 // with the backend ONLY when there is a session to register it against (logged
 // in + a stored device id), never while logged out.
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:reacti_app/analytics/analytics_service.dart';
 import 'package:reacti_app/analytics/events.dart';
@@ -102,6 +104,55 @@ void main() {
 
     test('with no chat open every push draws its banner', () {
       expect(isForOpenChat({'type': 'chat_1to1', 'roomId': '7'}), isFalse);
+    });
+
+    test(
+      'on iPhone, opening and leaving a chat tells the native side',
+      () async {
+        TestWidgetsFlutterBinding.ensureInitialized();
+        const channel = MethodChannel('reacti/notifications');
+        final calls = <MethodCall>[];
+        final messenger =
+            TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger;
+        messenger.setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          return null;
+        });
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        addTearDown(() {
+          debugDefaultTargetPlatformOverride = null;
+          messenger.setMockMethodCallHandler(channel, null);
+        });
+
+        await setOpenChat('group:5');
+        expect(openChatKey, 'group:5');
+        await setOpenChat(null);
+        expect(openChatKey, isNull);
+
+        expect(calls.map((c) => [c.method, c.arguments]), [
+          ['openChat', 'group:5'],
+          ['openChat', null],
+        ]);
+      },
+    );
+
+    test('a failing tray never stops a chat from opening', () async {
+      // No plugin behind the channel in a test: the clear throws, is caught.
+      await setOpenChat('single:7');
+      expect(openChatKey, 'single:7');
+    });
+  });
+
+  group('each push kind has its own Android channel', () {
+    test('a listed kind uses its own channel', () {
+      for (final kind in kAndroidKindChannels.keys) {
+        expect(androidChannelOf({'kind': kind}), kind);
+      }
+    });
+
+    test('an unknown or missing kind uses the fallback', () {
+      expect(androidChannelOf({'kind': 'new_kind'}), kAndroidPushChannelId);
+      expect(androidChannelOf({}), kAndroidPushChannelId);
     });
   });
 
