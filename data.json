@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-21T08:52:24Z",
+  "generatedAt": "2026-12-21T08:54:44Z",
   "runs": [
+    {
+      "id": 50764447658,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-21T08:54:34Z",
+      "updatedAt": "2026-12-21T08:54:41Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50764447658",
+      "durationSec": 7
+    },
+    {
+      "id": 50764241154,
+      "name": "Post-deploy Smoke Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-21T08:53:15Z",
+      "updatedAt": "2026-12-21T08:53:36Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50764241154",
+      "durationSec": 21
+    },
+    {
+      "id": 50764115866,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "2e2ced8f14362a6a0eae08e9ccc0ea92666e5900",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-21T08:52:27Z",
+      "updatedAt": "2026-12-21T08:52:58Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50764115866",
+      "durationSec": 31
+    },
     {
       "id": 50764095652,
       "name": "iOS Staging to TestFlight",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "iOS Staging to TestFlight",
       "createdAt": "2026-12-21T08:52:19Z",
-      "updatedAt": "2026-12-21T08:52:19Z",
+      "updatedAt": "2026-12-21T08:52:24Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764095652",
-      "durationSec": 0
+      "durationSec": 5
     },
     {
       "id": 50764071181,
@@ -23,74 +62,74 @@
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "feat(design): round 2: chats list story, calm empty screens, one fiel…",
       "createdAt": "2026-12-21T08:52:10Z",
-      "updatedAt": "2026-12-21T08:52:17Z",
+      "updatedAt": "2026-12-21T08:52:28Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764071181",
-      "durationSec": 7
+      "durationSec": 18
     },
     {
       "id": 50764071177,
       "name": "Flutter CI",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "feat(design): round 2: chats list story, calm empty screens, one fiel…",
       "createdAt": "2026-12-21T08:52:10Z",
-      "updatedAt": "2026-12-21T08:52:10Z",
+      "updatedAt": "2026-12-21T08:52:24Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764071177",
-      "durationSec": 0
+      "durationSec": 14
     },
     {
       "id": 50764071169,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "feat(design): round 2: chats list story, calm empty screens, one fiel…",
       "createdAt": "2026-12-21T08:52:09Z",
-      "updatedAt": "2026-12-21T08:52:18Z",
+      "updatedAt": "2026-12-21T08:52:29Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764071169",
-      "durationSec": 9
+      "durationSec": 20
     },
     {
       "id": 50764071165,
       "name": "Backwards Compatibility",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "feat(design): round 2: chats list story, calm empty screens, one fiel…",
       "createdAt": "2026-12-21T08:52:09Z",
-      "updatedAt": "2026-12-21T08:52:17Z",
+      "updatedAt": "2026-12-21T08:52:31Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764071165",
-      "durationSec": 8
+      "durationSec": 22
     },
     {
       "id": 50764071144,
       "name": "Staging Deploy",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "feat(design): round 2: chats list story, calm empty screens, one fiel…",
       "createdAt": "2026-12-21T08:52:09Z",
-      "updatedAt": "2026-12-21T08:52:17Z",
+      "updatedAt": "2026-12-21T08:53:13Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764071144",
-      "durationSec": 8
+      "durationSec": 64
     },
     {
       "id": 50764071141,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "2ea249940e8d96d3cdd1799bf926ef646fb1b25f",
       "displayTitle": "feat(design): round 2: chats list story, calm empty screens, one fiel…",
       "createdAt": "2026-12-21T08:52:09Z",
-      "updatedAt": "2026-12-21T08:52:17Z",
+      "updatedAt": "2026-12-21T08:54:32Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50764071141",
-      "durationSec": 8
+      "durationSec": 143
     },
     {
       "id": 50736701702,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-20T21:11:46Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50680447698",
       "durationSec": 48
-    },
-    {
-      "id": 50680447696,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/reaction-reference",
-      "headSha": "61507aba9849e224d868c9bcc71f0d9b1629d55c",
-      "displayTitle": "feat(chat): a reaction shows what it answers as a quote again, and opens full screen from its corner",
-      "createdAt": "2026-12-20T21:10:58Z",
-      "updatedAt": "2026-12-20T21:11:17Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50680447696",
-      "durationSec": 19
-    },
-    {
-      "id": 50680447691,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "fix/reaction-reference",
-      "headSha": "61507aba9849e224d868c9bcc71f0d9b1629d55c",
-      "displayTitle": "feat(chat): a reaction shows what it answers as a quote again, and opens full screen from its corner",
-      "createdAt": "2026-12-20T21:10:58Z",
-      "updatedAt": "2026-12-20T21:11:19Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50680447691",
-      "durationSec": 21
-    },
-    {
-      "id": 50680447690,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "fix/reaction-reference",
-      "headSha": "61507aba9849e224d868c9bcc71f0d9b1629d55c",
-      "displayTitle": "feat(chat): a reaction shows what it answers as a quote again, and opens full screen from its corner",
-      "createdAt": "2026-12-20T21:10:58Z",
-      "updatedAt": "2026-12-20T21:12:54Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50680447690",
-      "durationSec": 116
     }
   ]
 }
