@@ -353,7 +353,8 @@ void main() {
       _oneTimeReactionFromPeer(url),
       _oneTimePhoto(mine: true),
     ]);
-    expect(find.text('Plays once'), findsOneWidget);
+    // In a group the reaction's corner names whose face it is.
+    expect(find.textContaining('· Plays once'), findsOneWidget);
     expect(find.text('One-time photo'), findsOneWidget, reason: 'my own tile');
 
     final controller =

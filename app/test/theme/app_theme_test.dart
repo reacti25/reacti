@@ -32,6 +32,15 @@ void main() {
     }
   });
 
+  test('a switch has a white knob on and off, with a lime track when on', () {
+    for (final t in [AppTheme.light, AppTheme.dark]) {
+      final on = {WidgetState.selected};
+      expect(t.switchTheme.thumbColor!.resolve(on), const Color(0xFFFFFFFF));
+      expect(t.switchTheme.thumbColor!.resolve({}), const Color(0xFFFFFFFF));
+      expect(t.switchTheme.trackColor!.resolve(on), const Color(0xFFDCFC53));
+    }
+  });
+
   group('AppTheme', () {
     test('dark is a true-black canvas with white content', () {
       final dark = AppTheme.dark;

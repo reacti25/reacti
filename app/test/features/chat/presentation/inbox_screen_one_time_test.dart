@@ -43,6 +43,7 @@ import 'package:reacti_app/features/chat/model/inbox_response.dart';
 import 'package:reacti_app/features/chat/presentation/full_screen_image_viewer.dart';
 import 'package:reacti_app/features/chat/presentation/full_screen_video_viewer.dart';
 import 'package:reacti_app/features/chat/presentation/inbox_screen.dart';
+import 'package:reacti_app/features/chat/presentation/widget/media_meta_chip.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/helpers/secure_screen.dart';
@@ -1019,6 +1020,26 @@ void main() {
     expect(find.text('Forward'), findsNothing);
   });
 
+  testWidgets("a reaction's menu starts with its own rows: Full screen and "
+      'Replay', (tester) async {
+    const url = 'https://example.invalid/menu/reaction.mp4';
+    await openChat(tester, [
+      _oneTimeReactionFromPeer(url).copyWith(oneTime: false),
+    ]);
+
+    await tester.longPress(find.byKey(const Key('reaction-bubble')));
+    await drain(tester);
+
+    expect(find.text('Full screen'), findsOneWidget);
+    expect(find.text('Replay'), findsOneWidget);
+    expect(find.text('Reply'), findsOneWidget, reason: 'the usual rows stay');
+    expect(
+      tester.getTopLeft(find.text('Full screen')).dy,
+      lessThan(tester.getTopLeft(find.text('Reply')).dy),
+    );
+    await _stopPlayer(url);
+  });
+
   // The sender's tracker under an ordinary (not one-time) sealed photo:
   // Sealed -> Opened (live, from the read event) -> Reaction back.
   group('seal tracker', () {
@@ -1041,6 +1062,24 @@ void main() {
       await drain(tester);
 
       expect(_currentSealStep(tester), 'Opened');
+    });
+
+    // On a narrow portrait photo the corner chip had no room for both, and
+    // the time was cut off (staging 1255): the status now sits under it.
+    testWidgets('the status is a line under the photo, not in its corner', (
+      tester,
+    ) async {
+      await openChat(tester, [mySealedPhoto()]);
+
+      final status = find.byKey(const Key('seal-tracker'));
+      expect(
+        find.ancestor(of: status, matching: find.byType(MediaMetaChip)),
+        findsNothing,
+      );
+      expect(
+        tester.getTopLeft(status).dy,
+        greaterThan(tester.getBottomLeft(find.byType(MediaMetaChip).first).dy),
+      );
     });
 
     testWidgets(
@@ -1067,18 +1106,9 @@ void main() {
   });
 }
 
-/// The label of the seal tracker's current step (the one with the lime dot).
-String _currentSealStep(WidgetTester tester) {
-  final step = find.ancestor(
-    of: find.byKey(const Key('seal-tracker-current')),
-    matching: find.byType(Row),
-  );
-  return tester
-      .widget<Text>(
-        find.descendant(of: step.first, matching: find.byType(Text)),
-      )
-      .data!;
-}
+/// The word the seal status in the media's corner shows now.
+String _currentSealStep(WidgetTester tester) =>
+    tester.widget<Text>(find.byKey(const Key('seal-tracker-current'))).data!;
 
 /// Lets a test end with the video at [url] still open: a playing video
 /// polls its position on a timer, and the video package keeps its controls

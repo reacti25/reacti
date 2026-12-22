@@ -125,4 +125,7 @@ Set<String> _knownPropKeys() => {
   Props.quietFrameCount,
   Props.errorType,
   Props.permission,
+  Props.pushKind,
+  Props.setting,
+  Props.enabled,
 };

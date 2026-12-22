@@ -227,19 +227,18 @@ void main() {
   });
 
   testWidgets(
-    'send button is resting when empty and lit when text or media is staged',
+    'send button is hidden when empty and shows, lit, when text or media is '
+    'staged',
     (tester) async {
       usePhoneSurface(tester);
       await tester.pumpWidget(_wrap(composer()));
       await tester.pump();
+      final send = find.byKey(const Key('composer_send_button'));
 
-      // Empty composer → resting surface (the neutral token).
-      expect(
-        sendButtonDecoration(tester).color,
-        ReactiColors.dark.surfaceVariant,
-      );
+      // Empty composer → nothing to send, so no button (as in WhatsApp).
+      expect(send, findsNothing);
 
-      // Typed text → lit accent.
+      // Typed text → the lit accent, at once.
       controller.text = 'hello';
       await tester.pump();
       expect(sendButtonDecoration(tester).color, AppColors.allPrimaryColor);
@@ -250,6 +249,12 @@ void main() {
       mediaType.value = 'video';
       await tester.pump();
       expect(sendButtonDecoration(tester).color, AppColors.allPrimaryColor);
+
+      // Emptied again → gone once the fade ends.
+      image.value = null;
+      mediaType.value = null;
+      await tester.pumpAndSettle();
+      expect(send, findsNothing);
     },
   );
 
@@ -318,27 +323,46 @@ void main() {
     expect(reported.last, 1.0);
   });
 
-  // Visual refresh, Phase B: the mockup's pill field with a camera shortcut.
+  // The bar as WhatsApp's: "+", the field, and one lime button at the end
+  // that is the camera until there is something to send.
   group('refreshed composer', () {
     final cameraButton = find.byKey(const Key('composer_camera_button'));
+    final sendButton = find.byKey(const Key('composer_send_button'));
 
-    testWidgets('the camera shortcut sits in the field and opens the camera', (
-      tester,
-    ) async {
+    testWidgets('the lime camera sits at the end of the bar, outside the '
+        'field, and opens the camera', (tester) async {
       usePhoneSurface(tester);
       var opened = 0;
       await tester.pumpWidget(_wrap(composer(onTapCamera: () => opened++)));
       await tester.pump();
 
+      expect(cameraButton, findsOneWidget);
       expect(
         find.descendant(of: find.byType(TextFormField), matching: cameraButton),
-        findsOneWidget,
+        findsNothing,
       );
+      expect(
+        tester.getCenter(cameraButton).dx,
+        greaterThan(tester.getCenter(find.byType(TextFormField)).dx),
+      );
+      expect(sendButton, findsNothing);
       await tester.tap(cameraButton);
       expect(opened, 1);
     });
 
-    testWidgets('no camera shortcut without a handler or with media staged', (
+    testWidgets('typing turns the camera into the send arrow', (tester) async {
+      usePhoneSurface(tester);
+      await tester.pumpWidget(_wrap(composer(onTapCamera: () {})));
+      await tester.pump();
+
+      controller.text = 'On my way';
+      await tester.pumpAndSettle();
+
+      expect(cameraButton, findsNothing);
+      expect(sendButton, findsOneWidget);
+    });
+
+    testWidgets('no camera without a handler or with media staged', (
       tester,
     ) async {
       usePhoneSurface(tester);
@@ -349,8 +373,21 @@ void main() {
       await tester.pumpWidget(_wrap(composer(onTapCamera: () {})));
       image.value = XFile('/tmp/photo.jpg');
       mediaType.value = 'image';
-      await tester.pump();
+      await tester.pumpAndSettle();
       expect(cameraButton, findsNothing);
+      expect(sendButton, findsOneWidget);
+    });
+
+    testWidgets('attach is a round "+"', (tester) async {
+      usePhoneSurface(tester);
+      await tester.pumpWidget(_wrap(composer()));
+      await tester.pump();
+
+      final attach = find.byKey(const Key('composer_attach_button'));
+      expect(
+        find.descendant(of: attach, matching: find.byIcon(Icons.add_rounded)),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the field is a borderless pill, even under the app theme', (

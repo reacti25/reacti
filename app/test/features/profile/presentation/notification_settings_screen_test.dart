@@ -3,10 +3,13 @@
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reacti_app/analytics/analytics_service.dart';
+import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/profile/presentation/notification_settings_screen.dart';
 import 'package:reacti_app/helpers/di.dart';
 
+import '../../../support/fake_analytics_service.dart';
 import '../../../support/test_storage.dart';
 import '../../../support/widget_harness.dart';
 
@@ -28,6 +31,7 @@ void main() {
   Future<List<Map<String, bool>>> pump(
     WidgetTester tester, {
     bool saves = true,
+    bool pushAllowed = true,
   }) async {
     final saved = <Map<String, bool>>[];
     await pumpInApp(
@@ -40,6 +44,7 @@ void main() {
             saved.add(c);
             return saves;
           },
+          pushAllowed: () async => pushAllowed,
         ),
       ),
     );
@@ -78,5 +83,32 @@ void main() {
     expect(appData.read(kKeySoundHapticsEnabled), isTrue);
     expect(saved.single.values.every((v) => v), isTrue);
     expect(on(tester, 'notify-reactions'), isTrue);
+  });
+
+  testWidgets('says so when the phone blocks notifications', (tester) async {
+    await pump(tester, pushAllowed: false);
+    expect(find.byKey(const Key('notify-off-card')), findsOneWidget);
+    expect(find.byKey(const Key('notify-open-settings')), findsOneWidget);
+  });
+
+  testWidgets('no card while notifications are allowed', (tester) async {
+    await pump(tester);
+    expect(find.byKey(const Key('notify-off-card')), findsNothing);
+  });
+
+  testWidgets('a saved change is counted, a failed one is not', (tester) async {
+    final analytics = FakeAnalyticsService();
+    locator.registerSingleton<AnalyticsService>(analytics);
+    addTearDown(() => locator.unregister<AnalyticsService>());
+
+    await pump(tester);
+    await tapKey(tester, 'notify-preview');
+    final props = analytics.propsOf(Events.notificationSettingChanged)!;
+    expect(props[Props.setting], 'preview');
+    expect(props[Props.enabled], false);
+
+    await pump(tester, saves: false);
+    await tapKey(tester, 'notify-messages');
+    expect(analytics.countOf(Events.notificationSettingChanged), 1);
   });
 }

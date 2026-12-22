@@ -1,7 +1,8 @@
 // Tests for ClipShareSheet, the sheet behind "Share" on "Watch together":
 // the clip is made first (ring, cancel, retry), then goes to the phone's
 // share list (with or without the invite line), to Photos, or into Reacti.
-// The clip maker, the invite service and the share list are faked.
+// The clip maker, the invite service, the share list and the clipboard are
+// faked.
 
 import 'dart:async';
 
@@ -124,6 +125,9 @@ void main() {
   late FakeAnalyticsService tracked;
   late List<MethodCall> shares;
 
+  /// What the sheet copied, oldest first.
+  late List<String> copied;
+
   setUp(() async {
     await initTestGetStorage();
     await appData.remove(kKeyClipInviteLink);
@@ -142,6 +146,14 @@ void main() {
           shares.add(call);
           return 'net.whatsapp.WhatsApp.ShareExtension';
         });
+    copied = [];
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied.add((call.arguments as Map)['text'] as String);
+          }
+          return null;
+        });
   });
 
   tearDown(() {
@@ -150,6 +162,8 @@ void main() {
     locator.unregister<AnalyticsService>();
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
         .setMockMethodCallHandler(shareChannel, null);
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, null);
   });
 
   /// Finishes the clip being made and lets the sheet redraw.
@@ -171,7 +185,7 @@ void main() {
     expect(find.byKey(const Key('clip-share-system')), findsNothing);
     // One kept clip per reaction, private and group ids kept apart.
     // The tail says how the reaction is cut (here: around the middle).
-    expect(maker.keys, ['v2-s42-13-0-75']);
+    expect(maker.keys, ['v3-s42-0-0-100']);
 
     maker.progress!(0.5);
     await tester.pump();
@@ -208,7 +222,7 @@ void main() {
       ),
     );
 
-    expect(maker.keys, ['v2-g42-13-0-75']);
+    expect(maker.keys, ['v3-g42-0-0-100']);
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
@@ -263,6 +277,8 @@ void main() {
     expect(sent['paths'], ['/cache/clips/v1-s42.mp4']);
     expect(sent['text'], startsWith('Made with Reacti\n'));
     expect(sent['text'], endsWith('/i/abc123?s=clip'));
+    // WhatsApp on iPhone drops the words, so the same line is copied too.
+    expect(copied, [sent['text']]);
     final shared = only(Events.clipShared);
     expect(shared[Props.shareTarget], 'system');
     expect(shared[Props.inviteLine], isTrue);
@@ -280,6 +296,7 @@ void main() {
     await _settle(tester);
 
     expect((shares.single.arguments as Map)['text'], isNull);
+    expect(copied, isEmpty);
     expect(only(Events.clipShared)[Props.inviteLine], isFalse);
     expect(appData.read(kKeyClipInviteLink), isFalse);
 

@@ -10,7 +10,8 @@ use App\Models\User;
  * WhatsApp does:
  *
  * - the Notifications page switches (messages, groups, reactions, friend
- *   requests) and "Show preview" (off: the text becomes "New message");
+ *   requests) and "Show preview" (off: the text becomes a neutral line for
+ *   its kind, "New message" unless the push names another via `hidden`);
  * - a muted chat sends nothing, except a reply to your own message in a
  *   muted group, which still notifies you.
  */
@@ -45,7 +46,7 @@ class Notifier
      * Push $notifyData to $to unless their choices say not to.
      *
      * @param  string  $switch  The switch that governs it: messages | groups | reactions | friend_requests.
-     * @param  array{title: string, body: string, icon?: string, data?: array<string, string>}  $notifyData
+     * @param  array{title: string, body: string, icon?: string, data?: array<string, string>, hidden?: string}  $notifyData  `hidden` is the body shown when previews are off.
      * @param  string|null  $chatType  single | group, for the mute check (null: not a chat).
      * @param  bool  $repliesToThem  A reply to $to's own message (beats a group mute).
      * @param  int|null  $badge  The app icon number to set.
@@ -68,9 +69,13 @@ class Notifier
             && ! ($chatType === 'group' && $repliesToThem)) {
             return;
         }
+        $hidden = $notifyData['hidden'] ?? ($switch === 'reactions' ? 'New reaction' : 'New message');
+        unset($notifyData['hidden']);
         if (! $prefs['preview']) {
-            $notifyData['body'] = 'New message';
+            $notifyData['body'] = $hidden;
         }
+        // The kind travels to the app (tap analytics) and labels Firebase's reports.
+        $notifyData['data']['kind'] = $switch;
         $this->push->sendToUser($to, $notifyData, $badge);
     }
 
@@ -88,7 +93,7 @@ class Notifier
             $from,
             $from->first_name.' wants to be friends',
             ['type' => 'friend_request', 'id' => (string) $from->id],
-        ));
+        ) + ['hidden' => 'Friend request']);
     }
 
     /** "You and Dana are friends now. Send your first Reacti." */
@@ -99,7 +104,7 @@ class Notifier
             'You and '.$accepter->first_name.' are friends now. Send your first Reacti.',
             // No chat room exists yet, so the tap opens the Friends tab.
             ['type' => 'friend_accepted', 'id' => (string) $accepter->id],
-        ));
+        ) + ['hidden' => 'New friend']);
     }
 
     /**
@@ -113,6 +118,7 @@ class Notifier
             $this->notify($member, 'groups', [
                 'title' => (string) $group->name,
                 'body' => $admin->first_name.' added you to '.$group->name,
+                'hidden' => 'Added to a group',
                 'icon' => $group->avatar ?? config('settings.logo'),
                 'data' => [
                     'type' => 'chat_group',
@@ -170,7 +176,7 @@ class Notifier
             $invitee,
             $invitee->first_name.' joined from your invite',
             ['type' => 'friend_accepted', 'id' => (string) $invitee->id],
-        ));
+        ) + ['hidden' => 'New friend']);
     }
 
     /**

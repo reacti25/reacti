@@ -89,12 +89,13 @@ void main() {
     await pumpUntilFound(tester, find.text('Smoke Bravo'));
     await tester.tap(find.text('Smoke Bravo'));
 
-    // Earlier journeys leave other reactions in this chat: tap this one's.
+    // Earlier journeys leave other reactions in this chat: tap this one.
+    // A tap on the reaction itself opens Watch together.
     final button = find.descendant(
       of: find.byWidgetPredicate(
         (w) => w is ReceiverMessageWidget && w.messageId == reactionId,
       ),
-      matching: find.byKey(const Key('reaction-watch-together')),
+      matching: find.byKey(const Key('reaction-open')),
     );
     await pumpUntilFound(tester, button);
     await tester.ensureVisible(button);
@@ -157,6 +158,20 @@ void main() {
     askHost('screenshot pair');
     await _draw(tester, 3);
 
+    // A tap on the face watches the reaction alone, the media in a small
+    // window in the corner (watch_together-alone.png); a tap on that window
+    // brings the two back side by side.
+    await tester.tap(find.byKey(const Key('watch-together-reaction')));
+    await _draw(tester, 1);
+    expect(
+      tester.getSize(find.byKey(const Key('watch-together-reaction'))),
+      tester.getSize(pair),
+    );
+    askHost('screenshot alone');
+    await _draw(tester, 3);
+    await tester.tap(find.byKey(const Key('watch-together-media')));
+    await _draw(tester, 1);
+
     await jumpToTheMiddle(tester);
 
     await followTheFace(
@@ -201,9 +216,9 @@ VideoPlayerController _playerOf(WidgetTester tester, String half) =>
         )
         .controller;
 
-/// In the chat: the circle of the reaction [reactionId] must come to show
+/// In the chat: the bubble of the reaction [reactionId] must come to show
 /// the picture moved in on the face. The face in the lab's reaction is
-/// small, so a circle that found it lays the picture out bigger than a plain
+/// small, so a bubble that found it lays the picture out bigger than a plain
 /// fill would; one that did not keeps the plain fill for ever.
 Future<void> seeTheCircleFramed(WidgetTester tester, int reactionId) async {
   final circle = find.descendant(
@@ -220,7 +235,7 @@ Future<void> seeTheCircleFramed(WidgetTester tester, int reactionId) async {
     () async =>
         picture.evaluate().isNotEmpty &&
         tester.getSize(picture).width > tester.getSize(circle).width * 1.2,
-    what: 'the reaction circle to move in on the face',
+    what: 'the reaction bubble to move in on the face',
     tester: tester,
     // The phone downloads the reaction and looks at it twice a second.
     timeout: const Duration(minutes: 3),
@@ -263,8 +278,9 @@ Future<void> followTheFace(String address) async {
   expect(last.dy, greaterThan(0.5), reason: 'ends at the bottom: $last');
 }
 
-/// On "Watch together": pauses the pair, taps the middle of the progress
-/// line and waits for both halves to be at the pair's middle, then lets the
+/// On "Watch together": pauses the pair (a tap on the media: one on the
+/// face would make it fill the screen instead), taps the middle of the
+/// progress line and waits for both halves to be at the pair's middle, then lets the
 /// pair carry on.
 Future<void> jumpToTheMiddle(WidgetTester tester) async {
   final reaction = _playerOf(tester, 'watch-together-reaction');
@@ -274,7 +290,7 @@ Future<void> jumpToTheMiddle(WidgetTester tester) async {
   const lead = Duration(milliseconds: 200);
   final half = (reaction.value.duration - lead) * 0.5;
 
-  await tester.tap(find.byKey(const Key('watch-together-pair')));
+  await tester.tap(find.byKey(const Key('watch-together-media')));
   await pumpUntilFound(tester, find.byKey(const Key('watch-together-paused')));
   await tester.tapAt(
     tester.getCenter(find.byKey(const Key('watch-together-scrub'))),
@@ -299,7 +315,7 @@ Future<void> jumpToTheMiddle(WidgetTester tester) async {
     closeTo(0.5, 0.05),
   );
 
-  await tester.tap(find.byKey(const Key('watch-together-pair')));
+  await tester.tap(find.byKey(const Key('watch-together-media')));
   await waitFor(
     () async =>
         find.byKey(const Key('watch-together-paused')).evaluate().isEmpty,
@@ -386,7 +402,8 @@ Future<void> shareClipToGroup(WidgetTester tester, E2eUser alpha) async {
   );
   expect(clip!['message_type'], isNot('reaction'));
 
-  // The file that arrived is the recipe's tall picture, and lasts as long
+  // The file that arrived is the recipe's picture (the lab's video is wide,
+  // so 9:16; a tall media's clip is shaped to its pair), and lasts as long
   // as the reaction minus the 0.2 s the camera ran before the media, plus
   // the end card.
   final arrived = VideoPlayerController.networkUrl(

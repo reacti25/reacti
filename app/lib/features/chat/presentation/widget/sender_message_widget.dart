@@ -15,7 +15,6 @@ import 'package:showcaseview/showcaseview.dart' show TooltipPosition;
 import '../../../tour/first_run_tour.dart';
 import '../../../../helpers/feature_flags.dart';
 import '../../../../helpers/video_controller_cache.dart';
-import '../../../../theme/app_theme.dart';
 import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import 'face_framed_video.dart';
@@ -23,6 +22,8 @@ import '../full_screen_image_viewer.dart';
 import '../full_screen_video_viewer.dart';
 import '../watch_together_screen.dart';
 import 'forwarded_label.dart';
+import 'media_meta_chip.dart';
+import 'message_action_menu.dart';
 import 'message_status_ticks.dart';
 import 'one_time_notice.dart';
 import 'returned_reaction_bubble.dart';
@@ -189,7 +190,8 @@ class SenderMessageWidget extends StatefulWidget {
 /// controller (for local uploads) and a shared cached network controller,
 /// and rebuilds the controller when the logical video source changes.
 class _SenderMessageWidgetState extends State<SenderMessageWidget>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin
+    implements MessageMenuExtras {
   /// Keeps this list item alive while off-screen to preserve playback state.
   @override
   bool get wantKeepAlive => true;
@@ -385,6 +387,8 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                           context,
                         ).colorScheme.onSurface.withValues(alpha: 0.5),
                       ),
+                    // My reaction pins the media it answers in its own
+                    // corner, so the quote tile would show it twice.
                     if (widget.replyTo != null)
                       SenderReplyQuote(
                         replyTo: widget.replyTo,
@@ -395,6 +399,8 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         padding: EdgeInsets.only(right: 3.w, bottom: 10.h),
                         child: OneTimeNotice(
                           key: const Key('one-time-sent'),
+                          // A caption bubble under it shows the time instead.
+                          time: hasMessage ? null : widget.time,
                           label: _oneTimeText,
                         ),
                       )
@@ -405,7 +411,11 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                             Padding(
                               padding: EdgeInsets.only(
                                 right: 3.w,
-                                bottom: 10.h,
+                                // The status line under it brings its own gap.
+                                bottom:
+                                    widget.sealStep != null && !hasMessage
+                                        ? 4.h
+                                        : 10.h,
                               ),
                               child: ClipRRect(
                                 // The corners of a text bubble, so a sent
@@ -546,22 +556,16 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                                           ),
                                         ),
                                       ),
+                                    if (!_uploading)
+                                      mediaCorner(
+                                        isVideo: widget.mediaType == 'video',
+                                        child: _buildMediaCorner(),
+                                      ),
                                   ],
                                 ),
                               ),
                             ),
                           ),
-                    if (widget.sealStep != null &&
-                        widget.oneTimeLabel == null &&
-                        hasFile &&
-                        widget.messageType != 'reaction')
-                      Padding(
-                        padding: EdgeInsets.only(right: 6.w, bottom: 8.h),
-                        child: SealedStatusTracker(
-                          step: widget.sealStep!,
-                          label: widget.sealLabel,
-                        ),
-                      ),
                     if (hasMessage)
                       SenderTextBubble(
                         message: widget.message,
@@ -573,6 +577,7 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
                         readReceiptsEnabled: widget.readReceiptsEnabled,
                         isEdited: widget.isEdited,
                       ),
+                    if (_buildSealStatus() case final status?) status,
                   ],
                 ),
               ),
@@ -580,6 +585,39 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
           ),
         ),
       ),
+    );
+  }
+
+  /// Whether the media is still going up (its progress ring covers it).
+  bool get _uploading {
+    final progress = widget.uploadProgress;
+    return widget.isLocal && progress != null && progress < 1.0;
+  }
+
+  /// The time in the corner of my sent photo or video, as WhatsApp prints
+  /// it on a photo. A captioned photo leaves the time to its caption bubble;
+  /// then the corner stays empty. Where it stands for the recipient is the
+  /// line under it ([_buildSealStatus]), not in here: a narrow photo had no
+  /// room for both.
+  Widget _buildMediaCorner() {
+    final time = hasMessage ? null : widget.time;
+    if (time == null || time.isEmpty) return const SizedBox.shrink();
+    return MediaMetaChip(text: time);
+  }
+
+  /// "Sealed", "Opened" or "Reaction back" under my sent photo or video (and
+  /// under its caption, when it has one), or nothing for any other message.
+  Widget? _buildSealStatus() {
+    final step = widget.sealStep;
+    if (step == null ||
+        !hasFile ||
+        widget.oneTimeLabel != null ||
+        widget.messageType == 'reaction') {
+      return null;
+    }
+    return Padding(
+      padding: EdgeInsets.only(right: 8.w, bottom: 10.h),
+      child: SealedStatusTracker(step: step, label: widget.sealLabel),
     );
   }
 
@@ -620,60 +658,103 @@ class _SenderMessageWidgetState extends State<SenderMessageWidget>
   }
 
   /// Builds my own reaction the way a friend's reaction is drawn (see
-  /// [ReturnedReactionBubble]): "Your reaction", the clip in the lime-ringed
-  /// circle, "Replay" and full screen, against the right edge. Under the
-  /// title sit the time and the quiet "watched" dot (a spinner while the
-  /// reaction is still uploading).
+  /// [ReturnedReactionBubble]): the face filling a photo-shaped bubble
+  /// against the right edge, under the quote of what it answers, and in its
+  /// bottom corner the time and the quiet "watched" dot (a spinner
+  /// while the reaction is still uploading).
   ///
-  /// Drawing only: the clip is the same cached player, and how the reaction
-  /// is recorded and uploaded is untouched.
+  /// A tap opens it big ([_openReaction]), its corner button full screen
+  /// alone; Replay is in the press-and-hold menu ([menuExtras]). Drawing only: the clip is the same
+  /// cached player, and how the reaction is recorded and uploaded is
+  /// untouched.
   Widget _buildReactionBubble() {
-    final manager = _flickManager;
     return Padding(
       padding: EdgeInsets.only(right: 3.w, bottom: 10.h),
       child: ReturnedReactionBubble(
         outgoing: true,
-        name: null,
-        subtitle: widget.time ?? '',
+        meta: widget.time ?? '',
         // The reaction is the app's only "did they see my reaction" signal:
-        // a grey dot that turns green once the recipient watches it.
+        // a hollow ring that fills once the recipient watches it.
         trailing:
             widget.isLocal
-                ? MessageStatusTicks(
+                ? const MessageStatusTicks(
                   status: MessageTickStatus.sending,
-                  spinnerColor: context.reacti.textSecondary,
-                  size: 11,
+                  // White, for the dark corner chip.
+                  spinnerColor: Colors.white,
+                  size: 9,
                 )
                 : ReactionSeenDot(
                   seen: widget.isSeen && widget.readReceiptsEnabled,
                 ),
-        video: _buildReactionCircleVideo(),
-        onReplay:
-            manager == null
-                ? null
-                : () => manager.flickControlManager?.replay(),
-        onFullScreen:
-            manager == null
-                ? null
-                : () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder:
-                        (_) => FullScreenVideoViewer(flickManager: manager),
-                  ),
-                ),
-        onWatchTogether: switch (widget.watchTogether) {
-          final pair? => () => WatchTogetherScreen.open(context, pair),
-          null => null,
-        },
+        video: _buildReactionVideo(),
+        onTap: _openReaction,
+        // Where a tap opens "Watch together", the corner button is the way
+        // to watch the reaction alone.
+        onFullScreen: widget.watchTogether != null ? _openFullScreen : null,
       ),
     );
   }
 
-  /// The reaction clip filling the square the circle clips, under the
-  /// upload-progress ring while it is still being sent. The player's own
-  /// full-screen toggle would be cut off by the circle, so full screen has
-  /// its own button beside "Replay".
-  Widget _buildReactionCircleVideo() {
+  /// What a tap on my reaction does: "Watch together" where it is offered,
+  /// else the reaction alone full screen; null while there is no player.
+  VoidCallback? get _openReaction {
+    if (widget.watchTogether != null) return _openWatchTogether;
+    if (_flickManager != null) return _openFullScreen;
+    return null;
+  }
+
+  /// Opens "Watch together" for this reaction.
+  void _openWatchTogether() {
+    final pair = widget.watchTogether;
+    if (pair != null) WatchTogetherScreen.open(context, pair);
+  }
+
+  /// Opens the reaction alone, full screen, in its own player.
+  void _openFullScreen() {
+    final manager = _flickManager;
+    if (manager == null) return;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => FullScreenVideoViewer(flickManager: manager),
+      ),
+    );
+  }
+
+  /// My reaction's own rows in the press-and-hold menu: "Watch together",
+  /// "Full screen" and "Replay", where each applies. Nothing for any other
+  /// message, a one-time tile, or while there is no player.
+  @override
+  List<MessageAction> get menuExtras {
+    final manager = _flickManager;
+    if (widget.messageType != 'reaction' ||
+        widget.oneTimeLabel != null ||
+        manager == null) {
+      return const [];
+    }
+    return [
+      if (widget.watchTogether != null)
+        MessageAction(
+          icon: Icons.splitscreen_rounded,
+          label: 'Watch together',
+          onTap: _openWatchTogether,
+        ),
+      MessageAction(
+        icon: Icons.open_in_full_rounded,
+        label: 'Full screen',
+        onTap: _openFullScreen,
+      ),
+      MessageAction(
+        icon: Icons.replay_rounded,
+        label: 'Replay',
+        onTap: () => manager.flickControlManager?.replay(),
+      ),
+    ];
+  }
+
+  /// The reaction clip filling its bubble, under the upload-progress ring
+  /// while it is still being sent. The player's own full-screen toggle is
+  /// dropped: full screen is a tap away (or in the press-and-hold menu).
+  Widget _buildReactionVideo() {
     final manager = _flickManager;
     final progress = widget.uploadProgress;
     return Stack(

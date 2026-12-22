@@ -45,6 +45,9 @@ class FirebaseTokenService
         if ($firebase) {
             $firebase->delete();
         }
+        // One phone belongs to one account: a phone that switched accounts
+        // without signing out must stop getting the old account's pushes.
+        FirebaseTokens::where('token', $token)->delete();
 
         $data = new FirebaseTokens;
         $data->user_id = $user->id;
@@ -68,6 +71,21 @@ class FirebaseTokenService
         return FirebaseTokens::where('user_id', $user->id)
             ->where('device_id', $deviceId)
             ->first();
+    }
+
+    /**
+     * Forget tokens not registered again for $days days.
+     *
+     * The app re-registers its token every time it opens signed in, so a
+     * token this old belongs to a phone that stopped using Reacti. Firebase
+     * advises pruning stale tokens; iOS tokens never expire on their own.
+     *
+     * @param  int  $days  Age after which a token counts as stale.
+     * @return int How many tokens were deleted.
+     */
+    public static function pruneStale(int $days = 60): int
+    {
+        return FirebaseTokens::where('updated_at', '<', now()->subDays($days))->delete();
     }
 
     /**

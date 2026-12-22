@@ -1,9 +1,11 @@
-// Tests for ReturnedReactionBubble, the layout of a reaction someone sent
-// back. Uses a plain box for the clip: playback belongs to the receiver
-// bubble and is covered by its own tests.
+// Tests for ReturnedReactionBubble, a reaction drawn as one media message:
+// the face fills a photo-shaped bubble, the original is pinned in its
+// corner, the time sits in the other corner. Uses a plain box for the clip:
+// playback belongs to the message bubbles and is covered by their tests.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:reacti_app/features/chat/presentation/widget/media_meta_chip.dart';
 import 'package:reacti_app/features/chat/presentation/widget/returned_reaction_bubble.dart';
 
 import '../../../../support/widget_harness.dart';
@@ -11,233 +13,201 @@ import '../../../../support/widget_harness.dart';
 void main() {
   const clip = ColoredBox(key: Key('clip'), color: Colors.black);
 
-  test('title names the reactor, or says "Reaction" without a name', () {
-    const named = ReturnedReactionBubble(
-      name: 'Maya',
-      subtitle: '18:41',
-      video: clip,
-    );
-    const unnamed = ReturnedReactionBubble(
-      name: ' ',
-      subtitle: '18:41',
-      video: clip,
-    );
-    expect(named.title, "Maya's reaction");
-    expect(unnamed.title, 'Reaction');
+  test('label names the reactor, says "Your reaction" for mine, and '
+      '"Reaction" without a name', () {
+    const named = ReturnedReactionBubble(name: 'Maya', meta: '', video: clip);
+    const unnamed = ReturnedReactionBubble(name: ' ', meta: '', video: clip);
+    const mine = ReturnedReactionBubble(outgoing: true, meta: '', video: clip);
+    expect(named.label, "Maya's reaction");
+    expect(unnamed.label, 'Reaction');
+    expect(mine.label, 'Your reaction');
   });
 
-  testWidgets('shows the clip inside the ring, with the subtitle', (
-    tester,
-  ) async {
+  test('the corner says the name only when asked to', () {
+    const oneToOne = ReturnedReactionBubble(
+      name: 'Maya',
+      meta: '18:41',
+      video: clip,
+    );
+    const group = ReturnedReactionBubble(
+      name: 'Maya',
+      nameInCorner: true,
+      meta: '18:41',
+      video: clip,
+    );
+    expect(oneToOne.cornerText, '18:41');
+    expect(group.cornerText, 'Maya · 18:41');
+  });
+
+  testWidgets('the clip fills a portrait bubble with the time in a corner '
+      'chip, and nothing else around it', (tester) async {
     await pumpInApp(
       tester,
-      const ReturnedReactionBubble(
-        name: 'Maya',
-        subtitle: '18:41',
-        video: clip,
-      ),
+      const ReturnedReactionBubble(name: 'Maya', meta: '18:41', video: clip),
     );
 
+    final bubble = tester.getSize(find.byKey(const Key('reaction-bubble')));
+    expect(tester.getSize(find.byKey(const Key('clip'))), bubble);
+    expect(bubble.width / bubble.height, closeTo(3 / 4, 0.01));
     expect(
       find.descendant(
-        of: find.byKey(const Key('reaction-ring')),
-        matching: find.byKey(const Key('clip')),
+        of: find.byType(MediaMetaChip),
+        matching: find.text('18:41'),
       ),
       findsOneWidget,
     );
-    expect(find.text('18:41'), findsOneWidget);
+    // No buttons, no title row: the bubble is the media alone.
+    expect(find.byType(IconButton), findsNothing);
+    expect(find.textContaining('reaction'), findsNothing);
   });
 
-  testWidgets('the circle is round, and shrinks to fit a narrow column', (
-    tester,
-  ) async {
-    const bubble = ReturnedReactionBubble(
-      name: 'Maya',
-      subtitle: '18:41',
-      video: clip,
-    );
+  testWidgets('fills a narrow column (a cell of the group grid) instead of '
+      'spilling out of it', (tester) async {
+    const bubble = ReturnedReactionBubble(meta: '18:41', video: clip);
     await pumpInApp(tester, bubble);
-    final wide = tester.getSize(find.byKey(const Key('clip')));
-    expect(wide.width, wide.height);
+    final wide = tester.getSize(find.byKey(const Key('reaction-bubble')));
 
-    // A group's reaction cluster gives the bubble less room than the circle
-    // would like: it gets smaller, never oval, never cut off.
-    await pumpInApp(tester, const SizedBox(width: 150, child: bubble));
-    final narrow = tester.getSize(find.byKey(const Key('clip')));
-    expect(narrow.width, narrow.height);
-    expect(narrow.width, lessThan(wide.width));
-    expect(
-      tester.getSize(find.byKey(const Key('reaction-ring'))).width,
-      lessThanOrEqualTo(150),
-    );
-  });
-
-  testWidgets('"Replay" calls back, full screen calls back', (tester) async {
-    var replays = 0;
-    var fullScreens = 0;
-    // Scrollable: on the small test screen the buttons sit below the circle,
-    // as they would under the fold in a real thread.
     await pumpInApp(
       tester,
-      SingleChildScrollView(
-        child: ReturnedReactionBubble(
-          name: 'Maya',
-          subtitle: '18:41',
-          video: clip,
-          onReplay: () => replays++,
-          onFullScreen: () => fullScreens++,
+      const Center(child: SizedBox(width: 120, child: bubble)),
+    );
+    final narrow = tester.getSize(find.byKey(const Key('reaction-bubble')));
+    expect(narrow.width, 120);
+    expect(narrow.width, lessThan(wide.width));
+    expect(narrow.width / narrow.height, closeTo(3 / 4, 0.01));
+  });
+
+  testWidgets('a tap anywhere on the face runs onTap', (tester) async {
+    var taps = 0;
+    await pumpInApp(
+      tester,
+      ReturnedReactionBubble(meta: '18:41', video: clip, onTap: () => taps++),
+    );
+
+    await tester.tap(find.byKey(const Key('reaction-bubble')));
+    expect(taps, 1);
+  });
+
+  testWidgets('without onTap the tap reaches the clip itself (a one-time '
+      'reaction plays from its own player)', (tester) async {
+    var clipTaps = 0;
+    await pumpInApp(
+      tester,
+      ReturnedReactionBubble(
+        meta: 'Plays once',
+        video: GestureDetector(
+          key: const Key('clip'),
+          onTap: () => clipTaps++,
+          child: const ColoredBox(color: Colors.black),
         ),
       ),
     );
 
-    await tester.ensureVisible(find.text('Replay'));
-    await tester.tap(find.text('Replay'));
-    await tester.tap(find.byKey(const Key('reaction-full-screen')));
-
-    expect(replays, 1);
-    expect(fullScreens, 1);
+    expect(find.byKey(const Key('reaction-open')), findsNothing);
+    await tester.tap(find.byKey(const Key('clip')));
+    expect(clipTaps, 1);
   });
 
-  testWidgets('without callbacks there are no buttons (a one-time reaction)', (
+  testWidgets('the corner button opens it full screen; its tap is its own', (
     tester,
   ) async {
-    await pumpInApp(
-      tester,
-      const ReturnedReactionBubble(
-        name: 'Maya',
-        subtitle: 'Plays once',
-        video: clip,
-      ),
-    );
-
-    expect(find.text('Replay'), findsNothing);
-    expect(find.byKey(const Key('reaction-full-screen')), findsNothing);
-  });
-
-  testWidgets('shows the original thumbnail when given one', (tester) async {
-    await pumpInApp(
-      tester,
-      const ReturnedReactionBubble(
-        name: 'Maya',
-        subtitle: '18:41',
-        video: clip,
-        original: ColoredBox(key: Key('original'), color: Colors.orange),
-      ),
-    );
-
-    expect(find.byKey(const Key('original')), findsOneWidget);
-  });
-
-  testWidgets('tapping the original thumbnail calls back', (tester) async {
-    var taps = 0;
+    var fullScreen = 0;
+    var bubbleTaps = 0;
     await pumpInApp(
       tester,
       ReturnedReactionBubble(
-        name: 'Maya',
-        subtitle: '18:41',
+        meta: '18:41',
         video: clip,
-        original: const ColoredBox(color: Colors.orange),
-        onOriginalTap: () => taps++,
+        onFullScreen: () => fullScreen++,
+        onTap: () => bubbleTaps++,
       ),
     );
 
-    await tester.tap(find.byKey(const Key('reaction-original')));
-    expect(taps, 1);
+    final button = find.byKey(const Key('reaction-full-screen'));
+    // Top-right corner of the face, inside it.
+    final bubble = tester.getRect(find.byKey(const Key('reaction-bubble')));
+    final corner = tester.getRect(button);
+    expect(corner.right, lessThanOrEqualTo(bubble.right));
+    expect(corner.top, greaterThanOrEqualTo(bubble.top));
+    expect(corner.center.dx, greaterThan(bubble.center.dx));
+    expect(corner.center.dy, lessThan(bubble.center.dy));
 
-    // And through a screen reader.
-    final semantics = tester.ensureSemantics();
-    await tester.pump();
-    tester.semantics.tap(
-      find.semantics.byLabel('Your photo this reaction answers'),
-    );
-    expect(taps, 2);
-    semantics.dispose();
+    await tester.tap(button);
+    expect(fullScreen, 1);
+    expect(bubbleTaps, 0);
   });
 
-  testWidgets('my own reaction is titled "Your reaction" and carries the '
-      'mark after its time', (tester) async {
+  testWidgets('no corner button without a full screen action, and no '
+      'picture of the original inside the face', (tester) async {
+    await pumpInApp(
+      tester,
+      const ReturnedReactionBubble(meta: '18:41', video: clip),
+    );
+    expect(find.byKey(const Key('reaction-full-screen')), findsNothing);
+    expect(find.byKey(const Key('reaction-original')), findsNothing);
+  });
+
+  testWidgets('the trailing mark sits in the corner chip', (tester) async {
     await pumpInApp(
       tester,
       const ReturnedReactionBubble(
         outgoing: true,
-        name: null,
-        subtitle: '18:41',
+        meta: '18:41',
         video: clip,
-        trailing: Icon(Icons.circle, key: Key('watched-dot')),
+        trailing: SizedBox(key: Key('dot'), width: 8, height: 8),
       ),
     );
-
-    expect(find.text('Your reaction'), findsOneWidget);
-    expect(find.byKey(const Key('watched-dot')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(MediaMetaChip),
+        matching: find.byKey(const Key('dot')),
+      ),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('"Watch together" shows only when there is a pair to open, and '
-      'opens it', (tester) async {
-    await pumpInApp(
-      tester,
-      const ReturnedReactionBubble(
-        name: 'Maya',
-        subtitle: '18:41',
-        video: clip,
-      ),
-    );
-    expect(find.byKey(const Key('reaction-watch-together')), findsNothing);
+  testWidgets('mine sits against the right edge, a friend\'s the left', (
+    tester,
+  ) async {
+    Future<double> leftOf(bool outgoing) async {
+      await pumpInApp(
+        tester,
+        Align(
+          alignment: outgoing ? Alignment.centerRight : Alignment.centerLeft,
+          child: ReturnedReactionBubble(
+            outgoing: outgoing,
+            meta: '18:41',
+            video: clip,
+          ),
+        ),
+      );
+      return tester.getTopLeft(find.byKey(const Key('reaction-bubble'))).dx;
+    }
 
+    expect(await leftOf(true), greaterThan(await leftOf(false)));
+  });
+
+  testWidgets('a screen reader hears whose reaction it is, can open it, and '
+      'can open it full screen', (tester) async {
+    final semantics = tester.ensureSemantics();
     var opened = 0;
+    var fullScreen = 0;
     await pumpInApp(
       tester,
       ReturnedReactionBubble(
         name: 'Maya',
-        subtitle: '18:41',
+        meta: '18:41',
         video: clip,
-        onWatchTogether: () => opened++,
+        onFullScreen: () => fullScreen++,
+        onTap: () => opened++,
       ),
     );
-    expect(find.text('Watch together'), findsOneWidget);
 
-    // The bubble is taller than the test viewport: bring the button in.
-    await tester.ensureVisible(
-      find.byKey(const Key('reaction-watch-together')),
-    );
-    await tester.pump();
-    await tester.tap(find.byKey(const Key('reaction-watch-together')));
+    expect(find.bySemanticsLabel(RegExp("Maya's reaction")), findsOneWidget);
+    tester.semantics.tap(find.semantics.byLabel(RegExp("Maya's reaction")));
     expect(opened, 1);
-  });
-
-  testWidgets('with "Watch together" the three actions share one line: it is '
-      'the pill, and Replay steps back to a round button that still works', (
-    tester,
-  ) async {
-    var replays = 0;
-    await pumpInApp(
-      tester,
-      SingleChildScrollView(
-        child: ReturnedReactionBubble(
-          outgoing: true,
-          name: null,
-          subtitle: '18:41',
-          video: clip,
-          onReplay: () => replays++,
-          onFullScreen: () {},
-          onWatchTogether: () {},
-        ),
-      ),
-    );
-    final together = find.byKey(const Key('reaction-watch-together'));
-    final replay = find.byKey(const Key('reaction-replay'));
-    final fullScreen = find.byKey(const Key('reaction-full-screen'));
-
-    expect(find.text('Replay'), findsNothing);
-    expect(find.byTooltip('Replay'), findsOneWidget);
-    expect(tester.getCenter(replay).dy, tester.getCenter(together).dy);
-    expect(tester.getCenter(fullScreen).dy, tester.getCenter(together).dy);
-    expect(
-      tester.getCenter(together).dx,
-      lessThan(tester.getCenter(replay).dx),
-    );
-
-    await tester.ensureVisible(replay);
-    await tester.tap(replay);
-    expect(replays, 1);
+    tester.semantics.tap(find.semantics.byLabel('Full screen'));
+    expect(fullScreen, 1);
+    semantics.dispose();
   });
 }

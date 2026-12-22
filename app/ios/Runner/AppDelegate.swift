@@ -1,6 +1,7 @@
 import CallKit
 import Flutter
 import UIKit
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate, FlutterImplicitEngineDelegate {
@@ -20,10 +21,18 @@ import UIKit
   /// Makes the shared clip of a media and its reaction (ClipMaker.swift).
   private var clipMaker: ClipMaker?
 
+  /// The chat on screen, as the app spells it ("single:12", "group:5"); the
+  /// server puts the same key in each chat push's thread-id.
+  private var openChatKey: String?
+
   override func application(
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Be the notification delegate before Firebase sets up, so it keeps this
+    // one (it forwards to plugins, Firebase included) and willPresent below
+    // can hold back the banner for the chat on screen.
+    UNUserNotificationCenter.current().delegate = self
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
@@ -35,6 +44,15 @@ import UIKit
         .setMethodCallHandler { [weak self] call, result in
           guard call.method == "isInCall" else { return result(FlutterMethodNotImplemented) }
           result(self?.callObserver.calls.contains { !$0.hasEnded } ?? false)
+        }
+    }
+    // The chat on screen (lib/helpers/notification_services.dart setOpenChat).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReactiNotifications") {
+      FlutterMethodChannel(name: "reacti/notifications", binaryMessenger: registrar.messenger())
+        .setMethodCallHandler { [weak self] call, result in
+          guard call.method == "openChat" else { return result(FlutterMethodNotImplemented) }
+          self?.openChat(call.arguments as? String)
+          result(nil)
         }
     }
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "ReactiClipMaker") {
@@ -78,6 +96,32 @@ import UIKit
         self?.previewCover?.removeFromSuperview()
         self?.previewCover = nil
       }
+    }
+  }
+
+  /// Notes [key] as the chat on screen (nil: none) and clears that chat's
+  /// notifications from the lock screen and Notification Center.
+  private func openChat(_ key: String?) {
+    openChatKey = key
+    guard let key else { return }
+    let center = UNUserNotificationCenter.current()
+    center.getDeliveredNotifications { delivered in
+      let ids = delivered.filter { $0.request.content.threadIdentifier == key }
+        .map { $0.request.identifier }
+      center.removeDeliveredNotifications(withIdentifiers: ids)
+    }
+  }
+
+  /// A push while the app is open: no banner when it is for the chat on
+  /// screen (the message is already there). Plugins still see it.
+  override func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    let thread = notification.request.content.threadIdentifier
+    super.userNotificationCenter(center, willPresent: notification) { [weak self] options in
+      completionHandler(!thread.isEmpty && thread == self?.openChatKey ? [] : options)
     }
   }
 

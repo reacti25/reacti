@@ -26,6 +26,9 @@ class CombinedChatResource extends JsonResource
      *                              - `last_message`: text, or a typed media/
      *                              reaction label, or null
      *                              - `last_message_time`: short relative time or null
+     *                              - `last_message_at`: the same moment as an ISO
+     *                              8601 UTC time, or null (additive: new apps
+     *                              show it as a clock time, old apps ignore it)
      *                              - `is_active`: presence flag (false default)
      *                              - `member_count`: group size, null for direct chats
      *                              - `unread_count`: unseen messages, 0 default
@@ -46,6 +49,12 @@ class CombinedChatResource extends JsonResource
             'last_message_time' => $data->last_message_time
                 ? Carbon::parse($data->last_message_time)->diffForHumans(short: true)
                 : null,
+            // Additive: the exact moment, so the app can show "10:04 PM",
+            // "Yesterday" or a weekday in the phone's own clock style, as
+            // in the chat itself, instead of a "21m ago" that goes stale.
+            'last_message_at' => $data->last_message_time
+                ? Carbon::parse($data->last_message_time)->utc()->toIso8601ZuluString()
+                : null,
             'is_active' => $data->is_active ?? false,
             'member_count' => $data->member_count ?? null,
             // Additive (Phase 4): unseen-message count per conversation. Old
@@ -65,7 +74,9 @@ class CombinedChatResource extends JsonResource
      * list never shows the caption before the photo is opened (see
      * [mediaLabel]). Plain text previews its text. Any other attachment
      * previews its caption, or the generic file placeholder without one.
-     * Returns null when there is no last message.
+     * In a group, a message from someone else starts with their first name
+     * ("Maya: 📷 Photo"), as WhatsApp does. Returns null when there is no
+     * last message.
      *
      * @param  object  $data  The normalized last-message row.
      * @return string|null The subtitle label, or null when empty.
@@ -78,20 +89,24 @@ class CombinedChatResource extends JsonResource
         }
         $text = ($data->last_message ?? '') !== '' ? $data->last_message : null;
         $file = $data->last_message_file ?? null;
-        if (! $file) {
-            return $text;
-        }
+        $label = $file
+            ? $this->mediaLabel($data, $file) ?? $text ?? '📎 File attachment'
+            : $text;
+        $sender = trim((string) ($data->last_message_sender ?? ''));
 
-        return $this->mediaLabel($data, $file) ?? $text ?? '📎 File attachment';
+        return $label !== null && $sender !== '' ? "{$sender}: {$label}" : $label;
     }
 
     /**
-     * Label a photo, video or reaction by its open/viewed state for this viewer.
+     * Label a photo, video or reaction by what it means for this viewer.
      *
-     *   - received media not opened → "📷 New photo" / "🎬 New video"
-     *   - opened, or the viewer's own media → "📷 Photo" / "🎬 Video"
-     *   - received reaction not viewed → "New reaction"
-     *   - reaction viewed → "Reaction viewed"
+     *   - received media not opened yet → "🔒 Sealed photo" / "🔒 Sealed video"
+     *   - received media opened → "📷 Photo" / "🎬 Video"
+     *   - my media in a one-to-one chat, opened by the other person →
+     *     "👀 Opened your photo" / "👀 Opened your video"
+     *   - my media otherwise → "📷 Photo sent" / "🎬 Video sent"
+     *   - a reaction back to me not watched yet → "🤭 Reaction back"
+     *   - one watched → "🤭 Reaction"; my own → "🤭 You reacted"
      *
      * ponytail: no "· M:SS" duration suffix — video duration isn't stored
      * on the message. Add it here once a duration column lands.
@@ -106,14 +121,12 @@ class CombinedChatResource extends JsonResource
         $received = (bool) ($data->last_message_received ?? false);
         $viewed = (bool) ($data->last_message_viewed ?? false);
 
-        // A silently-captured reaction upload: "New reaction" until the
-        // recipient watches it, then "Reaction viewed".
         if (($data->last_message_type ?? 'normal') === 'reaction') {
             if (! $received) {
-                return '🤭 Reaction';
+                return '🤭 You reacted';
             }
 
-            return $viewed ? '🤭 Reaction viewed' : '🫣 New reaction';
+            return $viewed ? '🤭 Reaction' : '🤭 Reaction back';
         }
 
         $extension = strtolower(pathinfo(parse_url($file, PHP_URL_PATH) ?? $file, PATHINFO_EXTENSION));
@@ -124,15 +137,19 @@ class CombinedChatResource extends JsonResource
         if (! $isVideo && ! in_array($extension, $imageExtensions, true)) {
             return null;
         }
+        $kind = $isVideo ? 'video' : 'photo';
 
-        // Unopened incoming media announces what's waiting; once opened (or if
-        // it's the viewer's own) it drops the "New".
-        $fresh = $received && ! $viewed;
-        if ($isVideo) {
-            return $fresh ? '🎬 New video' : '🎬 Video';
+        if ($received) {
+            return $viewed ? ($isVideo ? '🎬 Video' : '📷 Photo') : "🔒 Sealed {$kind}";
+        }
+        // My own media: in a one-to-one chat "viewed" is the other person
+        // having opened it. A group's view state is per member, so there
+        // it simply reads as sent.
+        if ($viewed && ($data->type ?? null) === 'single') {
+            return "👀 Opened your {$kind}";
         }
 
-        return $fresh ? '📷 New photo' : '📷 Photo';
+        return $isVideo ? '🎬 Video sent' : '📷 Photo sent';
     }
 
     /**

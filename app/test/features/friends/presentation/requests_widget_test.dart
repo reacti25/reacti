@@ -2,6 +2,8 @@
 // PersonRow with a lime Accept and a quiet Decline, and each pill still calls
 // the same endpoint the old tick and cross icons did.
 
+import 'package:reacti_app/features/navigation/presentation/navigation_screen.dart';
+import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -157,11 +159,19 @@ void main() {
     expect(list.refreshes, before + 1);
   });
 
-  testWidgets('the empty state says so', (tester) async {
+  testWidgets('the empty state says so and offers a way to find friends', (
+    tester,
+  ) async {
     list.seed([]);
     await _pump(tester);
 
-    expect(find.text('No friend request yet.'), findsOneWidget);
+    expect(find.text('No friend requests'), findsOneWidget);
     expect(find.byType(PersonRow), findsNothing);
+
+    int? tab;
+    NavigationScreen.goToTab = (index) => tab = index;
+    addTearDown(() => NavigationScreen.goToTab = null);
+    await tester.tap(find.byKey(const Key('requests-empty-action')));
+    expect(tab, FirstRunTour.friendsTabIndex);
   });
 }

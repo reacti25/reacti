@@ -81,17 +81,26 @@ void main() {
       expect(find.text('Search contact..'), findsOneWidget);
     });
 
-    testWidgets('owns exactly one frame', (tester) async {
+    testWidgets('is one card-coloured pill with no frame inside it', (
+      tester,
+    ) async {
       await pumpField(tester, TextEditingController());
 
       // The theme's inputDecorationTheme supplies an enabledBorder that
       // `border: InputBorder.none` does NOT override — the bug that put two
       // rounded rectangles on top of each other. Every border state is
       // suppressed explicitly; this is what stops that regressing.
-      final framed = tester
+      final pills = tester
           .widgetList<Container>(find.byType(Container))
-          .where((c) => (c.decoration as BoxDecoration?)?.border != null);
-      expect(framed.length, 1);
+          .map((c) => c.decoration)
+          .whereType<ShapeDecoration>()
+          .where((d) => d.shape is StadiumBorder);
+      expect(pills.length, 1);
+      expect(pills.single.color, ReactiColors.dark.card);
+
+      final field = tester.widget<TextField>(find.byType(TextField));
+      expect(field.decoration!.enabledBorder, InputBorder.none);
+      expect(field.decoration!.focusedBorder, InputBorder.none);
     });
 
     testWidgets('a screen reader can press the clear button', (tester) async {

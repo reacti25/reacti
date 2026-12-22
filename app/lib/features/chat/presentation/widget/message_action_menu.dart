@@ -37,6 +37,25 @@ class MessageAction {
   final bool isDestructive;
 }
 
+/// A message bubble that adds rows of its own to the press-and-hold menu.
+///
+/// The chat screens build the menu, but some actions belong to what only the
+/// bubble holds: a reaction's player ("Watch together", "Full screen",
+/// "Replay"). The bubble's State implements this; the screen reaches it
+/// through the bubble's key and puts [menuExtras] first in the menu. A
+/// bubble with nothing to add returns an empty list.
+abstract interface class MessageMenuExtras {
+  /// The rows to put at the top of this message's menu, in order.
+  List<MessageAction> get menuExtras;
+}
+
+/// The [MessageMenuExtras.menuExtras] of the bubble [key] is on, or an empty
+/// list when that bubble adds nothing (or is not on screen).
+List<MessageAction> menuExtrasOf(GlobalKey? key) => switch (key?.currentState) {
+  final MessageMenuExtras source => source.menuExtras,
+  _ => const [],
+};
+
 /// Shows a WhatsApp-style long-press action menu anchored near [tapPosition].
 ///
 /// Dims and blurs the conversation behind a barrier, then animates a small
@@ -222,10 +241,14 @@ class _MenuRow extends StatelessWidget {
           children: [
             Icon(action.icon, size: 20.sp, color: rowColor),
             SizedBox(width: 14.w),
-            Text(
-              action.label,
-              style: TextFontStyle.headline16w500C333333Poppins.copyWith(
-                color: rowColor,
+            // Flexible: a long label ("Watch together") in large text wraps
+            // instead of running off the menu.
+            Flexible(
+              child: Text(
+                action.label,
+                style: TextFontStyle.headline16w500C333333Poppins.copyWith(
+                  color: rowColor,
+                ),
               ),
             ),
           ],

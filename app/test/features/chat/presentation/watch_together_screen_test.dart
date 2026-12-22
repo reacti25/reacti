@@ -602,6 +602,58 @@ void main() {
       await _close(tester);
     });
 
+    testWidgets('a tap on the face watches it alone, the media in a small '
+        'window, and a tap on that window brings them back side by side', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(390, 844);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final media = find.byKey(const Key('watch-together-media'));
+      final face = find.byKey(const Key('watch-together-reaction'));
+      final pair = find.byKey(const Key('watch-together-pair'));
+      await _open(tester, _pairFor()!);
+      final sideBySide = tester.getSize(face);
+      // The face says what a tap on it does.
+      expect(
+        find.descendant(
+          of: face,
+          matching: find.byIcon(Icons.open_in_full_rounded),
+        ),
+        findsOneWidget,
+      );
+
+      await tester.tap(face);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(tester.getSize(face), tester.getSize(pair));
+      expect(tester.getSize(media).width, lessThan(sideBySide.width));
+      expect(
+        tester.getCenter(media).dx,
+        greaterThan(tester.getCenter(face).dx),
+      );
+      // Watching alone is still watching: it did not pause.
+      expect(find.byKey(const Key('watch-together-paused')), findsNothing);
+
+      await tester.tap(media);
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+      expect(tester.getSize(face), sideBySide);
+      expect(tester.getCenter(media).dx, lessThan(tester.getCenter(face).dx));
+
+      await _close(tester);
+    });
+
+    testWidgets('while the face is alone, a tap on it pauses', (tester) async {
+      await _open(tester, _pairFor()!);
+      await tester.tap(find.byKey(const Key('watch-together-reaction')));
+      await tester.pumpAndSettle(const Duration(milliseconds: 50));
+
+      await tester.tap(find.byKey(const Key('watch-together-reaction')));
+      await tester.pump();
+      expect(find.byKey(const Key('watch-together-paused')), findsOneWidget);
+
+      await _close(tester);
+    });
+
     testWidgets('a tap pauses the pair and a second tap carries on', (
       tester,
     ) async {

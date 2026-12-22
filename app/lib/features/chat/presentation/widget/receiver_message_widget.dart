@@ -24,7 +24,6 @@ import '../../../../analytics/chat_send_analytics.dart';
 import '../../../../analytics/events.dart';
 import '../../../../analytics/media_authenticity.dart';
 import '../../../../analytics/media_timeline.dart';
-import '../../../../helpers/di.dart';
 import '../../../../helpers/feature_flags.dart';
 import '../../../../common_widget/avatar_circle.dart';
 import '../../../../common_widget/inbox_custom_network_image.dart';
@@ -45,6 +44,8 @@ import 'chat_bubble_layout.dart';
 import 'custom_video_controls.dart';
 import 'face_framed_video.dart';
 import 'forwarded_label.dart';
+import 'media_meta_chip.dart';
+import 'message_action_menu.dart';
 import 'one_time_notice.dart';
 import 'one_time_stage.dart';
 import 'receiver_reply_quote.dart';
@@ -108,6 +109,7 @@ class ReceiverMessageWidget extends StatefulWidget {
     this.isForwarded = false,
     this.closeToNext = false,
     this.startsRun = true,
+    this.inCluster = false,
     this.oneTime = false,
     this.oneTimeErased = false,
     this.oneTimeTrace,
@@ -157,6 +159,11 @@ class ReceiverMessageWidget extends StatefulWidget {
   /// day), so this bubble opens a run. In a group only the bubble that opens
   /// a run names its sender, as WhatsApp does.
   final bool startsRun;
+
+  /// Whether this bubble is one cell of a group's reaction grid
+  /// ([GroupReactionCluster]): no picture beside it and no room kept for
+  /// one, since the reaction's corner names whose face it is.
+  final bool inCluster;
 
   /// Whether the bubble is the current target of a reply jump (tinted).
   final bool isHighlighted;
@@ -243,7 +250,8 @@ class ReceiverMessageWidget extends StatefulWidget {
 /// ([wantKeepAlive]) so scrolling away and back does not re-trigger blur or
 /// rebuild the video controller.
 class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
-    with AutomaticKeepAliveClientMixin {
+    with AutomaticKeepAliveClientMixin
+    implements MessageMenuExtras {
   /// Keeps this list item alive while off-screen to preserve playback/blur.
   @override
   bool get wantKeepAlive => true;
@@ -1173,7 +1181,9 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
               maxWidth: MediaQuery.of(context).size.width * 0.75,
             ),
             child: Padding(
-              padding: EdgeInsets.only(bottom: widget.closeToNext ? 2.h : 12.h),
+              padding: EdgeInsets.only(
+                bottom: widget.closeToNext || widget.inCluster ? 2.h : 12.h,
+              ),
               child: GestureDetector(
                 onLongPressStart:
                     (details) => widget.onLongPress(details.globalPosition),
@@ -1183,7 +1193,9 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                     /// 🟢 Message + File bubble
                     Padding(
                       // Room for the sender's picture, in a group only.
-                      padding: EdgeInsets.only(left: widget.isGroup ? 38.w : 0),
+                      padding: EdgeInsets.only(
+                        left: widget.isGroup && !widget.inCluster ? 38.w : 0,
+                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -1196,7 +1208,7 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                           // A reaction that already shows the photo it
                           // answers as its own thumbnail needs no quote tile
                           // above it: that drew the same photo twice.
-                          if (widget.replyTo != null && !_reactionShowsOriginal)
+                          if (widget.replyTo != null)
                             ReceiverReplyQuote(
                               replyTo: widget.replyTo,
                               onTapReply: widget.onTapReply,
@@ -1229,7 +1241,9 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                     // one-to-one chat (the top bar says who it is), and in a
                     // group one picture per run of messages, beside its last
                     // bubble; the others keep the indent so they line up.
-                    if (widget.isGroup && !widget.closeToNext)
+                    if (widget.isGroup &&
+                        !widget.closeToNext &&
+                        !widget.inCluster)
                       Positioned(
                         bottom: 0,
                         left: 0,
@@ -1284,6 +1298,8 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     if (_isSpent) {
       return OneTimeNotice(
         key: const Key('one-time-opened'),
+        // A caption bubble under it shows the time instead.
+        time: hasMessage ? null : widget.time,
         label:
             widget.oneTimeErased
                 ? widget.oneTimeTrace ??
@@ -1361,33 +1377,77 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     );
   }
 
-  /// Builds a reaction someone sent back as the peak of the thread (see
-  /// [ReturnedReactionBubble]): "{name}'s reaction" with a tiny thumbnail of
-  /// the original when it is ours, the clip in a large lime-ringed circle,
-  /// and a lime "Replay". A reaction that arrives sealed shows the sealed
-  /// card instead of the circle, exactly as before.
+  /// Builds a reaction as one media message ([ReturnedReactionBubble]):
+  /// the face fills a photo-shaped bubble, under the quote of what it
+  /// answers. A reaction that arrives sealed shows the sealed card instead,
+  /// exactly as before.
   ///
-  /// The circle is the same cached player as before, so tapping it plays and
-  /// pauses as it always did, and watching still sends "watched".
+  /// The clip is the same cached player as before. A tap opens it big
+  /// ([_openReaction]), its corner button full screen alone; Replay is in
+  /// the press-and-hold menu ([menuExtras]). Watching it still sends
+  /// "watched".
   Widget _buildReactionBubble() {
     if (_isBlurred) return _buildBlurPlaceholder();
-    final time = widget.time ?? '';
     return ReturnedReactionBubble(
       name: widget.firstName,
-      subtitle: widget.oneTime ? 'Plays once' : time,
-      original: _buildOriginalThumbnail(),
-      // The thumbnail stands in for the quote tile, so it jumps to the
-      // original message the way a tap on the tile did.
-      onOriginalTap: () {
-        final id = widget.replyTo?.id;
-        if (id is int) widget.onTapReply?.call(id);
-      },
-      video: _buildReactionCircleVideo(),
-      // A one-time reaction plays once: no replay.
-      onReplay: widget.oneTime || _flickManager == null ? null : _playWithSound,
-      onFullScreen: _flickManager == null ? null : _openFullScreenVideo,
-      onWatchTogether: widget.watchTogether == null ? null : _openWatchTogether,
+      // In a group the corner says whose face it is; in a one-to-one chat
+      // the top bar already does.
+      nameInCorner: widget.isGroup,
+      meta: widget.oneTime ? 'Plays once' : widget.time ?? '',
+      video: _buildReactionVideo(),
+      onTap: _openReaction,
+      // Where a tap opens "Watch together", the corner button is the way
+      // to watch the reaction alone.
+      onFullScreen:
+          !widget.oneTime && widget.watchTogether != null
+              ? _openFullScreenVideo
+              : null,
     );
+  }
+
+  /// What a tap on an opened reaction does: "Watch together" (the reaction
+  /// beside what it answers) where it is offered, else the reaction alone
+  /// full screen. Null for a one-time reaction, whose single play is the
+  /// player's own tap.
+  VoidCallback? get _openReaction {
+    if (widget.oneTime) return null;
+    if (widget.watchTogether != null) return _openWatchTogether;
+    if (_flickManager != null) return _openFullScreenVideo;
+    return null;
+  }
+
+  /// The reaction's own rows in the press-and-hold menu: "Watch together",
+  /// "Full screen" and "Replay", where each applies. A one-time reaction
+  /// plays once, so it keeps only "Full screen". Nothing for a sealed or
+  /// spent reaction, or for any other message.
+  @override
+  List<MessageAction> get menuExtras {
+    if (widget.messageType != 'reaction' ||
+        _isBlurred ||
+        _isSpent ||
+        _flickManager == null) {
+      return const [];
+    }
+    final oneTime = widget.oneTime;
+    return [
+      if (!oneTime && widget.watchTogether != null)
+        MessageAction(
+          icon: Icons.splitscreen_rounded,
+          label: 'Watch together',
+          onTap: _openWatchTogether,
+        ),
+      MessageAction(
+        icon: Icons.open_in_full_rounded,
+        label: 'Full screen',
+        onTap: _openFullScreenVideo,
+      ),
+      if (!oneTime)
+        MessageAction(
+          icon: Icons.replay_rounded,
+          label: 'Replay',
+          onTap: _playWithSound,
+        ),
+    ];
   }
 
   /// Opens this reaction beside the media it answers. Watching it there is
@@ -1399,38 +1459,10 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     WatchTogetherScreen.open(context, pair);
   }
 
-  /// Whether this is an opened reaction whose bubble already carries a
-  /// thumbnail of the photo it answers (see [_buildOriginalThumbnail]).
-  bool get _reactionShowsOriginal =>
-      widget.messageType == 'reaction' &&
-      !_isBlurred &&
-      _buildOriginalThumbnail() != null;
-
-  /// A tiny thumbnail of the photo this reaction answers, or null.
-  ///
-  /// Shown only for our own, already-delivered photo: the reaction exists
-  /// because it was opened, and it is ours, so showing it reveals nothing
-  /// sealed. Never for one-time media (its file may not be loaded again), for
-  /// a video (there is no still to show), or for someone else's media in a
-  /// group (which may still be sealed for us).
-  Widget? _buildOriginalThumbnail() {
-    final original = widget.replyTo;
-    if (original == null || widget.oneTime) return null;
-    final String? file = original.file is String ? original.file : null;
-    if (file == null ||
-        !file.startsWith('http') ||
-        original.mediaType != 'image' ||
-        original.senderId != appData.read(kKeyUserId)) {
-      return null;
-    }
-    return InboxCustomNetworkImage(urls: file, fit: BoxFit.cover);
-  }
-
-  /// The reaction clip for the circle: the same cached player as
-  /// [_buildVideoMedia], filling the square the circle clips. The bottom
-  /// control row would be cut off by the circle, so full screen moves to its
-  /// own button beside "Replay".
-  Widget _buildReactionCircleVideo() {
+  /// The reaction clip filling its bubble: the same cached player as
+  /// [_buildVideoMedia]. The player's own full-screen toggle is dropped;
+  /// full screen is a tap away (or in the press-and-hold menu).
+  Widget _buildReactionVideo() {
     final manager = _flickManager;
     if (manager == null) {
       return const Center(child: CircularProgressIndicator());
@@ -1438,30 +1470,18 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
     return ValueListenableBuilder(
       valueListenable: manager.flickVideoManager!.videoPlayerController!,
       builder:
+          // No tap of its own: the bubble's tap opens the reaction big, and
+          // a one-time reaction (which never loops muted) keeps the
+          // player's own play tap.
           (context, value, child) => RepaintBoundary(
-            child: Stack(
+            child: _buildPlayerStack(
               fit: StackFit.expand,
-              children: [
-                _buildPlayerStack(
-                  fit: StackFit.expand,
-                  showFullscreenToggle: false,
-                  // Reading a one-time file ahead of its one play is not
-                  // ours to do, so a one-time reaction keeps its middle.
-                  faceFramed:
-                      !widget.oneTime &&
-                      FeatureFlags.instance.isEnabled(Flags.faceFraming),
-                ),
-                // While it loops muted, a tap plays it with sound instead of
-                // pausing it.
-                if (_autoplaying)
-                  Positioned.fill(
-                    child: GestureDetector(
-                      key: const Key('reaction-autoplay-tap'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: _playWithSound,
-                    ),
-                  ),
-              ],
+              showFullscreenToggle: false,
+              // Reading a one-time file ahead of its one play is not ours to
+              // do, so a one-time reaction keeps its middle.
+              faceFramed:
+                  !widget.oneTime &&
+                  FeatureFlags.instance.isEnabled(Flags.faceFraming),
             ),
           ),
     );
@@ -1480,17 +1500,31 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
         // as a message rather than a boxed attachment.
         child: ClipRRect(
           borderRadius: chatBubbleRadius(outgoing: false),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxHeight: 200.h),
-            child: InboxCustomNetworkImage(
-              urls: widget.file ?? "",
-              width: double.infinity,
-              fit: BoxFit.cover,
-            ),
+          child: Stack(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: 200.h),
+                child: InboxCustomNetworkImage(
+                  urls: widget.file ?? "",
+                  width: double.infinity,
+                  fit: BoxFit.cover,
+                ),
+              ),
+              ..._mediaTime(isVideo: false),
+            ],
           ),
         ),
       ),
     );
+  }
+
+  /// The time in the corner of an opened photo or video, as WhatsApp prints
+  /// it on the picture; none when a caption bubble under it shows the time.
+  /// For the media's [Stack]; [isVideo] picks the corner.
+  List<Widget> _mediaTime({required bool isVideo}) {
+    final time = widget.time ?? '';
+    if (hasMessage || time.isEmpty) return const [];
+    return [mediaCorner(isVideo: isVideo, child: MediaMetaChip(text: time))];
   }
 
   /// Opens the image full-screen on a tap. No-op when there is no file. This
@@ -1587,7 +1621,12 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
                   return RepaintBoundary(
                     child: ConstrainedBox(
                       constraints: BoxConstraints(maxHeight: 200.h),
-                      child: _buildPlayerStack(),
+                      child: Stack(
+                        children: [
+                          _buildPlayerStack(),
+                          ..._mediaTime(isVideo: true),
+                        ],
+                      ),
                     ),
                   );
                 },

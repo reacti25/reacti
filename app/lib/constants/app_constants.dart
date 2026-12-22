@@ -6,9 +6,14 @@ const String kKeyIsLoggedIn = "kKeyIsLoggedIn";
 /// An invite link opened while signed out, shown once they are in.
 const String kKeyPendingInvite = "kKeyPendingInvite";
 
-/// True on a fresh install until notifications were offered after the first
-/// send; false after; absent for people who had the app before.
+/// True on a fresh install until notifications were answered after a send
+/// ("Turn on", or "Not now" twice); false after; absent for people who had
+/// the app before.
 const String kKeyPushPrimerDue = "kKeyPushPrimerDue";
+
+/// When the notifications question first got "Not now" (milliseconds since
+/// epoch); the one last offer waits `PushPrimer.snooze` from it.
+const String kKeyPushPrimerNotNowAt = "kKeyPushPrimerNotNowAt";
 
 /// Set once the first open has looked for a copied invite link.
 const String kKeyInviteClipboardChecked = "kKeyInviteClipboardChecked";

@@ -1,5 +1,5 @@
-// Tests for the sender's sealed-media tracker: how the step is picked from
-// the message's data, and how the current step is drawn.
+// Tests for the sender's sealed-media status: how the step is picked from
+// the message's data, and how it is written in the line under the media.
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,14 +7,6 @@ import 'package:reacti_app/features/chat/presentation/widget/sealed_status_track
 import 'package:reacti_app/theme/app_theme.dart';
 
 import '../../../../support/widget_harness.dart';
-
-/// The fill of the bar drawn for [step].
-Color? _barColor(WidgetTester tester, SealStep step) {
-  final bar = tester.widget<AnimatedContainer>(
-    find.byKey(Key('seal-tracker-bar-${step.name}')),
-  );
-  return (bar.decoration! as BoxDecoration).color;
-}
 
 /// Pumps the tracker at [step] in the dark theme.
 Future<void> _pumpAt(WidgetTester tester, SealStep step) =>
@@ -80,9 +72,7 @@ void main() {
   });
 
   group('SealedStatusTracker', () {
-    const dark = ReactiColors.dark;
-
-    testWidgets('shows one word, the current step, and three bars', (
+    testWidgets('writes one word, the current step, and no time', (
       tester,
     ) async {
       await _pumpAt(tester, SealStep.opened);
@@ -90,40 +80,46 @@ void main() {
       expect(find.text('Opened'), findsOneWidget);
       expect(find.text('Sealed'), findsNothing);
       expect(find.text('Reaction back'), findsNothing);
-      expect(find.byType(AnimatedContainer), findsNWidgets(3));
+      expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
     });
 
-    testWidgets('at "Sealed" only the first bar is filled', (tester) async {
-      await _pumpAt(tester, SealStep.sealed);
+    testWidgets('"Opened" is quiet grey; "Reaction back" is dark text beside '
+        'a lime tick, never lime text on white', (tester) async {
+      await pumpInApp(
+        tester,
+        const SealedStatusTracker(step: SealStep.opened),
+        theme: AppTheme.light,
+      );
+      expect(
+        tester.widget<Text>(find.text('Opened')).style!.color,
+        ReactiColors.light.textSecondary,
+      );
 
-      expect(_barColor(tester, SealStep.sealed), dark.brandAccent);
-      expect(_barColor(tester, SealStep.opened), dark.outline);
-      expect(_barColor(tester, SealStep.reactionBack), dark.outline);
-    });
-
-    testWidgets('at "Opened" two bars are filled and the word stays grey', (
-      tester,
-    ) async {
-      await _pumpAt(tester, SealStep.opened);
-
-      expect(_barColor(tester, SealStep.sealed), dark.brandAccent);
-      expect(_barColor(tester, SealStep.opened), dark.brandAccent);
-      expect(_barColor(tester, SealStep.reactionBack), dark.outline);
-      final word = tester.widget<Text>(find.text('Opened'));
-      expect(word.style!.color, dark.textSecondary);
-    });
-
-    testWidgets('at "Reaction back" all bars and the word are lime', (
-      tester,
-    ) async {
-      await _pumpAt(tester, SealStep.reactionBack);
-
-      for (final step in SealStep.values) {
-        expect(_barColor(tester, step), dark.brandAccent);
-      }
+      await pumpInApp(
+        tester,
+        const SealedStatusTracker(step: SealStep.reactionBack),
+        theme: AppTheme.light,
+      );
       final word = tester.widget<Text>(find.text('Reaction back'));
-      expect(word.style!.color, dark.brandAccent);
+      expect(word.style!.color, ReactiColors.light.textPrimary);
       expect(word.style!.fontWeight, FontWeight.w600);
+      final disc = tester.widget<Container>(
+        find.ancestor(
+          of: find.byIcon(Icons.check_rounded),
+          matching: find.byType(Container),
+        ),
+      );
+      expect(
+        (disc.decoration! as BoxDecoration).color,
+        ReactiColors.light.brandFill,
+      );
+    });
+
+    testWidgets('a screen reader hears the status', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpInApp(tester, const SealedStatusTracker(step: SealStep.opened));
+      expect(find.bySemanticsLabel('Status: Opened'), findsOneWidget);
+      semantics.dispose();
     });
 
     testWidgets('the new word pops in when the step moves on, then settles', (
@@ -140,19 +136,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Opened'), findsNothing);
       expect(find.text('Reaction back'), findsOneWidget);
-    });
-
-    testWidgets('uses the legible dark olive accent in light', (tester) async {
-      await pumpInApp(
-        tester,
-        const SealedStatusTracker(step: SealStep.reactionBack),
-        theme: AppTheme.light,
-      );
-
-      expect(
-        _barColor(tester, SealStep.reactionBack),
-        ReactiColors.light.brandAccent,
-      );
     });
   });
 }

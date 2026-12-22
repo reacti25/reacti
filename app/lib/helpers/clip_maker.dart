@@ -69,7 +69,7 @@ class ClipMaker {
         'mediaUrl': mediaUrl,
         'mediaIsVideo': mediaIsVideo,
         'reactionUrl': reactionUrl,
-        'endCard': await clipEndCard(),
+        'endCard': await clipEndCard(recipe.height),
       });
       if (path == null) throw const ClipFailure('failed');
       return path;

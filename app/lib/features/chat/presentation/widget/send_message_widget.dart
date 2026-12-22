@@ -4,7 +4,6 @@ import 'dart:io';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/logic/video_send_compressor.dart';
-import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/feedback_service.dart';
 import 'package:reacti_app/gen/colors.gen.dart';
 import 'package:reacti_app/theme/app_theme.dart';
@@ -13,7 +12,6 @@ import 'package:camera/camera.dart';
 import 'package:flutter/material.dart';
 import 'package:reacti_app/helpers/text_direction.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
-import 'package:flutter_svg/svg.dart';
 
 import '../../../../networks/api_access.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
@@ -28,9 +26,9 @@ import 'one_time_notice.dart';
 /// forwarding upload progress through [onProgress] and completion through
 /// [onSuccess]. Used by [InboxScreen] and [GroupInboxScreen].
 ///
-/// Laid out as in the refresh mockup: a round attach button, a pill-shaped
-/// field with a camera shortcut at its end, and a round send button that is
-/// lime with a black arrow when there is something to send, grey otherwise.
+/// Laid out as WhatsApp's current iPhone bar: a round "+" (attach), a
+/// pill-shaped field, and one round lime button at the end: the camera
+/// while there is nothing to send, the send arrow once there is.
 ///
 /// The staged-media preview lives *inside* the composer container, on its
 /// own card above the input row, not floating over the thread, so a
@@ -82,7 +80,7 @@ class SendMessageWidget extends StatefulWidget {
   /// Invoked when the attachment button is tapped.
   final VoidCallback? onTapMedia;
 
-  /// Invoked by the camera shortcut at the end of the text field, which
+  /// Invoked by the round lime camera button at the end of the bar, which
   /// opens the camera straight away (the attach sheet still offers it too).
   /// Null hides the shortcut.
   final VoidCallback? onTapCamera;
@@ -218,9 +216,12 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// The input row: attachment button, the multiline text field, and the
-  /// send button (lit when [canSend]). [offerOneTime] puts the "1" button in
-  /// the text field (media is staged).
+  /// The input row, laid out as WhatsApp's current iPhone bar: a round "+"
+  /// (attach), the multiline text field, and one round lime button at the
+  /// end: the camera while there is nothing to send, the send arrow once
+  /// [canSend]. Sending a photo for a reaction is Reacti's main action, so
+  /// the camera is the one lime thing on the chat screen.
+  /// [offerOneTime] puts the "1" button in the text field (media is staged).
   Widget _buildInputRow({required bool canSend, required bool offerOneTime}) {
     return Row(
       spacing: 8.w,
@@ -228,7 +229,7 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
       children: [
         _buildAttachmentButton(),
         Expanded(child: _buildTextField(offerOneTime: offerOneTime)),
-        _buildSendButton(canSend: canSend),
+        _buildEndButton(canSend: canSend),
       ],
     );
   }
@@ -260,15 +261,19 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// The attachment icon itself, without any coach-mark wrapping: a 44 pt
-  /// round button on the card colour.
+  /// The attachment button itself, without any coach-mark wrapping: a "+"
+  /// in a round on the field's colour, 44 pt, as WhatsApp's bar has it.
   Widget _buildAttachmentIcon() {
     return Semantics(
       button: true,
       label: 'Attach a photo or video',
       child: GestureDetector(
         onTap: widget.onTapMedia,
+        // Opaque, so the whole 44 pt square takes the tap, not only the
+        // icon's lines.
+        behavior: HitTestBehavior.opaque,
         child: Container(
+          key: const Key('composer_attach_button'),
           width: 44.w,
           height: 44.w,
           alignment: Alignment.center,
@@ -276,16 +281,10 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
             shape: BoxShape.circle,
             color: context.reacti.card,
           ),
-          child: SvgPicture.asset(
-            Assets.icons.attachmentIcon,
-            width: 16.w,
-            colorFilter:
-                Theme.of(context).brightness == Brightness.light
-                    ? ColorFilter.mode(
-                      context.reacti.iconPrimary,
-                      BlendMode.srcIn,
-                    )
-                    : null,
+          child: Icon(
+            Icons.add_rounded,
+            size: 26.sp,
+            color: context.reacti.iconPrimary,
           ),
         ),
       ),
@@ -294,7 +293,7 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
 
   /// The multiline message text field: a borderless pill on the card colour.
   /// Its end holds the one-time "1" button when [offerOneTime] and the chat
-  /// offers one-time media, otherwise the camera shortcut.
+  /// offers one-time media.
   Widget _buildTextField({required bool offerOneTime}) {
     // Every state's border is set explicitly: the theme's enabledBorder
     // would otherwise draw a hairline around the pill.
@@ -336,66 +335,85 @@ class _SendMessageWidgetState extends State<SendMessageWidget> {
     );
   }
 
-  /// What sits at the end of the text field. While media is staged
-  /// ([offerOneTime]): the one-time "1" toggle if the chat offers it, else
-  /// nothing (a second capture would only replace the staged one). With
-  /// nothing staged: the camera shortcut, if there is a handler.
+  /// What sits at the end of the text field: the one-time "1" toggle while
+  /// media is staged ([offerOneTime]) and the chat offers it, else nothing.
   Widget? _buildFieldEnd({required bool offerOneTime}) {
-    if (offerOneTime) {
-      final oneTime = widget.oneTime;
-      return oneTime == null
-          ? null
-          : OneTimeToggle(
-            armed: oneTime,
-            tourKey: FirstRunTour.oneTimeComposerKey,
-          );
-    }
-    if (widget.onTapCamera == null) return null;
-    return IconButton(
-      key: const Key('composer_camera_button'),
-      tooltip: 'Camera',
-      onPressed: widget.onTapCamera,
-      icon: Icon(
-        Icons.photo_camera_outlined,
-        size: 22.sp,
-        color: context.reacti.textSecondary,
-      ),
+    final oneTime = widget.oneTime;
+    if (!offerOneTime || oneTime == null) return null;
+    return OneTimeToggle(
+      armed: oneTime,
+      tourKey: FirstRunTour.oneTimeComposerKey,
     );
   }
 
-  /// The 44 pt round send button with an up arrow. Lime with a black arrow
-  /// when [canSend] (something staged or typed), resting grey otherwise, so
-  /// it visibly signals that an action is still required to actually send
-  /// the staged media.
-  Widget _buildSendButton({required bool canSend}) {
+  /// The round lime button at the end of the bar: send when [canSend]
+  /// (something staged or typed), otherwise the camera, when the screen
+  /// gives a camera handler. The two swap with a fade only, no grow, so a
+  /// tap right after typing never misses.
+  Widget _buildEndButton({required bool canSend}) {
+    final Widget button;
+    if (canSend) {
+      button = _buildLitSendButton();
+    } else if (widget.onTapCamera != null) {
+      button = _buildCameraButton();
+    } else {
+      button = const SizedBox.shrink();
+    }
+    return AnimatedSwitcher(
+      duration: const Duration(milliseconds: 150),
+      child: button,
+    );
+  }
+
+  /// The camera button: opens the camera straight away (the attach sheet
+  /// still offers it too).
+  Widget _buildCameraButton() {
+    return _limeRound(
+      key: const Key('composer_camera_button'),
+      label: 'Camera',
+      onTap: widget.onTapCamera!,
+      icon: Icons.photo_camera_outlined,
+    );
+  }
+
+  /// The send button: an up arrow.
+  Widget _buildLitSendButton() {
+    return _limeRound(
+      key: const Key('composer_send_button'),
+      label: 'Send',
+      onTap: _handleSend,
+      icon: Icons.arrow_upward_rounded,
+    );
+  }
+
+  /// A 44 pt round lime button showing [icon], keyed [key] for tests and
+  /// read as [label] by screen readers.
+  Widget _limeRound({
+    required Key key,
+    required String label,
+    required VoidCallback onTap,
+    required IconData icon,
+  }) {
     return Padding(
+      // Keyed on the padding so the switcher fades between the two buttons.
+      key: ValueKey('end-$label'),
       padding: EdgeInsets.symmetric(vertical: 2.h),
       child: Semantics(
         button: true,
-        label: 'Send',
+        label: label,
         child: InkWell(
-          onTap: _handleSend,
+          onTap: onTap,
           customBorder: const CircleBorder(),
           child: Container(
-            key: const Key('composer_send_button'),
+            key: key,
             width: 44.w,
             height: 44.w,
             alignment: Alignment.center,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color:
-                  canSend
-                      ? context.reacti.brandFill
-                      : context.reacti.surfaceVariant,
+              color: context.reacti.brandFill,
             ),
-            child: Icon(
-              Icons.arrow_upward_rounded,
-              size: 22.sp,
-              color:
-                  canSend
-                      ? context.reacti.onBrandFill
-                      : context.reacti.textSecondary,
-            ),
+            child: Icon(icon, size: 22.sp, color: context.reacti.onBrandFill),
           ),
         ),
       ),

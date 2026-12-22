@@ -44,6 +44,16 @@ void main() {
       expect(find.byType(GroupAvatar), findsNothing);
     });
 
+    testWidgets('a 1:1 chat without a photo shows the initials, not a grey '
+        'silhouette', (tester) async {
+      await pumpInApp(
+        tester,
+        const ChatAppBarTitle(name: 'Maya Cohen', imageUrl: ''),
+      );
+
+      expect(find.text('MC'), findsOneWidget);
+    });
+
     testWidgets('carries no tap of its own; the screen wraps it', (
       tester,
     ) async {

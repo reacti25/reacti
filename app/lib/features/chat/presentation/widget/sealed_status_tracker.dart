@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 import '../../../../theme/app_theme.dart';
-import '../../../../theme/reacti_scale.dart';
 
 /// Where a sender's sealed photo or video stands, as far as the app knows.
 enum SealStep {
@@ -55,23 +54,24 @@ SealStep sealStepFor({required bool opened, required bool reacted}) {
   );
 }
 
-/// The tiny status mark under the sender's own sealed media: three short
-/// bars and one word.
+/// Where the sender's own sealed photo or video stands, as a quiet line
+/// under it: "Sealed", then "Opened", then "Reaction back" beside a lime
+/// tick, the way iMessage writes "Delivered" and "Read" under a message.
 ///
-/// The bars are the path (sealed, opened, reaction back): one is filled in
-/// the accent colour for every step the media has reached, the rest stay
-/// grey. The single word names the step it is at now, so the whole thing is
-/// about as wide as a timestamp: "Sealed" with one bar, "Opened" with two,
-/// "Reaction back" with all three and the word in the accent colour.
+/// It used to share the media's corner chip with the time ("18:41 ·
+/// Reaction back"). On a narrow portrait photo that chip was wider than the
+/// photo and its start, the time, was cut off (Achia, staging 1255). Now the
+/// corner keeps only the time, as on every other photo, and the word has the
+/// whole width of the bubble under it.
 ///
 /// It reads the step only from data the chat already has (the opened flag
 /// the read events keep live, and whether a reaction replying to the media
 /// is in the thread), so it adds no new socket wiring.
 class SealedStatusTracker extends StatelessWidget {
-  /// Creates the tracker showing [step] as current.
+  /// Creates the status line showing [step], or [label] in its place.
   const SealedStatusTracker({super.key, required this.step, this.label});
 
-  /// The step the media is at; its bar and every bar before it are filled.
+  /// The step the media is at.
   final SealStep step;
 
   /// The word to show instead of the step's own, e.g. a group's
@@ -85,73 +85,80 @@ class SealedStatusTracker extends StatelessWidget {
     SealStep.reactionBack: 'Reaction back',
   };
 
-  /// How long a bar takes to fill when the step moves on while the sender is
-  /// watching (the "opened" event arrives live).
+  /// How long the new word takes to pop in when the step moves on while the
+  /// sender is watching (the "opened" event arrives live).
   static const Duration fillDuration = Duration(milliseconds: 250);
 
   @override
   Widget build(BuildContext context) {
     final reacti = context.reacti;
-    // brandAccent is lime in dark and a dark olive in light, so a filled bar
-    // stands out on either chat background.
-    final accent = reacti.brandAccent;
+    final word = label ?? labels[step]!;
     final finished = step == SealStep.reactionBack;
     return Semantics(
-      label: 'Status: ${label ?? labels[step]}',
+      label: 'Status: $word',
       excludeSemantics: true,
-      child: Row(
+      // When the step moves on while the sender is watching (it was opened,
+      // the reaction came back) the new line pops in, so the moment is
+      // noticed without anything larger on screen.
+      child: AnimatedSwitcher(
         key: const Key('seal-tracker'),
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (final s in SealStep.values)
-            AnimatedContainer(
-              key: Key('seal-tracker-bar-${s.name}'),
-              duration: fillDuration,
-              width: 11.w,
-              height: 3,
-              margin: EdgeInsetsDirectional.only(end: 3.w),
-              decoration: BoxDecoration(
-                color: s.index <= step.index ? accent : reacti.outline,
-                borderRadius: BorderRadius.circular(ReactiRadius.pill),
+        duration: fillDuration,
+        transitionBuilder:
+            (child, animation) => FadeTransition(
+              opacity: animation,
+              child: ScaleTransition(
+                scale: Tween<double>(begin: 0.8, end: 1).animate(animation),
+                alignment: Alignment.centerRight,
+                child: child,
               ),
             ),
-          SizedBox(width: 3.w),
-          // Flexible: with large accessibility text the word wraps instead
-          // of pushing the bars off the bubble.
-          Flexible(
-            // When the step moves on while the sender is watching (it was
-            // opened, the reaction came back) the new word pops in, so the
-            // moment is noticed without anything larger on screen.
-            child: AnimatedSwitcher(
-              duration: fillDuration,
-              transitionBuilder:
-                  (child, animation) => FadeTransition(
-                    opacity: animation,
-                    child: ScaleTransition(
-                      scale: Tween<double>(
-                        begin: 0.8,
-                        end: 1,
-                      ).animate(animation),
-                      alignment: Alignment.centerLeft,
-                      child: child,
-                    ),
-                  ),
-              child: KeyedSubtree(
-                key: ValueKey(label ?? step),
-                child: Text(
-                  label ?? labels[step]!,
-                  key: const Key('seal-tracker-current'),
-                  style: TextStyle(
-                    fontSize: 11.sp,
-                    fontWeight: finished ? FontWeight.w600 : FontWeight.w500,
-                    color: finished ? accent : reacti.textSecondary,
-                  ),
+        child: Row(
+          key: ValueKey(word),
+          mainAxisSize: MainAxisSize.min,
+          spacing: 4.w,
+          children: [
+            _mark(reacti),
+            Flexible(
+              child: Text(
+                word,
+                key: const Key('seal-tracker-current'),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12.sp,
+                  height: 1.3,
+                  fontWeight: finished ? FontWeight.w600 : FontWeight.w400,
+                  color: finished ? reacti.textPrimary : reacti.textSecondary,
                 ),
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
+    );
+  }
+
+  /// The small mark before the word: a grey lock while sealed, a grey eye
+  /// once opened, and a lime disc with a black tick when the reaction is
+  /// back. Lime is a fill here, never thin lime lines, so it reads on white.
+  Widget _mark(ReactiColors reacti) {
+    if (step != SealStep.reactionBack) {
+      return Icon(
+        step == SealStep.sealed
+            ? Icons.lock_outline_rounded
+            : Icons.visibility_outlined,
+        size: 13.r,
+        color: reacti.textSecondary,
+      );
+    }
+    return Container(
+      width: 14.r,
+      height: 14.r,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: reacti.brandFill,
+      ),
+      child: Icon(Icons.check_rounded, size: 10.r, color: reacti.onBrandFill),
     );
   }
 }

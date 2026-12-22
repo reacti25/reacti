@@ -8,9 +8,11 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Kreait\Firebase\Exception\Messaging\NotFound;
 use Kreait\Firebase\Messaging\AndroidConfig;
 use Kreait\Firebase\Messaging\ApnsConfig;
 use Kreait\Firebase\Messaging\CloudMessage;
+use Kreait\Firebase\Messaging\FcmOptions;
 use Kreait\Firebase\Messaging\Notification;
 use Kreait\Laravel\Firebase\Facades\Firebase;
 
@@ -242,14 +244,37 @@ class Helper
      * @param  string  $token  The recipient device's FCM registration token.
      * @param  array{title: string, body: string, icon: string, data?: array<string, string>}  $notifyData  Notification payload. An optional `data` map carries deep-link routing keys (all string values, per FCM) so the app can open the right chat on tap.
      * @param  int|null  $badge  When set, the iOS app-icon badge number (unseen conversation count) so a terminated app still shows the badge.
+     * @return bool True when Firebase says the token no longer exists (app
+     *              uninstalled or signed out), so the caller can forget it.
      */
-    public static function sendNotifyMobile($token, $notifyData, ?int $badge = null): void
+    public static function sendNotifyMobile($token, $notifyData, ?int $badge = null): bool
     {
         try {
             Firebase::messaging()->send(self::buildPushMessage($token, $notifyData, $badge));
+        } catch (NotFound) {
+            // UNREGISTERED: Firebase's guidance is to delete the token.
+            return true;
         } catch (\Throwable $e) {
             Log::error($e->getMessage());
         }
+
+        return false;
+    }
+
+    /** Push kinds with their own Android channel (the app's kAndroidKindChannels). */
+    public const KIND_CHANNELS = ['messages', 'groups', 'reactions', 'friend_requests'];
+
+    /**
+     * The chat a push is about, as the app spells it: `single:<roomId>` or
+     * `group:<roomId>`; null for a push that is not about a chat.
+     *
+     * @param  array<string, string>  $data  The push's data payload.
+     */
+    public static function chatKey(array $data): ?string
+    {
+        $prefix = ['chat_1to1' => 'single', 'chat_group' => 'group'][$data['type'] ?? ''] ?? null;
+
+        return $prefix !== null && isset($data['roomId']) ? $prefix.':'.$data['roomId'] : null;
     }
 
     /**
@@ -282,23 +307,36 @@ class Helper
         // don't supply it, and an old app simply ignores unknown data.
         if (! empty($notifyData['data'])) {
             $message = $message->withData($notifyData['data']);
+            // Splits Firebase's delivery reports by kind (messages, reactions...).
+            if (! empty($notifyData['data']['kind'])) {
+                $message = $message->withFcmOptions(
+                    FcmOptions::create()->withAnalyticsLabel($notifyData['data']['kind'])
+                );
+            }
         }
 
-        // Set the iOS app-icon badge (APNs aps.badge) so the count updates
-        // even while the app is terminated. Only when supplied.
-        if ($badge !== null) {
-            $message = $message->withApnsConfig(
-                ApnsConfig::fromArray(['payload' => ['aps' => ['badge' => $badge]]])
-            );
+        // iOS: the app-icon badge, so the count updates even while the app is
+        // terminated; and the chat as thread-id, so a chat's pushes stack
+        // together and the app can clear them, or hold back the banner, by chat.
+        $chat = self::chatKey($notifyData['data'] ?? []);
+        $aps = array_filter(['badge' => $badge, 'thread-id' => $chat], fn ($v) => $v !== null);
+        if ($aps !== []) {
+            $message = $message->withApnsConfig(ApnsConfig::fromArray(['payload' => ['aps' => $aps]]));
         }
 
-        // Android: show on the app's high-importance channel (a heads-up
-        // banner; the channel id must match kAndroidPushChannelId in the app),
-        // and deliver at high priority so a dozing phone wakes for it. iOS
-        // ignores this block. Additive: older Android builds just use it too.
+        // Android: high priority so a dozing phone wakes for it; the channel
+        // for its kind (one per kind in the app, kAndroidKindChannels; a phone
+        // without that channel falls back to the manifest default); and the
+        // chat as tag, so a chat's newest push replaces its last and opening
+        // the chat clears it.
+        $kind = $notifyData['data']['kind'] ?? null;
+        $android = ['channel_id' => in_array($kind, self::KIND_CHANNELS, true) ? $kind : 'high_importance_channel'];
+        if ($chat !== null) {
+            $android['tag'] = $chat;
+        }
         $message = $message->withAndroidConfig(AndroidConfig::fromArray([
             'priority' => 'high',
-            'notification' => ['channel_id' => 'high_importance_channel'],
+            'notification' => $android,
         ]));
 
         // Default alert sound for iOS *and* Android. Applied last so it merges

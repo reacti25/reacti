@@ -11,6 +11,7 @@ import 'package:reacti_app/features/profile/presentation/profile_screen.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/gen/assets.gen.dart';
 import 'package:reacti_app/helpers/di.dart';
+import 'package:reacti_app/helpers/notification_services.dart';
 import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/theme/appearance_picker_dialog.dart';
 import 'package:reacti_app/theme/reacti_scale.dart';
@@ -77,8 +78,7 @@ class _NavigationScreenState extends State<NavigationScreen> {
 
   /// Loads the user profile and registers the device's push token on startup.
   ///
-  /// The FCM token is only sent when both a stored device id and token are
-  /// available; otherwise registration is skipped until they exist.
+  /// The token is fetched first when none is cached (signing out forgets it).
   @override
   void initState() {
     NavigationScreen.goToTab = onItemTapped;
@@ -94,12 +94,8 @@ class _NavigationScreenState extends State<NavigationScreen> {
     // failed badge fetch only hides the badge, never shows a toast on launch.
     getRequestRx.getRequestSilently();
 
-    final deviceId = appData.read(kKeyDeviceID);
-    final token = appData.read(kKeyFCMToken);
-
-    if (deviceId != null && token != null) {
-      addTokenRx.addToken(deviceId: deviceId, token: token);
-    }
+    // Fetches the token too when signing out forgot it (no pushes otherwise).
+    NotificationService().registerToken();
 
     // First entry after a fresh sign-up (once permissions have been prompted
     // contextually): offer the one-time appearance picker. Returning logins

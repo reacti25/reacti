@@ -7,15 +7,14 @@ import 'package:reacti_app/features/chat/presentation/widget/chat_row_actions.da
 import 'package:reacti_app/features/chat/presentation/widget/peer_presence.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
-import 'package:reacti_app/constants/text_font_style.dart';
 import 'package:reacti_app/features/chat/data/chat_realtime_service.dart';
 import 'package:reacti_app/features/chat/data/pending_reactions.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/features/chat/model/chat_list_response.dart';
 import 'package:reacti_app/features/chat/presentation/widget/chat_filter_pill.dart';
 import 'package:reacti_app/features/chat/presentation/widget/chat_list_header.dart';
+import 'package:reacti_app/features/chat/presentation/widget/chat_list_empty.dart';
 import 'package:reacti_app/features/chat/presentation/widget/chat_list_row.dart';
-import 'package:reacti_app/theme/app_theme.dart';
 import 'package:reacti_app/helpers/all_routes.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/networks/api_access.dart';
@@ -276,45 +275,38 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
             _isSearching ? _searchController.text : '',
           );
           final displayed = applyChatFilter(searched, _activeFilter);
-          return displayed.isEmpty
-              ? Center(
-                child: Text(
-                  "No chats found",
-                  style: TextFontStyle.headline14w500CFFFFFFPoppins.copyWith(
-                    color: context.reacti.textPrimary,
-                  ),
-                ),
-              )
-              : ListView.builder(
-                physics: BouncingScrollPhysics(),
-                padding: _listPadding(context),
-                itemCount: displayed.length,
-                itemBuilder: (context, index) {
-                  final data = displayed[index];
-                  final row = ChatListRow(
-                    chat: data,
-                    typing: _typing['${data.type}:${data.id}'],
-                    onTap: () => _openChat(data),
-                    // Long-press for WhatsApp's chat actions: mute, mark as
-                    // unread, and delete (1:1 only).
-                    onLongPress: () => _onRowLongPress(data),
-                  );
-
-                  // The step after "Send my first Reacti" for anyone who
-                  // already has friends: they get no Friends mark, so without
-                  // this the card's button drops them here with nothing to do
-                  // next. Only the top row carries it — one mark, one key.
-                  if (index != 0) return row;
-                  return TourMark(
-                    markKey: FirstRunTour.firstChatKey,
-                    showOnceKey: kKeyTourFirstChatSeen,
-                    title: "Pick someone",
-                    description:
-                        "Open a chat to send your first Reacti to them.",
-                    child: row,
-                  );
-                },
+          if (displayed.isEmpty) {
+            return ChatListEmpty(noChatsAtAll: allChats.isEmpty);
+          }
+          return ListView.builder(
+            physics: BouncingScrollPhysics(),
+            padding: _listPadding(context),
+            itemCount: displayed.length,
+            itemBuilder: (context, index) {
+              final data = displayed[index];
+              final row = ChatListRow(
+                chat: data,
+                typing: _typing['${data.type}:${data.id}'],
+                onTap: () => _openChat(data),
+                // Long-press for WhatsApp's chat actions: mute, mark as
+                // unread, and delete (1:1 only).
+                onLongPress: () => _onRowLongPress(data),
               );
+
+              // The step after "Send my first Reacti" for anyone who
+              // already has friends: they get no Friends mark, so without
+              // this the card's button drops them here with nothing to do
+              // next. Only the top row carries it — one mark, one key.
+              if (index != 0) return row;
+              return TourMark(
+                markKey: FirstRunTour.firstChatKey,
+                showOnceKey: kKeyTourFirstChatSeen,
+                title: "Pick someone",
+                description: "Open a chat to send your first Reacti to them.",
+                child: row,
+              );
+            },
+          );
         } else if (asyncSnapshot.hasError) {
           // A failed load previously rendered a blank screen; show a
           // message and a retry that re-runs the chat-list fetch.

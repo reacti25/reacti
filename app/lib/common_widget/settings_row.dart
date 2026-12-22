@@ -4,13 +4,15 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 import '../theme/app_theme.dart';
 
-/// One tappable row of a [SettingsGroup]: icon tile, title, chevron.
+/// One tappable row of a [SettingsGroup]: icon, title, current value,
+/// chevron.
 ///
-/// The icon sits on a small rounded tile. Dark: a grey tile with a lime
-/// glyph. Light: a lime tile with a black glyph, because lime as a line on
-/// white is about 1.2:1 and vanishes, while lime as a fill with black on top
-/// keeps the brand visible (Achia, 2026-12-06). Pass either an SVG asset
-/// path as [icon] or a Material [materialIcon].
+/// The icon is a plain grey glyph, no coloured tile: a screen keeps lime for
+/// its one main action, and eight lime tiles made lime mean nothing (design
+/// review 2026-12-20, item 7; this replaces the lime tiles of 2026-12-06).
+/// [value] shows the row's current choice ("On", "System"), as iPhone
+/// Settings does, so it can be read without opening the row. Pass either an
+/// SVG asset path as [icon] or a Material [materialIcon].
 class SettingsRow extends StatelessWidget {
   /// Creates a settings row; give exactly one of [icon] or [materialIcon].
   const SettingsRow({
@@ -19,6 +21,7 @@ class SettingsRow extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.materialIcon,
+    this.value,
   }) : assert(
          icon != null || materialIcon != null,
          'Provide icon or materialIcon',
@@ -36,13 +39,16 @@ class SettingsRow extends StatelessWidget {
   /// A Material icon drawn instead of an SVG [icon].
   final IconData? materialIcon;
 
-  /// The icon tile's side, before scaling.
+  /// The row's current choice, shown grey before the chevron; null for none.
+  final String? value;
+
+  /// The icon's box, before scaling: the title lines up across rows.
   static const double tileSize = 30;
 
   @override
   Widget build(BuildContext context) {
     final reacti = context.reacti;
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final current = value;
     return InkWell(
       onTap: onTap,
       child: Container(
@@ -50,15 +56,10 @@ class SettingsRow extends StatelessWidget {
         padding: EdgeInsets.symmetric(horizontal: 14.w),
         child: Row(
           children: [
-            Container(
+            SizedBox(
               width: tileSize.r,
               height: tileSize.r,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: isDark ? reacti.surfaceVariant : reacti.brandFill,
-                borderRadius: BorderRadius.circular(8.r),
-              ),
-              child: _icon(isDark ? reacti.brandAccent : reacti.onBrandFill),
+              child: Center(child: _icon(reacti.textSecondary)),
             ),
             SizedBox(width: 12.w),
             Expanded(
@@ -67,6 +68,18 @@ class SettingsRow extends StatelessWidget {
                 style: TextStyle(fontSize: 17.sp, color: reacti.textPrimary),
               ),
             ),
+            if (current != null)
+              Padding(
+                padding: EdgeInsets.only(left: 8.w),
+                child: Text(
+                  current,
+                  key: const Key('settings-row-value'),
+                  style: TextStyle(
+                    fontSize: 15.sp,
+                    color: reacti.textSecondary,
+                  ),
+                ),
+              ),
             Icon(
               Icons.chevron_right_rounded,
               color: reacti.textTertiary,
@@ -81,11 +94,11 @@ class SettingsRow extends StatelessWidget {
   /// The tile's glyph in [color]: the Material icon, else the SVG.
   Widget _icon(Color color) {
     final material = materialIcon;
-    if (material != null) return Icon(material, size: 18.r, color: color);
+    if (material != null) return Icon(material, size: 22.r, color: color);
     return SvgPicture.asset(
       icon!,
-      width: 18.r,
-      height: 18.r,
+      width: 20.r,
+      height: 20.r,
       colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
     );
   }

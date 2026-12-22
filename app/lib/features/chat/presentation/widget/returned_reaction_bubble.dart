@@ -1,398 +1,188 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
-import '../../../../theme/app_theme.dart';
-import '../../../../theme/reacti_scale.dart';
+import 'chat_bubble_layout.dart';
+import 'media_meta_chip.dart';
 
-/// A reaction, drawn as the moment the app is built for: a header ("Maya's
-/// reaction", or "Your reaction" for the one I sent), the clip in a large
-/// circle with a lime ring and glow, and one line of actions under it.
+/// A reaction in the chat, drawn as one media message: the face fills a
+/// photo-shaped bubble and the time sits in its bottom corner, as WhatsApp
+/// puts the time on a photo. What it answers is the quote above it, drawn
+/// by the message like any reply (Achia, staging 1257: no picture inside
+/// the face).
+///
+/// It is the same shape and corners as every other photo in the thread, so
+/// the column of messages keeps one line. A tap opens it big ([onTap],
+/// "Watch together" where it is offered); the small button in its top
+/// corner opens the reaction alone, full screen ([onFullScreen]). Replay is
+/// in the message's press-and-hold menu.
 ///
 /// Both sides of a chat use it, so my own reaction looks like the one I get
 /// back: a friend's sits on the left, mine ([outgoing]) on the right.
 ///
 /// Pure layout. The message bubble passes in the [video] (its existing
-/// player, already clipped to fit), the optional [original] thumbnail, and
-/// the callbacks; how reactions are uploaded, received, watched or erased is
-/// not touched here.
+/// player) and the callbacks; how
+/// reactions are uploaded, received, watched or erased is not touched here.
 class ReturnedReactionBubble extends StatelessWidget {
   /// Creates the reaction layout.
   ///
-  /// [name] is the reactor's first name (null or empty shows "Reaction"),
-  /// [subtitle] the small line under it (time, or "Plays once"), [video] the
-  /// clip shown inside the ring, [original] an optional tiny thumbnail of the
-  /// media it answers, [onReplay] restarts the clip (null hides the button),
-  /// and [onFullScreen] opens the clip full screen (null hides that button).
-  /// [onWatchTogether] opens the clip beside the media it answers (null
-  /// hides that button); where it is offered it is the lime pill, and
-  /// "Replay" becomes a small round button.
-  /// [outgoing] marks my own reaction: titled "Your reaction" and laid out
-  /// against the right edge. [onOriginalTap] runs when the [original]
-  /// thumbnail is tapped (jump to that message), and [trailing] is a small
-  /// mark after the subtitle (the sender's "watched" dot).
+  /// [video] is the clip that fills the bubble and [meta] the small corner
+  /// text (the time, or "Plays once"). [name] is the reactor's first name,
+  /// for a screen reader, and put before [meta] when [nameInCorner] (a group,
+  /// where the chat needs it said whose face this is). [onFullScreen] opens
+  /// the reaction alone, full screen, from a small button in the top corner
+  /// (null shows none). [onTap] runs on a tap anywhere else on the bubble;
+  /// null lets taps reach the [video] itself (a one-time reaction's single
+  /// play). [outgoing] marks my own reaction, laid out against the right
+  /// edge. [trailing] is a small mark after [meta] (the sender's "watched"
+  /// dot, or a spinner while it uploads).
   const ReturnedReactionBubble({
     super.key,
-    required this.name,
-    required this.subtitle,
     required this.video,
-    this.original,
-    this.onReplay,
+    required this.meta,
+    this.name,
+    this.nameInCorner = false,
     this.onFullScreen,
-    this.onWatchTogether,
+    this.onTap,
     this.outgoing = false,
-    this.onOriginalTap,
     this.trailing,
   });
 
-  /// Largest diameter of the circle, before `.w` scaling. The reaction is
-  /// the point of the app, so it fills the bubble column of a one-to-one
-  /// chat; where the column is narrower (a group's reaction cluster) the
-  /// circle shrinks to fit and stays round.
-  static const double circleSize = 232;
+  /// Widest the bubble gets, before `.w` scaling: a portrait photo's width
+  /// in a one-to-one chat. Where the column is narrower (a cell of a
+  /// group's reaction grid) the bubble fills it instead.
+  static const double maxWidth = 200;
+
+  /// Width over height: a portrait like the front camera's own picture.
+  static const double aspectRatio = 3 / 4;
+
+  /// The clip, filling the bubble.
+  final Widget video;
+
+  /// The small text in the bottom corner.
+  final String meta;
 
   /// The reactor's first name.
   final String? name;
 
-  /// The small line under the title.
-  final String subtitle;
+  /// Whether [name] is written before [meta] in the corner.
+  final bool nameInCorner;
 
-  /// The clip, drawn inside the ring and clipped to a circle here.
-  final Widget video;
-
-  /// Tiny thumbnail of the media this reaction answers, if known.
-  final Widget? original;
-
-  /// Restarts the clip; null hides "Replay".
-  final VoidCallback? onReplay;
-
-  /// Opens the clip full screen; null hides the button.
+  /// Opens the reaction alone, full screen; null hides its button.
   final VoidCallback? onFullScreen;
 
-  /// Opens "Watch together": this reaction beside the media it answers,
-  /// played in step. Null hides the button.
-  final VoidCallback? onWatchTogether;
+  /// Runs on a tap on the bubble; null lets the tap reach [video].
+  final VoidCallback? onTap;
 
   /// Whether this is my own reaction rather than one sent back to me.
   final bool outgoing;
 
-  /// Runs when the [original] thumbnail is tapped; null leaves it inert.
-  final VoidCallback? onOriginalTap;
-
-  /// A small mark shown after the subtitle, if any.
+  /// A small mark after [meta], if any.
   final Widget? trailing;
 
-  /// "Your reaction" for my own; otherwise "Maya's reaction", or "Reaction"
-  /// without a name.
-  String get title {
+  /// What a screen reader calls it: "Your reaction", "Maya's reaction", or
+  /// "Reaction" without a name.
+  String get label {
     if (outgoing) return 'Your reaction';
     final n = name?.trim() ?? '';
     return n.isEmpty ? 'Reaction' : "$n's reaction";
   }
 
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.only(top: 2.h, bottom: 2.h),
-      child: Column(
-        crossAxisAlignment:
-            outgoing ? CrossAxisAlignment.end : CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _buildHeader(context),
-          SizedBox(height: 10.h),
-          _RingedCircle(child: video),
-          if (onReplay != null ||
-              onFullScreen != null ||
-              onWatchTogether != null) ...[
-            SizedBox(height: 10.h),
-            _buildActions(context),
-          ],
-        ],
-      ),
-    );
+  /// The corner text: "Maya · 18:41" when [nameInCorner] and there is a
+  /// name, the bare [meta] otherwise.
+  String get cornerText {
+    final n = nameInCorner ? name?.trim() ?? '' : '';
+    return n.isEmpty ? meta : '$n · $meta';
   }
 
-  /// Thumbnail of the original (if any), then the title and subtitle.
-  Widget _buildHeader(BuildContext context) {
-    final reacti = context.reacti;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        if (original != null) ...[
-          Semantics(
-            button: onOriginalTap != null,
-            label: 'Your photo this reaction answers',
-            // The picture's own label is left out, and the tap with it: say
-            // the tap here so a screen reader can still open the photo.
-            excludeSemantics: true,
-            onTap: onOriginalTap,
-            child: GestureDetector(
-              key: const Key('reaction-original'),
-              onTap: onOriginalTap,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(ReactiRadius.small.r),
-                child: SizedBox(width: 32.w, height: 32.w, child: original),
-              ),
-            ),
-          ),
-          SizedBox(width: 10.w),
-        ],
-        Flexible(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 6.w,
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final width = math.min(maxWidth.w, constraints.maxWidth);
+        return Semantics(
+          container: true,
+          label: label,
+          button: onTap != null,
+          onTap: onTap,
+          child: ClipRRect(
+            key: const Key('reaction-bubble'),
+            borderRadius: chatBubbleRadius(outgoing: outgoing),
+            child: SizedBox(
+              width: width,
+              height: width / aspectRatio,
+              child: Stack(
+                fit: StackFit.expand,
                 children: [
-                  Icon(
-                    Icons.videocam_outlined,
-                    size: 16.sp,
-                    color: reacti.brandAccent,
-                  ),
-                  Flexible(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 15.sp,
-                        fontWeight: FontWeight.w600,
-                        color: reacti.textPrimary,
+                  video,
+                  // Above the player, so a tap opens the reaction big
+                  // instead of pausing it in a small box.
+                  if (onTap != null)
+                    Positioned.fill(
+                      child: GestureDetector(
+                        key: const Key('reaction-open'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: onTap,
                       ),
                     ),
-                  ),
-                ],
-              ),
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: 4.w,
-                children: [
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 12.sp,
-                      color: reacti.textSecondary,
+                  if (onFullScreen != null)
+                    Positioned(
+                      right: 2.w,
+                      top: 2.w,
+                      child: _FullScreenButton(onTap: onFullScreen!),
                     ),
+                  Positioned(
+                    right: 8.w,
+                    bottom: 8.w,
+                    child: MediaMetaChip(text: cornerText, trailing: trailing),
                   ),
-                  if (trailing != null) trailing!,
                 ],
               ),
-            ],
+            ),
           ),
-        ),
-      ],
-    );
-  }
-
-  /// The actions under the circle, on one line: one lime pill for the best
-  /// thing to do with this reaction, then small round buttons for the rest.
-  ///
-  /// The pill is "Watch together" where the reaction offers it; "Replay"
-  /// then steps back to a round button. Otherwise the pill is "Replay". The
-  /// line shrinks a little rather than wrap where the column is narrow (a
-  /// group's reaction cluster).
-  Widget _buildActions(BuildContext context) {
-    final together = onWatchTogether;
-    final replay = onReplay;
-    final fullScreen = onFullScreen;
-    return FittedBox(
-      fit: BoxFit.scaleDown,
-      alignment: outgoing ? Alignment.centerRight : Alignment.centerLeft,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        spacing: 8.w,
-        children: [
-          if (together != null)
-            _MainAction(
-              key: const Key('reaction-watch-together'),
-              label: 'Watch together',
-              onTap: together,
-              icon: const _PairGlyph(),
-            )
-          else if (replay != null)
-            _MainAction(
-              key: const Key('reaction-replay'),
-              label: 'Replay',
-              onTap: replay,
-              icon: Icon(
-                Icons.replay_rounded,
-                size: 18.sp,
-                color: context.reacti.onBrandFill,
-              ),
-            ),
-          if (together != null && replay != null)
-            _QuietAction(
-              key: const Key('reaction-replay'),
-              tooltip: 'Replay',
-              icon: Icons.replay_rounded,
-              onTap: replay,
-            ),
-          if (fullScreen != null)
-            _QuietAction(
-              key: const Key('reaction-full-screen'),
-              tooltip: 'Full screen',
-              icon: Icons.open_in_full_rounded,
-              onTap: fullScreen,
-            ),
-        ],
-      ),
+        );
+      },
     );
   }
 }
 
-/// The one lime pill under a reaction: [icon], then [label].
-class _MainAction extends StatelessWidget {
-  const _MainAction({
-    super.key,
-    required this.label,
-    required this.icon,
-    required this.onTap,
-  });
+/// The small round button in a reaction's top corner that opens it alone,
+/// full screen: white on the corner chip's see-through black, drawn small
+/// but with a finger-sized tap area around it.
+class _FullScreenButton extends StatelessWidget {
+  const _FullScreenButton({required this.onTap});
 
-  /// What the pill says.
-  final String label;
-
-  /// The small picture before the label.
-  final Widget icon;
-
-  /// Runs the action.
+  /// Opens the reaction full screen.
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    final reacti = context.reacti;
-    return Material(
-      color: reacti.brandFill,
-      shape: const StadiumBorder(),
-      child: InkWell(
-        customBorder: const StadiumBorder(),
+    return Semantics(
+      button: true,
+      label: 'Full screen',
+      // The icon's own label is left out, and the tap with it: say the tap
+      // here so a screen reader can still open it.
+      excludeSemantics: true,
+      onTap: onTap,
+      child: GestureDetector(
+        key: const Key('reaction-full-screen'),
+        behavior: HitTestBehavior.opaque,
         onTap: onTap,
         child: Padding(
-          padding: EdgeInsets.symmetric(horizontal: 16.w, vertical: 9.h),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            spacing: 7.w,
-            children: [
-              icon,
-              Text(
-                label,
-                style: TextStyle(
-                  fontSize: 15.sp,
-                  fontWeight: FontWeight.w600,
-                  color: reacti.onBrandFill,
-                ),
-              ),
-            ],
+          padding: EdgeInsets.all(6.w),
+          child: Container(
+            padding: EdgeInsets.all(5.w),
+            decoration: const BoxDecoration(
+              color: MediaMetaChip.background,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.open_in_full_rounded,
+              size: 15.w,
+              color: Colors.white,
+            ),
           ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A small round button beside the pill. Its thin edge keeps it visible on
-/// a white card (a group) as well as on the chat's own background.
-class _QuietAction extends StatelessWidget {
-  const _QuietAction({
-    super.key,
-    required this.tooltip,
-    required this.icon,
-    required this.onTap,
-  });
-
-  /// What a long press and a screen reader say.
-  final String tooltip;
-
-  /// The picture in the circle.
-  final IconData icon;
-
-  /// Runs the action.
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final reacti = context.reacti;
-    return Material(
-      color: reacti.card,
-      shape: CircleBorder(side: BorderSide(color: reacti.hairline)),
-      child: IconButton(
-        tooltip: tooltip,
-        onPressed: onTap,
-        constraints: BoxConstraints.tightFor(width: 38.w, height: 38.w),
-        padding: EdgeInsets.zero,
-        icon: Icon(icon, size: 18.sp, color: reacti.iconPrimary),
-      ),
-    );
-  }
-}
-
-/// The mark of "Watch together": a tall picture beside a round face, the
-/// two things the screen it opens plays side by side.
-class _PairGlyph extends StatelessWidget {
-  const _PairGlyph();
-
-  @override
-  Widget build(BuildContext context) {
-    final color = context.reacti.onBrandFill;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      spacing: 2.sp,
-      children: [
-        Container(
-          width: 8.sp,
-          height: 13.sp,
-          decoration: BoxDecoration(
-            color: color,
-            borderRadius: BorderRadius.circular(2.5.sp),
-          ),
-        ),
-        Container(
-          width: 10.sp,
-          height: 10.sp,
-          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
-        ),
-      ],
-    );
-  }
-}
-
-/// [child] clipped to a circle inside a thin gap and a brand-coloured ring
-/// with a soft glow, as in the mockup.
-class _RingedCircle extends StatelessWidget {
-  const _RingedCircle({required this.child});
-
-  /// What the circle shows.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final reacti = context.reacti;
-    // brandAccent: the lime ring on dark, a dark olive ring on light, where
-    // lime would vanish into the pale canvas.
-    final ring = reacti.brandAccent;
-    return Container(
-      key: const Key('reaction-ring'),
-      padding: EdgeInsets.all(3.w),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: reacti.chatBackground,
-        border: Border.all(color: ring, width: 3.w),
-        boxShadow: [
-          BoxShadow(
-            color: ring.withValues(alpha: 0.18),
-            blurRadius: 28,
-            spreadRadius: 4,
-          ),
-        ],
-      ),
-      child: ClipOval(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: ReturnedReactionBubble.circleSize.w,
-          ),
-          child: AspectRatio(aspectRatio: 1, child: child),
         ),
       ),
     );

@@ -190,26 +190,30 @@ class OneTimeHint extends StatelessWidget {
 /// no longer) see: the sender's own one-timer, the reaction they recorded, or
 /// media they already opened once.
 ///
-/// It never loads the file, so nothing is fetched or cached for it.
+/// It never loads the file, so nothing is fetched or cached for it. It is a
+/// quiet line (the badge and small grey words, no frame), as WhatsApp shows
+/// "Opened" for view-once media: a status, not a message to read.
+///
+/// In a thread it carries its own [time], as every message does, so it reads
+/// as a message of its own and not as a caption of the photo above it.
 class OneTimeNotice extends StatelessWidget {
-  /// Creates the tile with its one-line [label], e.g. "One-time photo".
-  const OneTimeNotice({super.key, required this.label});
+  /// Creates the tile with its one-line [label], e.g. "One-time photo", and
+  /// the message's clock [time] (none on the composer's staged card).
+  const OneTimeNotice({super.key, required this.label, this.time});
 
   /// What the tile stands for, e.g. "Opened".
   final String label;
 
+  /// The message's clock time, e.g. "9:47 PM"; null or empty shows none.
+  final String? time;
+
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
-      decoration: BoxDecoration(
-        color: isDark ? null : context.reacti.card,
-        border: Border.all(
-          color: isDark ? Colors.white30 : context.reacti.hairline,
-        ),
-        borderRadius: BorderRadius.circular(12.r),
-      ),
+    final ink = isDark ? Colors.white70 : context.reacti.textSecondary;
+    final clock = time ?? '';
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: 4.w, vertical: 6.h),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -220,10 +224,21 @@ class OneTimeNotice extends StatelessWidget {
               label,
               style: TextFontStyle.headline14w400CCCCCCCPoppins.copyWith(
                 fontSize: 12.sp,
-                color: isDark ? Colors.white70 : context.reacti.textSecondary,
+                color: ink,
               ),
             ),
           ),
+          if (clock.isNotEmpty) ...[
+            SizedBox(width: 8.w),
+            Text(
+              clock,
+              key: const Key('one-time-notice-time'),
+              style: TextStyle(
+                fontSize: 11.sp,
+                color: ink.withValues(alpha: 0.7),
+              ),
+            ),
+          ],
         ],
       ),
     );

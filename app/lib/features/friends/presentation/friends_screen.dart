@@ -1,3 +1,4 @@
+import 'package:reacti_app/common_widget/empty_state.dart';
 import 'package:reacti_app/common_widget/confirm_dialog.dart';
 import 'package:reacti_app/common_widget/person_row.dart';
 import 'package:reacti_app/common_widget/load_error_retry.dart';
@@ -77,60 +78,38 @@ class _FriendsScreenState extends State<FriendsScreen> {
   /// "No friends yet" and nothing else — the one screen in the app whose whole
   /// job is to be someone's next step, with no next step on it.
   Widget _buildNoFriendsYet(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 32.w),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.people_outline, size: 56.r, color: scheme.outline),
-            SizedBox(height: 16.h),
-            Text(
-              'No friends yet',
-              style: TextStyle(
-                fontSize: 18.sp,
-                fontWeight: FontWeight.w600,
-                color: scheme.onSurface,
-              ),
-            ),
-            SizedBox(height: 8.h),
-            Text(
-              'Add someone to send your first Reacti.',
-              textAlign: TextAlign.center,
-              style: TextFontStyle.headline14w400C666666Poppins.copyWith(
-                color: scheme.onSurfaceVariant,
-              ),
-            ),
-            SizedBox(height: 20.h),
-            // Contacts first: people you already know are the likeliest first
-            // Reacti, and matching them needs no username anyone has to
-            // remember.
-            TourMark(
-              markKey: FirstRunTour.addFriendKey,
-              showOnceKey: kKeyTourAddFriendSeen,
-              // ...then point at the other way in. Contacts only reach people
-              // already in your phone; a walkthrough that stops there leaves
-              // username search undiscovered.
-              showOnceAndThen: FirstRunTour.searchUsernameKey,
-              title: 'Add your first friend',
-              description:
-                  'Find people you already know, or invite someone who is '
-                  'not on Reacti yet.',
-              child: FilledButton.icon(
-                onPressed: widget.onFindFromContacts,
-                icon: const Icon(Icons.contacts_outlined),
-                label: const Text('Find friends from contacts'),
-              ),
-            ),
-            SizedBox(height: 4.h),
-            TextButton(
-              onPressed: () => NavigationService.navigateTo(Routes.searchRoute),
-              child: const Text('Search by username'),
-            ),
-          ],
+    return EmptyState(
+      icon: Icons.people_outline,
+      title: 'No friends yet',
+      message: 'Add someone to send your first Reacti.',
+      actions: [
+        // Contacts first: people you already know are the likeliest first
+        // Reacti, and matching them needs no username anyone has to
+        // remember.
+        TourMark(
+          markKey: FirstRunTour.addFriendKey,
+          showOnceKey: kKeyTourAddFriendSeen,
+          // ...then point at the other way in. Contacts only reach people
+          // already in your phone; a walkthrough that stops there leaves
+          // username search undiscovered.
+          showOnceAndThen: FirstRunTour.searchUsernameKey,
+          title: 'Add your first friend',
+          description:
+              'Find people you already know, or invite someone who is '
+              'not on Reacti yet.',
+          child: EmptyState.mainAction(
+            context,
+            label: 'Find friends from contacts',
+            icon: Icons.contacts_outlined,
+            onPressed: widget.onFindFromContacts,
+          ),
         ),
-      ),
+        SizedBox(height: 4.h),
+        TextButton(
+          onPressed: () => NavigationService.navigateTo(Routes.searchRoute),
+          child: const Text('Search by username'),
+        ),
+      ],
     );
   }
 
