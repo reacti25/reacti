@@ -4,6 +4,47 @@ All notable user-facing and operational changes to Reacti (app + backend),
 newest first. Versions follow the app's `pubspec.yaml` marketing version.
 Format loosely follows [Keep a Changelog](https://keepachangelog.com/).
 
+## [1.12.0] - Prepared 2026-12-22
+
+**Theme: calmer chats and notifications that behave.** App release for
+iPhone (App Store) and Android (Play closed test). Build **1.12.0+29**, the
+code of staging TestFlight build **1261**, confirmed by Achia on 2026-12-22.
+It takes in 1.11.2 (prepared 2026-12-19, never released).
+
+**Order: app first.** The app works with the server that is live today
+(the server's changes are additive), so the server deploy waits for its own
+go-ahead.
+
+### Added
+- Watch together: tap the face to watch the reaction alone (#663).
+- Notifications stack by chat (iPhone) or collapse to one per chat
+  (Android), and clear when the chat is opened. Android has one channel per
+  kind: messages, groups, reactions, friends (#667).
+- Notifications page: a "Notifications are off" card with Open Settings
+  when the phone blocks them (#666).
+
+### Changed
+- Calmer chat: a reaction is one photo-shaped message (#659); one clock,
+  WhatsApp-style chat bar, calmer settings and profile (#661); chats list,
+  empty screens and fields (#665).
+- A reaction shows what it answers as a quote, and opens full screen from
+  its corner (#664).
+- "Not now" on the notifications question waits 3 days, then asks once more.
+
+### Fixed
+- No banner for the chat you are reading (#666 Android, #667 iPhone).
+- After signing out and in, pushes arrive without restarting the app (#666).
+- iPhone no longer asks for notifications at first launch (#666).
+- A shared clip shows the media whole (#660); the sealed status never cuts
+  the time (#662); the invite line of a shared clip is copied too (#657).
+
+### Server (waits for its own deploy)
+- Dead push tokens are removed; one phone, one account; stale tokens pruned
+  daily. Hidden previews name the kind ("Friend request"). Every push has
+  its kind, chat thread and Android channel (#666, #667).
+- Chats list: `last_message_at` and the sender's first name in groups
+  (additive).
+
 ## [1.11.1] - Prepared 2026-12-16
 
 **Theme: Watch together.** Build **1.11.1+28**. It takes the place of 1.11.0
