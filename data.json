@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-22T01:34:00Z",
+  "generatedAt": "2026-12-22T01:35:29Z",
   "runs": [
     {
-      "id": 50945767402,
+      "id": 50946002213,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-22T01:33:47Z",
-      "updatedAt": "2026-12-22T01:33:54Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50945767402",
+      "createdAt": "2026-12-22T01:35:18Z",
+      "updatedAt": "2026-12-22T01:35:25Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50946002213",
       "durationSec": 7
+    },
+    {
+      "id": 50945806823,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "76195974e9f10a65b2aa1222964dd140c21d1788",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-22T01:34:03Z",
+      "updatedAt": "2026-12-22T01:34:38Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50945806823",
+      "durationSec": 35
+    },
+    {
+      "id": 50945767402,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-22T01:33:47Z",
+      "updatedAt": "2026-12-22T01:34:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50945767402",
+      "durationSec": 18
     },
     {
       "id": 50944778482,
@@ -134,15 +160,15 @@
     {
       "id": 50941624694,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
       "displayTitle": "Release 1.12.0: develop to main",
       "createdAt": "2026-12-22T01:07:36Z",
-      "updatedAt": "2026-12-22T01:32:37Z",
+      "updatedAt": "2026-12-22T01:35:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50941624694",
-      "durationSec": 1501
+      "durationSec": 1660
     },
     {
       "id": 50941624690,
@@ -212,15 +238,15 @@
     {
       "id": 50941566113,
       "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "failure",
+      "status": "queued",
+      "conclusion": "",
       "headBranch": "develop",
       "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
       "displayTitle": "Merge pull request #668 from reacti25/chore/release-1.12.0",
       "createdAt": "2026-12-22T01:07:14Z",
-      "updatedAt": "2026-12-22T01:33:46Z",
+      "updatedAt": "2026-12-22T01:34:07Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50941566113",
-      "durationSec": 1592
+      "durationSec": 1613
     },
     {
       "id": 50941565791,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-21T21:00:00Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50897766937",
       "durationSec": 27
-    },
-    {
-      "id": 50897766922,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "feat/notifications-round-2",
-      "headSha": "54a5865935ee1e41149d81463711230fe1294788",
-      "displayTitle": "feat(notifications): round 2a, notifications stack and clear per chat",
-      "createdAt": "2026-12-21T20:59:33Z",
-      "updatedAt": "2026-12-21T21:01:28Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50897766922",
-      "durationSec": 115
-    },
-    {
-      "id": 50897766921,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/notifications-round-2",
-      "headSha": "54a5865935ee1e41149d81463711230fe1294788",
-      "displayTitle": "feat(notifications): round 2a, notifications stack and clear per chat",
-      "createdAt": "2026-12-21T20:59:33Z",
-      "updatedAt": "2026-12-21T21:31:03Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50897766921",
-      "durationSec": 1890
     }
   ]
 }
