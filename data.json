@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-22T01:49:21Z",
+  "generatedAt": "2026-12-22T01:59:17Z",
   "runs": [
     {
-      "id": 50948121035,
+      "id": 50949609087,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-22T01:59:05Z",
+      "updatedAt": "2026-12-22T01:59:13Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50949609087",
+      "durationSec": 8
+    },
+    {
+      "id": 50948154672,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "26607776f5783893d14c40cd24d0214d703551b3",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-22T01:49:25Z",
+      "updatedAt": "2026-12-22T01:49:58Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50948154672",
+      "durationSec": 33
+    },
+    {
+      "id": 50948121035,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-22T01:49:11Z",
-      "updatedAt": "2026-12-22T01:49:17Z",
+      "updatedAt": "2026-12-22T01:49:26Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50948121035",
-      "durationSec": 6
+      "durationSec": 15
     },
     {
       "id": 50946038591,
@@ -186,15 +212,15 @@
     {
       "id": 50941624694,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "develop",
       "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
       "displayTitle": "Release 1.12.0: develop to main",
       "createdAt": "2026-12-22T01:07:36Z",
-      "updatedAt": "2026-12-22T01:44:01Z",
+      "updatedAt": "2026-12-22T01:59:03Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50941624694",
-      "durationSec": 2185
+      "durationSec": 3087
     },
     {
       "id": 50941624690,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-21T21:01:51Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50898160459",
       "durationSec": 21
-    },
-    {
-      "id": 50897766999,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/notifications-round-2",
-      "headSha": "54a5865935ee1e41149d81463711230fe1294788",
-      "displayTitle": "feat(notifications): round 2a, notifications stack and clear per chat",
-      "createdAt": "2026-12-21T20:59:33Z",
-      "updatedAt": "2026-12-21T21:00:25Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50897766999",
-      "durationSec": 52
-    },
-    {
-      "id": 50897766997,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "feat/notifications-round-2",
-      "headSha": "54a5865935ee1e41149d81463711230fe1294788",
-      "displayTitle": "feat(notifications): round 2a, notifications stack and clear per chat",
-      "createdAt": "2026-12-21T20:59:33Z",
-      "updatedAt": "2026-12-21T20:59:52Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50897766997",
-      "durationSec": 19
     }
   ]
 }
