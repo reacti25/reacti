@@ -1,6 +1,58 @@
 {
-  "generatedAt": "2026-12-22T04:01:34Z",
+  "generatedAt": "2026-12-22T04:03:00Z",
   "runs": [
+    {
+      "id": 50968455511,
+      "name": "Deploy CI Dashboard",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-22T04:02:46Z",
+      "updatedAt": "2026-12-22T04:02:55Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50968455511",
+      "durationSec": 9
+    },
+    {
+      "id": 50968284961,
+      "name": "Android Release Bundle",
+      "status": "in_progress",
+      "conclusion": "",
+      "headBranch": "main",
+      "headSha": "1ca2dcf39fa1aad618b21fb7b9aa62fff4eadaec",
+      "displayTitle": "Android Release Bundle",
+      "createdAt": "2026-12-22T04:01:38Z",
+      "updatedAt": "2026-12-22T04:01:46Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50968284961",
+      "durationSec": 8
+    },
+    {
+      "id": 50968284539,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "d7c98ff4c2a04f93225260bf9bdb7d433bfcd7f4",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-22T04:01:37Z",
+      "updatedAt": "2026-12-22T04:02:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50968284539",
+      "durationSec": 28
+    },
+    {
+      "id": 50968284098,
+      "name": "iOS Release to TestFlight",
+      "status": "queued",
+      "conclusion": "",
+      "headBranch": "v1.12.0",
+      "headSha": "1ca2dcf39fa1aad618b21fb7b9aa62fff4eadaec",
+      "displayTitle": "Merge pull request #669 from reacti25/develop",
+      "createdAt": "2026-12-22T04:01:37Z",
+      "updatedAt": "2026-12-22T04:01:37Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/50968284098",
+      "durationSec": 0
+    },
     {
       "id": 50968196723,
       "name": "Backend Deploy",
@@ -43,28 +95,28 @@
     {
       "id": 50968196645,
       "name": "Backend CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "main",
       "headSha": "1ca2dcf39fa1aad618b21fb7b9aa62fff4eadaec",
       "displayTitle": "Merge pull request #669 from reacti25/develop",
       "createdAt": "2026-12-22T04:01:03Z",
-      "updatedAt": "2026-12-22T04:01:15Z",
+      "updatedAt": "2026-12-22T04:02:45Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50968196645",
-      "durationSec": 12
+      "durationSec": 102
     },
     {
       "id": 50968196641,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "main",
       "headSha": "1ca2dcf39fa1aad618b21fb7b9aa62fff4eadaec",
       "displayTitle": "Merge pull request #669 from reacti25/develop",
       "createdAt": "2026-12-22T04:01:03Z",
-      "updatedAt": "2026-12-22T04:01:27Z",
+      "updatedAt": "2026-12-22T04:01:39Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50968196641",
-      "durationSec": 24
+      "durationSec": 36
     },
     {
       "id": 50968008469,
@@ -728,58 +780,6 @@
       "updatedAt": "2026-12-21T22:31:36Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/50915147105",
       "durationSec": 17
-    },
-    {
-      "id": 50915059920,
-      "name": "Post-deploy Smoke Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "1d4a7e355d418dc27d3ad9408fa0b77f886a6cea",
-      "displayTitle": "Post-deploy Smoke Tests",
-      "createdAt": "2026-12-21T22:30:51Z",
-      "updatedAt": "2026-12-21T22:31:22Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50915059920",
-      "durationSec": 31
-    },
-    {
-      "id": 50915009097,
-      "name": "iOS Staging to TestFlight",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "1d4a7e355d418dc27d3ad9408fa0b77f886a6cea",
-      "displayTitle": "iOS Staging to TestFlight",
-      "createdAt": "2026-12-21T22:30:36Z",
-      "updatedAt": "2026-12-21T23:05:12Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50915009097",
-      "durationSec": 2076
-    },
-    {
-      "id": 50914976849,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "7feb3bbc64d9494767ec243b2797b8a304667ced",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-21T22:30:26Z",
-      "updatedAt": "2026-12-21T22:30:56Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50914976849",
-      "durationSec": 30
-    },
-    {
-      "id": 50914912508,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "1d4a7e355d418dc27d3ad9408fa0b77f886a6cea",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-21T22:30:07Z",
-      "updatedAt": "2026-12-21T22:31:48Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/50914912508",
-      "durationSec": 101
     }
   ]
 }
