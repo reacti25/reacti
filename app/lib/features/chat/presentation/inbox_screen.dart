@@ -175,16 +175,8 @@ class _InboxScreenState extends State<InboxScreen>
   }
 
   @override
-  void reconcileOptimisticMedia(int tempId, bool success) {
-    if (success) {
-      setState(() {
-        final i = cList.indexWhere((c) => c.id == tempId);
-        if (i != -1) cList[i] = cList[i].copyWith(isLocal: false);
-      });
-    } else {
-      _markSendFailed(tempId);
-    }
-  }
+  void reconcileOptimisticMedia(int tempId, bool success) =>
+      _onSendFinished(tempId, success);
 
   /// Marks the optimistic message [tempId] as not sent, and re-syncs.
   ///
@@ -1526,7 +1518,8 @@ class _InboxScreenState extends State<InboxScreen>
           label: "Reply",
           onTap: () => _replyToMessage(data),
         ),
-      if (!isOneTime)
+      // Not before the server saved it: it has no id to forward by yet.
+      if (!isOneTime && data.isLocal != true)
         MessageAction(
           icon: Icons.forward_rounded,
           label: "Forward",
