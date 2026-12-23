@@ -192,3 +192,8 @@ jobs:
         # (2026-12-09), so save one here, on the real database type.
         run: |
           php artisan tinker --execute='$u = App\Models\User::query()->value("id"); app(App\Services\ChatSettingsService::class)->update($u, "single", $u, "always", null); echo "saved\n";'
+
+      - name: Forward on a table without forwarded_from (production's)
+        # Last, because it rebuilds the database. On SQLite this runs with the
+        # PHP tests; here it proves the same on the real database type.
+        run: vendor/bin/phpunit --filter MissingForwardedFromTest
