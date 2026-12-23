@@ -75,6 +75,7 @@ class User extends Authenticatable implements JWTSubject
         'notification_prefs',
         'delivered_up_to',
         'password_changed_at',
+        'signup_device_id',
     ];
 
     /**
@@ -110,6 +111,9 @@ class User extends Authenticatable implements JWTSubject
         'updated_at',
         'otp',
         'reset_password_token',
+        // Only the sign-up limit reads it; a phone's id is not for any
+        // screen, and some answers serialize a User model directly.
+        'signup_device_id',
     ];
 
     /**

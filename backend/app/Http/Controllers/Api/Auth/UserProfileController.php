@@ -106,6 +106,33 @@ class UserProfileController extends Controller
     }
 
     /**
+     * Say whether an @name is free for the caller, while they type it.
+     *
+     * Checks the shape rules and whether someone else has or holds the
+     * name; the caller's own name counts as free. The 14-day change limit
+     * is not checked here: saving reports that.
+     *
+     * @param  Request  $request  Query: username (required).
+     * @return JsonResponse data: {available: bool, reason: ?string}, or
+     *                      422 when no name was sent.
+     */
+    public function usernameAvailable(Request $request)
+    {
+        $validator = Validator::make($request->all(), [
+            'username' => ['required', 'string', 'max:50'],
+        ]);
+
+        if ($validator->fails()) {
+            return $this->error([], $validator->errors()->first(), 422);
+        }
+
+        $name = $this->usernames->normalize((string) $request->username);
+        $problem = $this->usernames->nameProblem(auth('api')->user(), $name);
+
+        return $this->success(['available' => $problem === null, 'reason' => $problem], 'Username checked.', 200);
+    }
+
+    /**
      * Change the authenticated user's username.
      *
      * @param  Request  $request  Body: username (required, unique).

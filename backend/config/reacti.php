@@ -22,6 +22,20 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Accounts per phone
+    |--------------------------------------------------------------------------
+    |
+    | How many accounts one phone may create in 30 days (AuthService). The
+    | sign-up code goes to an email address, and those are free to make, so
+    | this is what stops one person from opening many accounts. 0 turns the
+    | limit off (the testing lab does, since it signs up over and over on one
+    | emulator). App builds that send no phone id are not limited.
+    |
+    */
+    'signup_limit_per_device' => (int) env('REACTI_SIGNUP_LIMIT_PER_DEVICE', 3),
+
+    /*
+    |--------------------------------------------------------------------------
     | Google Play link
     |--------------------------------------------------------------------------
     |

@@ -31,6 +31,9 @@ class UserRegisterRequest extends FormRequest
         return [
             'first_name' => ['required', 'string', 'min:2', 'max:100'],
             'last_name' => ['nullable', 'string', 'min:2', 'max:100'],
+            // The phone's own id, for the limit on accounts per phone
+            // (AuthService). Optional: older app builds do not send it.
+            'device_id' => ['nullable', 'string', 'max:100'],
             // Email must not already be registered to another account.
             'email' => ['required', 'string', 'unique:users,email'],
             // Phone is optional but, when given, must also be unique.

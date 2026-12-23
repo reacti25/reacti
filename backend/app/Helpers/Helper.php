@@ -2,7 +2,6 @@
 
 namespace App\Helpers;
 
-use App\Models\User;
 use App\Services\OneTimeMediaService;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Log;
@@ -206,32 +205,6 @@ class Helper
         $relative = strtok(substr($path, $start), '?#');
 
         return str_contains($relative, '..') ? null : $relative;
-    }
-
-    /**
-     * Generate a unique "@handle" style username from a person's name.
-     *
-     * Slugs the first and last name into a base handle and appends an
-     * incrementing counter until an unused username is found.
-     *
-     * @param  string  $firstName  The user's first name.
-     * @param  string  $lastName  The user's last name.
-     * @return string A username unique within the `users` table, prefixed with "@".
-     */
-    public static function generateUniqueUsername($firstName, $lastName)
-    {
-        $base = Str::slug("{$firstName} {$lastName}", '_');
-        $username = "@{$base}";
-
-        $counter = 1;
-        $original = $username;
-
-        while (User::where('username', $username)->exists()) {
-            $username = "@{$base}{$counter}";
-            $counter++;
-        }
-
-        return $username;
     }
 
     /**

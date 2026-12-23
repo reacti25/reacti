@@ -3,7 +3,6 @@
 namespace App\Services;
 
 use App\Exceptions\ApiException;
-use App\Helpers\Helper;
 use App\Http\Controllers\Api\Auth\AuthenticationController;
 use App\Mail\EmailVerifyMail;
 use App\Models\FirebaseTokens;
@@ -25,6 +24,43 @@ use Tymon\JWTAuth\Facades\JWTAuth;
  */
 class AuthService
 {
+    /** Sign-ups counted against one phone are those of the last 30 days. */
+    private const DEVICE_LIMIT_DAYS = 30;
+
+    /**
+     * @param  UsernameService  $usernames  Suggests the first @name and opens the free pick.
+     */
+    public function __construct(private UsernameService $usernames) {}
+
+    /**
+     * Refuse a sign-up from a phone that already opened too many accounts.
+     *
+     * The code goes to an email address and those are free to make, so the
+     * phone is what limits one person to a few accounts. Old app builds
+     * send no id and are not limited.
+     *
+     * @param  string|null  $deviceId  The phone's id as the app sent it.
+     *
+     * @throws ApiException 429 when the phone reached the limit.
+     */
+    private function ensureDeviceMaySignUp(?string $deviceId): void
+    {
+        $limit = (int) config('reacti.signup_limit_per_device');
+        if ($limit <= 0 || $deviceId === null || $deviceId === '') {
+            return;
+        }
+
+        // ponytail: the id is whatever the app reports. iOS gives a new one
+        // after all our apps are removed, so a determined person gets past
+        // this by reinstalling. Add app attestation if that shows up.
+        $recent = User::where('signup_device_id', $deviceId)
+            ->where('created_at', '>=', now()->subDays(self::DEVICE_LIMIT_DAYS))
+            ->count();
+        if ($recent >= $limit) {
+            throw new ApiException('Too many accounts were created on this phone. Please log in to one of them, or try again later.', 429);
+        }
+    }
+
     /**
      * Begin registration: cache the pending account and email an OTP.
      *
@@ -33,10 +69,11 @@ class AuthService
      * 5 minutes. A 2-minute throttle key blocks OTP spamming.
      *
      * @param  array  $data  Validated body: first_name, last_name, email,
-     *                       phone, password.
+     *                       phone, password, device_id (optional).
      * @return array ['email', 'expires_in', 'username'].
      *
-     * @throws ApiException 429 while the OTP cooldown is still active.
+     * @throws ApiException 429 while the OTP cooldown is still active, or
+     *                      when the phone reached its limit of new accounts.
      */
     public function register(array $data): array
     {
@@ -50,10 +87,12 @@ class AuthService
             }
         }
 
-        // last_name is nullable in UserRegisterRequest, so it may be absent
-        // from the validated payload — guard it (the username helper slugs a
-        // null last name to empty fine). Registering without it used to 500.
-        $username = Helper::generateUniqueUsername($data['first_name'], $data['last_name'] ?? null);
+        $this->ensureDeviceMaySignUp($data['device_id'] ?? null);
+
+        // Only a suggestion: the app offers one free change right after the
+        // code is confirmed. last_name is nullable in UserRegisterRequest, so
+        // it may be absent from the validated payload.
+        $username = $this->usernames->suggest($data['first_name'], $data['last_name'] ?? null);
 
         $otp = random_int(1000, 9999);
         $otpExpiresAt = now()->addMinutes(5);
@@ -70,6 +109,8 @@ class AuthService
             'date_of_birth' => $data['date_of_birth'] ?? null,
             'password' => Hash::make($data['password']),
             'username' => $username,
+            // Null from app builds that do not send it yet.
+            'signup_device_id' => $data['device_id'] ?? null,
             'otp' => $otp,
             'otp_expires_at' => $otpExpiresAt,
             'attempts' => 0,
@@ -165,6 +206,10 @@ class AuthService
             throw new ApiException('OTP has expired. Please request a new one.', 403);
         }
 
+        // Checked again here: several sign-ups can wait for their code at
+        // the same time, and only this step creates the account.
+        $this->ensureDeviceMaySignUp($cachedData['signup_device_id'] ?? null);
+
         // Password is already hashed in the cache, so it is assigned directly.
         $user = User::create([
             'first_name' => $cachedData['first_name'],
@@ -178,7 +223,9 @@ class AuthService
             'password' => $cachedData['password'],
             'otp_verified_at' => now(),
             'status' => 'active',
+            'signup_device_id' => $cachedData['signup_device_id'] ?? null,
         ]);
+        $this->usernames->openFirstPick($user);
 
         Cache::forget("register_otp_{$email}");
         Cache::forget("register_data_{$email}");
@@ -189,6 +236,9 @@ class AuthService
 
         $user->token = $token;
         $user->is_new_user = empty($user->first_name) || empty($user->last_name);
+        // Tells the app this server offers the free @name pick; an app that
+        // talks to an older server sees no marker and skips that screen.
+        $user->setAttribute('can_pick_username', true);
 
         return $user;
     }

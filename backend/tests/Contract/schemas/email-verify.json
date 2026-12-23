@@ -1,0 +1,13 @@
+{
+    "success": "boolean",
+    "message": "string",
+    "code": "integer",
+    "data": {
+        "id": "integer",
+        "email": "string",
+        "username": "string",
+        "token": "string",
+        "is_new_user": "boolean",
+        "can_pick_username": "boolean"
+    }
+}
