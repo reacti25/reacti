@@ -1,18 +1,57 @@
 {
-  "generatedAt": "2026-12-23T14:35:18Z",
+  "generatedAt": "2026-12-23T14:58:40Z",
   "runs": [
     {
-      "id": 51357600414,
+      "id": 51362490164,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "600a9d34758ed3e7a82e97c5002232058f72536f",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-23T14:58:27Z",
+      "updatedAt": "2026-12-23T14:58:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51362490164",
+      "durationSec": 7
+    },
+    {
+      "id": 51360765145,
+      "name": "Insights site",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "600a9d34758ed3e7a82e97c5002232058f72536f",
+      "displayTitle": "Insights site",
+      "createdAt": "2026-12-23T14:50:10Z",
+      "updatedAt": "2026-12-23T14:52:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51360765145",
+      "durationSec": 115
+    },
+    {
+      "id": 51357652795,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "3b7bf329bda0591b6cd602fb97822a6424794426",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-23T14:35:21Z",
+      "updatedAt": "2026-12-23T14:35:52Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51357652795",
+      "durationSec": 31
+    },
+    {
+      "id": 51357600414,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "600a9d34758ed3e7a82e97c5002232058f72536f",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-23T14:35:06Z",
-      "updatedAt": "2026-12-23T14:35:14Z",
+      "updatedAt": "2026-12-23T14:35:22Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51357600414",
-      "durationSec": 8
+      "durationSec": 16
     },
     {
       "id": 51357284107,
@@ -95,28 +134,28 @@
     {
       "id": 51357091913,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "600a9d34758ed3e7a82e97c5002232058f72536f",
       "displayTitle": "fix(chat): forwarding to a 1:1 chat works on production's older table…",
       "createdAt": "2026-12-23T14:32:42Z",
-      "updatedAt": "2026-12-23T14:32:55Z",
+      "updatedAt": "2026-12-23T14:47:56Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51357091913",
-      "durationSec": 13
+      "durationSec": 914
     },
     {
       "id": 51357091903,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "600a9d34758ed3e7a82e97c5002232058f72536f",
       "displayTitle": "fix(chat): forwarding to a 1:1 chat works on production's older table…",
       "createdAt": "2026-12-23T14:32:42Z",
-      "updatedAt": "2026-12-23T14:32:42Z",
+      "updatedAt": "2026-12-23T14:58:23Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51357091903",
-      "durationSec": 0
+      "durationSec": 1541
     },
     {
       "id": 51351016877,
@@ -741,45 +780,6 @@
       "updatedAt": "2026-12-22T09:25:10Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51021610350",
       "durationSec": 37
-    },
-    {
-      "id": 51021567871,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-22T09:24:19Z",
-      "updatedAt": "2026-12-22T09:24:34Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51021567871",
-      "durationSec": 15
-    },
-    {
-      "id": 51021161803,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "develop",
-      "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
-      "displayTitle": "Backend CI",
-      "createdAt": "2026-12-22T09:22:18Z",
-      "updatedAt": "2026-12-22T09:24:17Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51021161803",
-      "durationSec": 119
-    },
-    {
-      "id": 51020432123,
-      "name": "Flutter CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "develop",
-      "headSha": "4129ac9afa637a30a497a6dc0d154bbed8c1fbe6",
-      "displayTitle": "Flutter CI",
-      "createdAt": "2026-12-22T09:18:38Z",
-      "updatedAt": "2026-12-22T09:48:48Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51020432123",
-      "durationSec": 1810
     }
   ]
 }
