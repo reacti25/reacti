@@ -156,16 +156,35 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
   }
 
   @override
-  void reconcileOptimisticMedia(int tempId, bool success) {
-    if (success) {
-      setState(() {
-        final i = cList.indexWhere((c) => c.id == tempId);
-        if (i != -1) cList[i] = cList[i].copyWith(isLocal: false);
-      });
-    } else {
-      setState(() => cList.removeWhere((c) => c.id == tempId));
+  void reconcileOptimisticMedia(int tempId, bool success) =>
+      _onSendFinished(tempId, success);
+
+  /// What a send of the optimistic message [tempId] led to: on [success] the
+  /// bubble becomes the saved message, otherwise it is removed.
+  ///
+  /// The send can report failure although the backend saved the message (the
+  /// row is saved before its best-effort broadcast and push). Removing the
+  /// bubble alone made a saved message "vanish" until the user reopened the
+  /// thread, so a failure also re-syncs from the server: a saved message
+  /// reappears at once, a genuinely failed one stays gone.
+  void _onSendFinished(int tempId, bool success) {
+    if (!success) {
+      setState(() => cList.removeWhere((msg) => msg.id == tempId));
       getGroupInboxRx.getGroupInboxMessage(id: widget.roomId, limit: _pageSize);
+      return;
     }
+    setState(() {
+      final index = cList.indexWhere((msg) => msg.id == tempId);
+      if (index != -1) {
+        // Read in the same microtask the send completed in, so a later
+        // send cannot have overwritten it yet.
+        cList[index] = confirmSentMessage(
+          cList[index],
+          serverId: sendGroupMessageRx.lastCreatedId,
+          nowUtc: DateTime.now().toUtc(),
+        );
+      }
+    });
   }
 
   /// The last server response already folded into [cList]. Tracked so we
@@ -272,7 +291,8 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
           label: "Reply",
           onTap: () => _replyToMessage(data),
         ),
-      if (!isOneTime)
+      // Not before the server saved it: it has no id to forward by yet.
+      if (!isOneTime && data.isLocal != true)
         MessageAction(
           icon: Icons.forward_rounded,
           label: "Forward",
@@ -1649,40 +1669,7 @@ class _GroupInboxScreenState extends State<GroupInboxScreen>
                             }
                           });
                         },
-                        onSuccess: (tempId, success) {
-                          if (success) {
-                            setState(() {
-                              final index = cList.indexWhere(
-                                (msg) => msg.id == tempId,
-                              );
-                              if (index != -1) {
-                                // Read in the same microtask the send
-                                // completed in, so a later send cannot
-                                // have overwritten it yet.
-                                cList[index] = confirmSentMessage(
-                                  cList[index],
-                                  serverId: sendGroupMessageRx.lastCreatedId,
-                                  nowUtc: DateTime.now().toUtc(),
-                                );
-                              }
-                            });
-                          } else {
-                            // The send reported failure, but the backend may have
-                            // persisted the message anyway (row saved before its
-                            // best-effort broadcast/push). Removing the optimistic
-                            // bubble alone made a saved message "vanish" until the
-                            // user re-opened the thread, so re-sync from the server:
-                            // a saved message reappears immediately, a genuinely
-                            // failed one stays gone.
-                            setState(() {
-                              cList.removeWhere((msg) => msg.id == tempId);
-                            });
-                            getGroupInboxRx.getGroupInboxMessage(
-                              id: widget.roomId,
-                              limit: _pageSize,
-                            );
-                          }
-                        },
+                        onSuccess: _onSendFinished,
                       ),
                   ],
                 ),
