@@ -13,9 +13,8 @@ use Illuminate\Support\Carbon;
  * Eloquent model for a message posted inside a group chat.
  *
  * Backs the `group_messages` table — the group-chat counterpart of
- * {@see Chat}. Media messages relevant to the patent flow are stored
- * with `is_blurred=true`; per-recipient view/blur state is tracked
- * separately in `GroupMessageUserStatus`. Uses soft deletes.
+ * {@see Chat}. This table has no view/blur columns: each recipient's state
+ * for the patent flow lives in `GroupMessageUserStatus`. Uses soft deletes.
  *
  * @property bool $one_time One-time media, or a reaction to it (see GroupOneTimeMediaService).
  * @property Carbon|null $one_time_screenshot_at When a member took a screenshot of it (iPhone only).
@@ -36,8 +35,6 @@ class GroupMessage extends Model
         'text',
         'file',
         'status',
-        'is_blurred',
-        'is_viewed',
         'message_type',
         'reply_to_message_id',
         'edited_at',

@@ -252,6 +252,12 @@ jobs:
           echo "--- Running migrations ---"
           php artisan migrate --force --ansi
 
+          # Reports a column the code writes but this database lacks (an old
+          # table can miss one that staging and the tests have). A warning,
+          # not a failure: the new code is already live at this point.
+          echo "--- Checking the database has every column the code writes ---"
+          php artisan schema:check || echo "::warning::This database is missing columns the code writes, see the schema:check lines above"
+
           echo "--- Rebuilding Laravel config, route, view and event caches ---"
           php artisan config:clear
           # No cache:clear: the cache holds the JWT logout blacklist, pending
