@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\LoginRequest as ApiLoginRequest;
 use App\Http\Requests\Auth\LogoutRequest;
 use App\Http\Requests\Auth\ResendRegisterOtpRequest;
+use App\Http\Requests\Auth\SocialLoginRequest;
 use App\Http\Requests\Auth\UserRegisterRequest;
 use App\Http\Requests\Auth\VerifyEmailRequest;
 use App\Services\AuthService;
@@ -16,10 +17,10 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Log;
 
 /**
- * Handles the email/password authentication lifecycle for the API.
+ * Handles signing up, logging in and logging out for the API.
  *
  * Backs the public `auth` route group: registration with email-OTP
- * verification, OTP resend, JWT login, and logout. This is a thin
+ * verification, OTP resend, JWT login, Google and Apple login, and logout. This is a thin
  * controller — it validates input, delegates to {@see AuthService}, and
  * shapes the JSON response; all business logic lives in the service.
  */
@@ -121,6 +122,29 @@ class AuthenticationController extends Controller
             return $this->error([], $e->getMessage(), $e->status());
         } catch (Exception $e) {
             Log::error('Login error: '.$e->getMessage());
+
+            return $this->error([], 'Something went wrong. Please try again later.', 500);
+        }
+    }
+
+    /**
+     * Log in, or sign up, with a Google or Apple account.
+     *
+     * @param  SocialLoginRequest  $request  Body: provider, id_token, and for a new
+     *                                       person date_of_birth, first_name, last_name.
+     * @return JsonResponse User summary + JWT token, or signup_required = true
+     *                      for a new person; 401 / 403 / 404 / 409 / 422 / 429 / 500 on error.
+     */
+    public function socialLogin(SocialLoginRequest $request): JsonResponse
+    {
+        try {
+            $data = $this->authService->socialLogin($request->validated());
+
+            return $this->success($data, $data['signup_required'] ? 'Please finish your sign-up.' : 'Successfully logged in!');
+        } catch (ApiException $e) {
+            return $this->error([], $e->getMessage(), $e->status());
+        } catch (Exception $e) {
+            Log::error('Social login error: '.$e->getMessage());
 
             return $this->error([], 'Something went wrong. Please try again later.', 500);
         }

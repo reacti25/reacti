@@ -15,7 +15,8 @@ use Illuminate\Support\Facades\Mail;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
 /**
- * Business logic for the email/password authentication lifecycle.
+ * Business logic for signing up and logging in, by email and password or
+ * with Google and Apple.
  *
  * Extracted from {@see AuthenticationController}
  * so the controller only validates input and shapes responses. Expected
@@ -29,8 +30,12 @@ class AuthService
 
     /**
      * @param  UsernameService  $usernames  Suggests the first @name and opens the free pick.
+     * @param  SocialTokenVerifier  $socialTokens  Checks a Google or Apple sign-in proof.
      */
-    public function __construct(private UsernameService $usernames) {}
+    public function __construct(
+        private UsernameService $usernames,
+        private SocialTokenVerifier $socialTokens,
+    ) {}
 
     /**
      * Refuse a sign-up from a phone that already opened too many accounts.
@@ -287,6 +292,134 @@ class AuthService
             throw new ApiException($message, 401);
         }
 
+        return $this->startSession($user);
+    }
+
+    /**
+     * Log in, or sign up, with a Google or Apple account.
+     *
+     * A known account logs in. An account with the same email is linked and
+     * logs in. For a new person the first call only answers that a sign-up is
+     * needed; the app asks the birthday and the name and calls again.
+     *
+     * @param  array  $data  Validated body: provider, id_token, and optional
+     *                       device_id, date_of_birth, first_name, last_name.
+     * @return array The {@see login()} payload plus signup_required (false) and
+     *               can_pick_username; or signup_required (true) with the
+     *               first_name and last_name the provider knows.
+     *
+     * @throws ApiException 401 (bad proof), 403 (account not active), 404
+     *                      (provider switched off), 409 (email needs its own
+     *                      password), 422 (no email) or 429 (phone limit).
+     */
+    public function socialLogin(array $data): array
+    {
+        $provider = $data['provider'];
+        $identity = $this->socialTokens->verify($provider, $data['id_token']);
+
+        $user = User::where("{$provider}_id", $identity['id'])->first()
+            ?? $this->linkByEmail($provider, $identity);
+
+        if ($user) {
+            if ($user->status !== 'active') {
+                throw new ApiException('This account is not active.', 403);
+            }
+
+            return $this->startSession($user) + ['signup_required' => false, 'can_pick_username' => false];
+        }
+
+        $this->ensureDeviceMaySignUp($data['device_id'] ?? null);
+        if (empty($data['date_of_birth'])) {
+            return [
+                'signup_required' => true,
+                'first_name' => $identity['first_name'],
+                'last_name' => $identity['last_name'],
+            ];
+        }
+
+        return $this->startSession($this->createSocialUser($identity, $data))
+            + ['signup_required' => false, 'can_pick_username' => true];
+    }
+
+    /**
+     * Connect a Google or Apple account to the Reacti account with its email.
+     *
+     * @param  string  $provider  'google' or 'apple'.
+     * @param  array  $identity  From {@see SocialTokenVerifier::verify()}.
+     * @return User|null The linked account, or null when nobody has this email.
+     *
+     * @throws ApiException 422 when there is no checked email, 409 when the
+     *                      provider cannot vouch for who owns it today.
+     */
+    private function linkByEmail(string $provider, array $identity): ?User
+    {
+        if ($identity['email'] === null) {
+            throw new ApiException('We need a confirmed email address to sign you in.', 422);
+        }
+
+        $user = User::where('email', $identity['email'])->first();
+        if (! $user) {
+            return null;
+        }
+        if (! $identity['owns_email']) {
+            throw new ApiException('This email already has an account. Please log in with your password.', 409);
+        }
+
+        $changes = ["{$provider}_id" => $identity['id'], "is_{$provider}_signin" => true];
+        if (! $user->otp_verified_at) {
+            // Nobody proved this email before, so the password may belong to
+            // somebody else. The person who just proved it starts without one.
+            $changes += ['password' => null, 'otp_verified_at' => now()];
+        }
+        $user->update($changes);
+
+        return $user;
+    }
+
+    /**
+     * Create the account of a new person who came with Google or Apple.
+     *
+     * @param  array  $identity  From {@see SocialTokenVerifier::verify()}.
+     * @param  array  $data  Validated body with date_of_birth and first_name.
+     * @return User The new account, without a password ("Forgot password" can set one).
+     */
+    private function createSocialUser(array $identity, array $data): User
+    {
+        $provider = $data['provider'];
+        $lastName = $data['last_name'] ?? null;
+
+        $user = User::create([
+            'first_name' => $data['first_name'],
+            'last_name' => $lastName,
+            'username' => $this->usernames->suggest($data['first_name'], $lastName),
+            'email' => $identity['email'],
+            'date_of_birth' => $data['date_of_birth'],
+            "{$provider}_id" => $identity['id'],
+            "is_{$provider}_signin" => true,
+            'otp_verified_at' => now(),
+            'status' => 'active',
+            'signup_device_id' => $data['device_id'] ?? null,
+        ]);
+        $this->usernames->openFirstPick($user);
+
+        // An email sign-up for this address may still wait for its code;
+        // confirming it now would collide with this account.
+        Cache::forget("register_otp_{$identity['email']}");
+        Cache::forget("register_data_{$identity['email']}");
+
+        // The role and other defaults come from the database.
+        return $user->refresh();
+    }
+
+    /**
+     * Log a user in on the `api` guard and build the answer the app stores.
+     *
+     * @param  User  $user  Someone who already proved who they are.
+     * @return array Login payload: id, names, username, email, role,
+     *               avatar, token, last_activity_at.
+     */
+    private function startSession(User $user): array
+    {
         auth('api')->login($user);
 
         $user->update(['last_activity_at' => now()]);

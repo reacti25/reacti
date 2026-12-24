@@ -54,7 +54,7 @@ reaction/viewed events. Without it, chat falls back to no live updates.
 |---|---|---|
 | Mail | `MAIL_*`, `MAIL_FROM_ADDRESS`, `MAIL_FROM_NAME` | OTP/registration/reset emails. |
 | AWS S3 | `AWS_*` | Only if media uploads use S3 instead of the local disk (`FILESYSTEM_DISK`). |
-| Social login | `GOOGLE_*`, `APPLE_*`, `FACEBOOK_*` | Per provider you enable. |
+| Sign in with Google and Apple | `GOOGLE_CLIENT_IDS`, `APPLE_CLIENT_IDS` | Comma separated app ids whose sign-in proof the server accepts. Empty (the default) switches that provider off. |
 | Sign-up limit | `REACTI_SIGNUP_LIMIT_PER_DEVICE` | How many accounts one phone may create in 30 days (default 3). `0` switches the limit off; the testing lab sets `0`. |
 | Reverb | `REVERB_*`, `VITE_REVERB_*` | Self-hosted realtime alternative to Pusher; usually disabled in prod. |
 | Redis / Memcached | `REDIS_*`, `MEMCACHED_HOST` | Only if you switch cache/queue drivers off the file/database defaults. |

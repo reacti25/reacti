@@ -1,0 +1,10 @@
+{
+    "success": "boolean",
+    "message": "string",
+    "code": "integer",
+    "data": {
+        "signup_required": "boolean",
+        "first_name": "string|null",
+        "last_name": "string|null"
+    }
+}

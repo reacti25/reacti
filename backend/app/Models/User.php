@@ -114,6 +114,9 @@ class User extends Authenticatable implements JWTSubject
         // Only the sign-up limit reads it; a phone's id is not for any
         // screen, and some answers serialize a User model directly.
         'signup_device_id',
+        // The person's id at Google and Apple; only the login looks it up.
+        'google_id',
+        'apple_id',
     ];
 
     /**
