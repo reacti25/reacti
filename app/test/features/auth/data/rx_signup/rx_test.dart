@@ -39,10 +39,9 @@ class _ThrowingSignUpApi implements SignUpApi {
     required String fName,
     required String lName,
     required String email,
-    required String phone,
     required String dateOfBirth,
     required String password,
-    required String confPassword,
+    String? deviceId,
   }) async {
     callCount++;
     lastEmail = email;
@@ -64,10 +63,9 @@ class _SucceedingSignUpApi implements SignUpApi {
     required String fName,
     required String lName,
     required String email,
-    required String phone,
     required String dateOfBirth,
     required String password,
-    required String confPassword,
+    String? deviceId,
   }) async => response;
 }
 
@@ -88,10 +86,8 @@ void main() {
           fName: 'Alice',
           lName: 'Smith',
           email: 'alice@example.com',
-          phone: '12345',
           dateOfBirth: '1990-01-01',
           password: 'secret',
-          confPassword: 'secret',
         );
 
         // The injected fake — not the real singleton — handled the call.
@@ -125,10 +121,8 @@ void main() {
         fName: 'Alice',
         lName: 'Smith',
         email: 'a@b.com',
-        phone: '12345',
         dateOfBirth: '1990-01-01',
         password: 'pw',
-        confPassword: 'pw',
       );
 
       // The call reports success and the response reaches the stream.

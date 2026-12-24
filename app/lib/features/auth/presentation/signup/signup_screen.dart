@@ -22,10 +22,10 @@ import '../../../../networks/api_access.dart';
 
 /// Account-registration screen of the auth flow.
 ///
-/// Renders a form collecting first/last name, email, phone and password, plus
-/// a terms-and-conditions checkbox. On a valid submission it calls [signupRx]
-/// and, on success, routes to the signup OTP-verification screen, passing the
-/// entered email as an argument.
+/// Renders a short form collecting first/last name, email, date of birth and
+/// one password, plus a terms-and-conditions checkbox. On a valid submission
+/// it calls [signupRx] and, on success, routes to the signup OTP-verification
+/// screen, passing the entered email as an argument.
 class SignupScreen extends StatefulWidget {
   /// Creates the signup screen.
   const SignupScreen({super.key});
@@ -45,14 +45,8 @@ class _SignupScreenState extends State<SignupScreen> {
   /// Controller for the email input field.
   final _emailController = TextEditingController();
 
-  /// Controller for the phone-number input field.
-  final _phoneController = TextEditingController();
-
   /// Controller for the password input field.
   final _passController = TextEditingController();
-
-  /// Controller for the confirm-password input field.
-  final _confPassController = TextEditingController();
 
   /// Controller backing the read-only date-of-birth field's displayed text.
   final _dobController = TextEditingController();
@@ -72,9 +66,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _fNameController.dispose();
     _lNameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passController.dispose();
-    _confPassController.dispose();
     _dobController.dispose();
     super.dispose();
   }
@@ -203,18 +195,6 @@ class _SignupScreenState extends State<SignupScreen> {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      "Phone",
-                      style: TextFontStyle.headline16w400CFFFFFFPoppins
-                          .copyWith(color: context.reacti.textPrimary),
-                    ),
-                  ),
-                  UIHelper.verticalSpace(8.h),
-                  _phoneSection(),
-                  UIHelper.verticalSpace(16.h),
-
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
                       "Date of Birth",
                       style: TextFontStyle.headline16w400CFFFFFFPoppins
                           .copyWith(color: context.reacti.textPrimary),
@@ -234,57 +214,12 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   UIHelper.verticalSpace(8.h),
                   _passwordWidget(provider),
-
-                  UIHelper.verticalSpace(16.h),
-
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      "Confirm Password",
-                      style: TextFontStyle.headline16w400CFFFFFFPoppins
-                          .copyWith(color: context.reacti.textPrimary),
-                    ),
-                  ),
-                  UIHelper.verticalSpace(8.h),
-                  _confPassWidget(provider),
-
                   UIHelper.verticalSpace(16.h),
                   _termsAndPrivacyAcceptSection(provider),
                   UIHelper.verticalSpace(25.h),
 
                   CustomButton(
-                    onTap: () {
-                      if (_formKey.currentState!.validate()) {
-                        if (!provider.isAccept) {
-                          ToastUtil.showErrorMessage(
-                            "You must accept the terms and conditions to proceed.",
-                          );
-                          return;
-                        }
-
-                        signupRx
-                            .signup(
-                              fName: _fNameController.text.trim(),
-                              lName: _lNameController.text.trim(),
-                              email: _emailController.text.trim(),
-                              phone: _phoneController.text.trim(),
-                              // Non-null: the field's validator has already
-                              // passed, which requires a picked date.
-                              dateOfBirth: _formatDob(_dob!),
-                              password: _passController.text.trim(),
-                              confPassword: _confPassController.text.trim(),
-                            )
-                            .waitingForSuccess()
-                            .then((success) {
-                              if (success) {
-                                NavigationService.navigateToWithArgs(
-                                  Routes.signupVerifyOtpRoute,
-                                  {'email': _emailController.text.trim()},
-                                );
-                              }
-                            });
-                      }
-                    },
+                    onTap: () => _submit(provider),
                     btnName: "Sign Up",
                   ),
                   UIHelper.verticalSpace(16.h),
@@ -358,17 +293,6 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  /// Builds the phone-number field (no validation; phone is optional).
-  Widget _phoneSection() {
-    return CustomFormField(
-      hintText: "Phone Number",
-      autofillHints: const [AutofillHints.telephoneNumber],
-      controller: _phoneController,
-      textInputAction: TextInputAction.next,
-      inputType: TextInputType.phone,
-    );
-  }
-
   /// Builds the date-of-birth field: a read-only input that opens the platform
   /// date picker when tapped.
   ///
@@ -409,13 +333,15 @@ class _SignupScreenState extends State<SignupScreen> {
   /// Builds the password field.
   ///
   /// [provider] supplies the obscure-text toggle state. Validates that the
-  /// password is non-empty and at least 8 characters.
+  /// password is non-empty and at least 8 characters. It is the last field,
+  /// so the keyboard's done key submits the form.
   Widget _passwordWidget(AuthProvider provider) {
     return CustomFormField(
       hintText: "New password",
       autofillHints: const [AutofillHints.newPassword],
       controller: _passController,
-      textInputAction: TextInputAction.next,
+      textInputAction: TextInputAction.done,
+      onFieldSubmitted: (_) => _submit(provider),
       isPass: true,
       isObsecure: provider.isResetNewPassVisible,
       validator: (value) {
@@ -434,64 +360,39 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  /// Builds the confirm-password field.
+  /// Sends the form to the server when it is valid and the terms are
+  /// accepted, then opens the email-code screen.
   ///
-  /// [provider] supplies the obscure-text toggle state. Validates that the
-  /// value is non-empty and matches the password field; submitting it triggers
-  /// the same signup call as the Sign Up button.
-  Widget _confPassWidget(AuthProvider provider) {
-    return CustomFormField(
-      hintText: "Confirm new password",
-      autofillHints: const [AutofillHints.newPassword],
-      controller: _confPassController,
-      textInputAction: TextInputAction.done,
-      isPass: true,
-      isObsecure: provider.isResetConfNewPassVisible,
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return "Write your new password";
-        }
-        if (value != _passController.text) {
-          return "Password and confirm password should be same.";
-        }
-        return null;
-      },
-      suffixIcon: PasswordVisibilityToggle(
-        hidden: provider.isResetConfNewPassVisible,
-        onTap: provider.toggleResetConfNewPass,
-      ),
-      onFieldSubmitted: (value) {
-        if (_formKey.currentState!.validate()) {
-          if (!provider.isAccept) {
-            ToastUtil.showErrorMessage(
-              "You must accept the terms and conditions to proceed.",
-            );
-            return;
-          }
+  /// Shared by the "Sign Up" button and the keyboard's done key on the
+  /// password field, so both paths behave the same.
+  void _submit(AuthProvider provider) {
+    if (!_formKey.currentState!.validate()) return;
+    if (!provider.isAccept) {
+      ToastUtil.showErrorMessage(
+        "You must accept the terms and conditions to proceed.",
+      );
+      return;
+    }
 
-          signupRx
-              .signup(
-                fName: _fNameController.text.trim(),
-                lName: _lNameController.text.trim(),
-                email: _emailController.text.trim(),
-                phone: _phoneController.text.trim(),
-                // Non-null: validate() above requires a picked date.
-                dateOfBirth: _formatDob(_dob!),
-                password: _passController.text.trim(),
-                confPassword: _confPassController.text.trim(),
-              )
-              .waitingForSuccess()
-              .then((success) {
-                if (success) {
-                  NavigationService.navigateToWithArgs(
-                    Routes.signupVerifyOtpRoute,
-                    {'email': _emailController.text.trim()},
-                  );
-                }
-              });
-        }
-      },
-    );
+    final email = _emailController.text.trim();
+    signupRx
+        .signup(
+          fName: _fNameController.text.trim(),
+          lName: _lNameController.text.trim(),
+          email: email,
+          // Non-null: the field's validator has already passed, which
+          // requires a picked date.
+          dateOfBirth: _formatDob(_dob!),
+          password: _passController.text.trim(),
+        )
+        .waitingForSuccess()
+        .then((success) {
+          if (success) {
+            NavigationService.navigateToWithArgs(Routes.signupVerifyOtpRoute, {
+              'email': email,
+            });
+          }
+        });
   }
 
   /// Builds the terms-and-conditions checkbox row.

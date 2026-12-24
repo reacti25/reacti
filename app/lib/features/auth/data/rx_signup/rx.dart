@@ -37,28 +37,26 @@ class SignUpRx extends RxResponseInt<Map> {
 
   /// Registers a new account and reports whether the call succeeded.
   ///
-  /// Forwards [fName], [lName], [email], [phone], [dateOfBirth], [password]
-  /// and [confPassword] to [SignUpApi.signup]. Returns `true` on success; on
+  /// Forwards [fName], [lName], [email], [dateOfBirth], [password] and the
+  /// optional [deviceId] to [SignUpApi.signup]. Returns `true` on success; on
   /// failure delegates to [handleErrorWithReturn], which shows a toast and
   /// returns `false`.
   Future<bool> signup({
     required String fName,
     required String lName,
     required String email,
-    required String phone,
     required String dateOfBirth,
     required String password,
-    required String confPassword,
+    String? deviceId,
   }) async {
     try {
       final data = await api.signup(
         fName: fName,
         lName: lName,
         email: email,
-        phone: phone,
         dateOfBirth: dateOfBirth,
         password: password,
-        confPassword: confPassword,
+        deviceId: deviceId,
       );
       // The funnel's first step: the form was accepted and an OTP is on its
       // way. Fired on SUCCESS, not on tapping the button, so a validation
