@@ -8,17 +8,13 @@ import 'package:flutter_svg/svg.dart';
 import 'package:pinput/pinput.dart';
 
 import '../../../../common_widget/custom_button.dart';
-import '../../../../constants/app_constants.dart';
 import '../../../../constants/text_font_style.dart';
 import '../../../../gen/assets.gen.dart';
 import '../../../../theme/app_theme.dart';
-import '../../../../helpers/all_routes.dart';
-import '../../../../helpers/di.dart';
-import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/ui_helpers.dart';
 import '../../../../networks/api_access.dart';
 import '../../data/resend_signup_code_api.dart';
-import '../../logic/signup_username.dart';
+import '../enter_new_account.dart';
 
 /// OTP-confirmation step that completes account registration.
 ///
@@ -114,25 +110,9 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
         .waitingForSuccess()
         .then((success) {
           if (success) {
-            // Mark this as a fresh sign-up so the first entry to
-            // the app offers the one-time appearance picker.
-            appData.write(kKeyJustSignedUp, true);
-            _leave();
+            enterNewAccount(verifySignupOtpRx.dataFetcher.valueOrNull);
           }
         });
-  }
-
-  /// Moves on after a good code: to the "Your @name" screen when the server
-  /// offers the free first pick, else straight into the app (older server).
-  void _leave() {
-    final name = usernameToOffer(verifySignupOtpRx.dataFetcher.valueOrNull);
-    if (name == null) {
-      NavigationService.navigateToReplacementUntil(Routes.navigationScreen);
-      return;
-    }
-    NavigationService.navigateToWithArgs(Routes.signupUsernameRoute, {
-      'suggested': name,
-    });
   }
 
   /// Builds the OTP form and the "Continue" submit button.

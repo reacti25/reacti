@@ -181,5 +181,10 @@ void main() {
       expect(json.containsKey('data'), isTrue);
       expect(json['data'], isNull);
     });
+
+    test('signup_required is read, and is false when it is missing', () {
+      expect(Data.fromJson({'signup_required': true}).signupRequired, isTrue);
+      expect(Data.fromJson(<String, dynamic>{}).signupRequired, isFalse);
+    });
   });
 }

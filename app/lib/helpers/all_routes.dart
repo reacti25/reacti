@@ -28,6 +28,7 @@ import 'package:flutter/material.dart' show MaterialPageRoute;
 
 import '../features/auth/presentation/login/login_screen.dart';
 import '../features/auth/presentation/signup_username/signup_username_screen.dart';
+import '../features/auth/presentation/social_details/social_details_screen.dart';
 import '../features/auth/presentation/signup_verify_otp/signup_verify_otp_screen.dart';
 import '../features/group_member/presentation/add_member_screen.dart';
 
@@ -52,6 +53,9 @@ final class Routes {
 
   /// The "Your @name" screen shown once, right after the sign-up code.
   static const String signupUsernameRoute = '/signupUsernameRoute';
+
+  /// Name, birthday and terms for a new Google or Apple user.
+  static const String socialDetailsRoute = '/socialDetailsRoute';
 
   /// Route for the forgot-password screen.
   static const String forgetPassRoute = '/forget_pass_screen';
@@ -142,6 +146,12 @@ final class RouteGenerator {
         () => SignupVerifyOtpScreen(email: arg('email')),
       Routes.signupUsernameRoute =>
         () => SignupUsernameScreen(suggested: arg('suggested')),
+      Routes.socialDetailsRoute =>
+        () => SocialDetailsScreen(
+          proof: arg('proof'),
+          firstName: arg('firstName'),
+          lastName: arg('lastName'),
+        ),
       Routes.inboxRoute =>
         () => InboxScreen(
           id: arg('id'),

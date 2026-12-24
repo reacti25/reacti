@@ -337,6 +337,9 @@ final class Props {
   /// `password_short` | `terms`.
   static const String reason = 'reason';
   static const String elapsedMs = 'elapsed_ms';
+
+  /// How something was done. Sign-in and sign-up: `google` | `apple`, absent
+  /// for email. Adding a friend: `accept_request` | `has_friend` | `invite`.
   static const String method = 'method';
   static const String decision = 'decision';
   static const String memberCountBucket = 'member_count_bucket';
@@ -622,7 +625,7 @@ const Map<String, Set<String>> eventAllowlist = {
   // measured against that clock.
   Events.registerStarted: {Props.method, Props.msSinceFirstLaunch},
   Events.otpVerified: {Props.result, Props.msSinceFirstLaunch},
-  Events.signupCompleted: {Props.msSinceFirstLaunch},
+  Events.signupCompleted: {Props.method, Props.msSinceFirstLaunch},
   Events.signupUsernamePicked: {Props.changed},
   Events.signupFormBlocked: {Props.reason},
   Events.firstMessageSent: {
@@ -659,7 +662,7 @@ const Map<String, Set<String>> eventAllowlist = {
   Events.pushPrimerAnswered: {Props.decision, Props.msSinceFirstLaunch},
   Events.notificationSettingChanged: {Props.setting, Props.enabled},
   // Sign-in. Never the email, never the reason text - only the coarse enum.
-  Events.loginResult: {Props.result, Props.failureReason},
+  Events.loginResult: {Props.method, Props.result, Props.failureReason},
   // Leaving. Deliberately property-free: who was removed, or which group, is
   // nobody's business and would not change what the number is read for.
   Events.friendRemoved: {},

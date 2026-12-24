@@ -1,5 +1,3 @@
-import 'dart:developer';
-
 import 'package:dio/dio.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -7,13 +5,10 @@ import '../../../../analytics/analytics_buckets.dart';
 import '../../../../analytics/analytics_locator.dart';
 import '../../../../analytics/events.dart';
 import '../../../../../networks/rx_base.dart';
-import '../../../../constants/app_constants.dart';
-import '../../../../helpers/di.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../networks/api_error.dart';
-import '../../../../networks/auth_token_store.dart';
-import '../../../../networks/dio/dio.dart';
 import '../../model/login_response.dart';
+import '../start_session.dart';
 import 'api.dart';
 
 /// Reactive wrapper around [LoginApi] that streams the login result and
@@ -72,22 +67,12 @@ class LoginRx extends RxResponseInt<LoginResponse> {
     }
   }
 
-  /// Persists the authenticated session and emits [data] to listeners.
+  /// Starts the session ([startSession]), then emits [data] to listeners.
   ///
-  /// Stores the access token in the secure store ([AuthTokenStore]), writes
-  /// the logged-in flag and user id into GetStorage, updates the shared
-  /// [DioSingleton] so future requests are authenticated, then pushes [data]
-  /// onto [dataFetcher]. Returns the same [data].
+  /// Returns the same [data].
   @override
   Future<LoginResponse> handleSuccessWithReturn(LoginResponse data) async {
-    var userId = data.data!.id;
-    log("User ID IS ==========> $userId");
-    await AuthTokenStore.instance.save(data.data?.token);
-    appData.write(kKeyIsLoggedIn, true);
-    appData.write(kKeyUserId, userId);
-
-    DioSingleton.instance.update(data.data!.token!);
-
+    await startSession(data.data!);
     dataFetcher.sink.add(data);
     return data;
   }

@@ -28,6 +28,7 @@ const Set<String> redactedKeys = {
   'token',
   'access_token',
   'refresh_token',
+  'authorization_code',
 };
 
 /// Whether the value under [key] must never reach a log.

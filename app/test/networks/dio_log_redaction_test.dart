@@ -86,6 +86,8 @@ void main() {
         'fcm_token',
         'Reset_Password_Token',
         'old_password',
+        'authorization_code',
+        'id_token',
       ]) {
         expect(isSensitiveKey(key), isTrue, reason: key);
       }

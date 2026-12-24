@@ -1,5 +1,3 @@
-import 'dart:developer';
-
 import 'package:dio/dio.dart';
 import 'package:reacti_app/networks/api_error.dart';
 import 'package:rxdart/rxdart.dart';
@@ -8,11 +6,8 @@ import '../../../../../networks/rx_base.dart';
 import '../../../../analytics/activation_funnel.dart';
 import '../../../../analytics/analytics_locator.dart';
 import '../../../../analytics/events.dart';
-import '../../../../constants/app_constants.dart';
-import '../../../../helpers/di.dart';
-import '../../../../networks/auth_token_store.dart';
-import '../../../../networks/dio/dio.dart';
 import '../../model/login_response.dart';
+import '../start_session.dart';
 import 'api.dart';
 
 /// Reactive wrapper around [SignUpVerifyApi] that streams the OTP-verification
@@ -64,19 +59,14 @@ class VerifySignupOtpRx extends RxResponseInt<LoginResponse> {
     }
   }
 
-  /// Persists the authenticated session and emits [data] to listeners.
+  /// Starts the session ([startSession]), reports the new account to the
+  /// activation funnel, then emits [data] to listeners.
   ///
-  /// Stores the access token in the secure store ([AuthTokenStore]), writes
-  /// the logged-in flag and user id into GetStorage, updates the shared
-  /// [DioSingleton] so future requests are authenticated, then pushes [data]
-  /// onto [dataFetcher]. Returns the same [data].
+  /// Returns the same [data].
   @override
   Future<LoginResponse> handleSuccessWithReturn(LoginResponse data) async {
-    var userId = data.data!.id;
-    log("User ID IS ==========> $userId");
-    await AuthTokenStore.instance.save(data.data?.token);
-    appData.write(kKeyIsLoggedIn, true);
-    appData.write(kKeyUserId, userId);
+    final userId = data.data!.id;
+    await startSession(data.data!);
 
     // Activation funnel: a new account was created. Identify the user (hashed)
     // so the funnel/north-star attribute to them, then fire the first step.
@@ -89,8 +79,6 @@ class VerifySignupOtpRx extends RxResponseInt<LoginResponse> {
     // long it took from first launch and fires once per install.
     await ActivationFunnel.reach(Events.otpVerified);
     await ActivationFunnel.reach(Events.signupCompleted);
-
-    DioSingleton.instance.update(data.data!.token!);
 
     dataFetcher.sink.add(data);
     return data;
