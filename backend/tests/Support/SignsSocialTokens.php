@@ -64,15 +64,36 @@ trait SignsSocialTokens
         ]);
     }
 
-    /** A fresh key pair. The small config file is needed on Windows, where PHP has none. */
+    /** A fresh key pair like the ones the providers sign with. */
     protected function newKey(): OpenSSLAsymmetricKey
     {
-        $config = tempnam(sys_get_temp_dir(), 'ssl');
-        file_put_contents($config, "[req]\ndistinguished_name=dn\n[dn]\n");
-        $key = openssl_pkey_new(['config' => $config, 'private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]);
-        unlink($config);
+        return $this->withOpensslConfig(fn (array $config) => openssl_pkey_new(
+            $config + ['private_key_bits' => 2048, 'private_key_type' => OPENSSL_KEYTYPE_RSA]
+        ));
+    }
 
-        return $key;
+    /** A fresh key of the kind Apple gives an app, in the form the server's settings hold it. */
+    protected function newAppleKey(): string
+    {
+        return $this->withOpensslConfig(function (array $config): string {
+            $key = openssl_pkey_new($config + ['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+            openssl_pkey_export($key, $pem, null, $config);
+
+            return base64_encode($pem);
+        });
+    }
+
+    /** Run $make with a small OpenSSL config file: PHP on Windows has none and makes no keys without it. */
+    private function withOpensslConfig(callable $make): mixed
+    {
+        $file = tempnam(sys_get_temp_dir(), 'ssl');
+        file_put_contents($file, "[req]\ndistinguished_name=dn\n[dn]\n");
+
+        try {
+            return $make(['config' => $file]);
+        } finally {
+            unlink($file);
+        }
     }
 
     /** Sign a token that is valid for an hour unless the claims say otherwise. */

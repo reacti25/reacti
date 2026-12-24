@@ -22,6 +22,8 @@ class SocialLoginRequest extends ApiFormRequest
         return [
             'provider' => ['required', 'string', 'in:google,apple'],
             'id_token' => ['required', 'string', 'max:8000'],
+            // Apple only: lets us cancel the link when the account is deleted.
+            'authorization_code' => ['exclude_unless:provider,apple', 'nullable', 'string', 'max:1000'],
             // The phone's own id, for the limit on accounts per phone.
             'device_id' => ['nullable', 'string', 'max:100'],
             // The age gate, the same as for email sign-up (UserRegisterRequest).

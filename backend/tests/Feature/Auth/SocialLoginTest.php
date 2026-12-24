@@ -283,9 +283,10 @@ class SocialLoginTest extends TestCase
     #[Test]
     public function provider_ids_are_hidden(): void
     {
-        $user = User::factory()->make(['google_id' => 'google-dana', 'apple_id' => 'apple-dana']);
+        $user = User::factory()->make(['google_id' => 'google-dana', 'apple_id' => 'apple-dana', 'apple_refresh_token' => 'secret']);
 
         $this->assertArrayNotHasKey('google_id', $user->toArray());
         $this->assertArrayNotHasKey('apple_id', $user->toArray());
+        $this->assertArrayNotHasKey('apple_refresh_token', $user->toArray());
     }
 }

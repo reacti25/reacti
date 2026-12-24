@@ -31,10 +31,12 @@ class AuthService
     /**
      * @param  UsernameService  $usernames  Suggests the first @name and opens the free pick.
      * @param  SocialTokenVerifier  $socialTokens  Checks a Google or Apple sign-in proof.
+     * @param  AppleLinkService  $appleLinks  Keeps what cancels the Apple link when the account is deleted.
      */
     public function __construct(
         private UsernameService $usernames,
         private SocialTokenVerifier $socialTokens,
+        private AppleLinkService $appleLinks,
     ) {}
 
     /**
@@ -303,7 +305,8 @@ class AuthService
      * needed; the app asks the birthday and the name and calls again.
      *
      * @param  array  $data  Validated body: provider, id_token, and optional
-     *                       device_id, date_of_birth, first_name, last_name.
+     *                       authorization_code (Apple only), device_id,
+     *                       date_of_birth, first_name, last_name.
      * @return array The {@see login()} payload plus signup_required (false) and
      *               can_pick_username; or signup_required (true) with the
      *               first_name and last_name the provider knows.
@@ -324,6 +327,7 @@ class AuthService
             if ($user->status !== 'active') {
                 throw new ApiException('This account is not active.', 403);
             }
+            $this->appleLinks->remember($user, $data['authorization_code'] ?? null);
 
             return $this->startSession($user) + ['signup_required' => false, 'can_pick_username' => false];
         }
@@ -337,8 +341,10 @@ class AuthService
             ];
         }
 
-        return $this->startSession($this->createSocialUser($identity, $data))
-            + ['signup_required' => false, 'can_pick_username' => true];
+        $user = $this->createSocialUser($identity, $data);
+        $this->appleLinks->remember($user, $data['authorization_code'] ?? null);
+
+        return $this->startSession($user) + ['signup_required' => false, 'can_pick_username' => true];
     }
 
     /**

@@ -67,6 +67,7 @@ class User extends Authenticatable implements JWTSubject
         'google_id',
         'is_apple_signin',
         'apple_id',
+        'apple_refresh_token',
         'analytics_opt_out',
         'read_receipts',
         'online_until',
@@ -97,6 +98,8 @@ class User extends Authenticatable implements JWTSubject
         'online_until' => 'datetime',
         'notification_prefs' => 'array',
         'delivered_up_to' => 'datetime',
+        // With this and our Apple key someone could act at Apple for the person.
+        'apple_refresh_token' => 'encrypted',
     ];
 
     /** Sensitive attributes hidden from array/JSON serialization. */
@@ -117,6 +120,7 @@ class User extends Authenticatable implements JWTSubject
         // The person's id at Google and Apple; only the login looks it up.
         'google_id',
         'apple_id',
+        'apple_refresh_token',
     ];
 
     /**
