@@ -27,6 +27,19 @@ Future<void> fill(WidgetTester tester, String hint, String text) async {
   await tester.enterText(field, text);
 }
 
+/// Scrolls [target] into view and taps it once it really takes touches.
+///
+/// A scroll view ignores touches while it is still moving. On the iPhone the
+/// form can keep moving after the keyboard closes, and a tap sent then is
+/// lost without an error. Fails (with a screenshot) if [target] never does.
+Future<void> tapWhenStill(WidgetTester tester, Finder target) async {
+  await tester.ensureVisible(target);
+  // Lay out the scrolled form first, or the check looks at the old place.
+  await tester.pump(const Duration(milliseconds: 500));
+  await pumpUntilFound(tester, target.hitTestable());
+  await tester.tap(target);
+}
+
 /// Fills and sends the signup form for [email].
 Future<void> fillSignupForm(WidgetTester tester, String email) async {
   await fill(tester, 'First Name', 'Lab');
@@ -38,19 +51,21 @@ Future<void> fillSignupForm(WidgetTester tester, String email) async {
   await tester.pump(const Duration(seconds: 1));
 
   // The picker opens 25 years back, over the age limit: accept it.
-  final dob = find.widgetWithText(TextFormField, 'Date of Birth');
-  await tester.ensureVisible(dob);
-  await tester.tap(dob);
+  // The tap belongs to the detector around the field; the field takes none.
+  final dob =
+      find
+          .ancestor(
+            of: find.widgetWithText(TextFormField, 'Date of Birth'),
+            matching: find.byType(GestureDetector),
+          )
+          .first;
+  await tapWhenStill(tester, dob);
   await pumpUntilFound(tester, find.text('OK'));
   await tester.tap(find.text('OK'));
   await tester.pump(const Duration(seconds: 1));
 
-  await tester.ensureVisible(find.byType(Checkbox));
-  await tester.tap(find.byType(Checkbox));
-  final signUp = find.widgetWithText(CustomButton, 'Sign Up');
-  await tester.ensureVisible(signUp);
-  await tester.pump(const Duration(milliseconds: 500));
-  await tester.tap(signUp);
+  await tapWhenStill(tester, find.byType(Checkbox));
+  await tapWhenStill(tester, find.widgetWithText(CustomButton, 'Sign Up'));
 }
 
 void main() {

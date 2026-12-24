@@ -201,6 +201,17 @@ alongside the DG1 consent copy, since they are both in the same document.
 - Achia will request it from the original dev/agency. Until it arrives, CI stays
   on `composer update`. **No Claude Code action yet.**
 
+### Sign-up (2026-12-24)
+- **Before the release that carries the short sign-up form:** the app now sends
+  the phone's own id with sign-up (to limit accounts per phone). Add "Device ID"
+  to App Privacy in App Store Connect and "Device or other IDs" to Data safety
+  in Play Console, and a line about it in the privacy policy.
+- **Before Google and Apple sign-in can be built and tested:** Google sign-in
+  ids in Google Cloud; Sign in with Apple switched on for both app ids, then new
+  provisioning profiles and an Apple key; the sending address registered with
+  Apple's private email relay; privacy policy wording.
+- **An Android phone** to try the new sign-up by hand on staging.
+
 ---
 
 ## BLOCKER — production deploy (operator's lane)
