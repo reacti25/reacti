@@ -128,4 +128,5 @@ Set<String> _knownPropKeys() => {
   Props.pushKind,
   Props.setting,
   Props.enabled,
+  Props.changed,
 };

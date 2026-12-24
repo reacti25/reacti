@@ -18,6 +18,8 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../analytics/analytics_locator.dart';
+import '../../../../analytics/events.dart';
 import '../../../../helpers/signup_device_id.dart';
 import '../../../../networks/api_access.dart';
 
@@ -57,6 +59,11 @@ class _SignupScreenState extends State<SignupScreen> {
   /// Kept separately from [_dobController] so the value sent to the API is a
   /// real [DateTime] rather than something re-parsed out of display text.
   DateTime? _dob;
+
+  /// The first rule that failed in the current validation pass, for the
+  /// `signup_form_blocked` event. Fields validate top to bottom, so this is
+  /// the topmost problem the user sees.
+  String? _blockedBy;
 
   /// Key used to validate the signup [Form].
   final _formKey = GlobalKey<FormState>();
@@ -247,7 +254,7 @@ class _SignupScreenState extends State<SignupScreen> {
       inputType: TextInputType.name,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "First name required";
+          return _fail('first_name_missing', "First name required");
         }
 
         return null;
@@ -267,7 +274,10 @@ class _SignupScreenState extends State<SignupScreen> {
       validator: (value) {
         final v = value?.trim() ?? '';
         if (v.isNotEmpty && v.length < 2) {
-          return "At least 2 letters, or leave it empty";
+          return _fail(
+            'last_name_short',
+            "At least 2 letters, or leave it empty",
+          );
         }
         return null;
       },
@@ -284,10 +294,10 @@ class _SignupScreenState extends State<SignupScreen> {
       inputType: TextInputType.emailAddress,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Email Required";
+          return _fail('email_missing', "Email Required");
         }
         if (!emailRegex.hasMatch(value)) {
-          return "Please enter a valid email address";
+          return _fail('email_invalid', "Please enter a valid email address");
         }
         return null;
       },
@@ -319,10 +329,13 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
           validator: (value) {
             if (_dob == null) {
-              return "Date of birth required";
+              return _fail('dob_missing', "Date of birth required");
             }
             if (!isOldEnoughToSignUp(_dob!)) {
-              return "You must be at least $kMinSignupAge to use Reacti";
+              return _fail(
+                'under_age',
+                "You must be at least $kMinSignupAge to use Reacti",
+              );
             }
             return null;
           },
@@ -347,10 +360,10 @@ class _SignupScreenState extends State<SignupScreen> {
       isObsecure: provider.isResetNewPassVisible,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Enter a password";
+          return _fail('password_missing', "Enter a password");
         }
         if (value.length < 8) {
-          return "Minimum password length is 8";
+          return _fail('password_short', "Minimum password length is 8");
         }
         return null;
       },
@@ -361,14 +374,32 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
+  /// Returns [message] for a field validator and remembers [rule] as the
+  /// reason the form was stopped, unless an earlier field already failed.
+  String _fail(String rule, String message) {
+    _blockedBy ??= rule;
+    return message;
+  }
+
+  /// Records that the form was not sent because of [rule]. Only the rule's
+  /// name goes out, never what the person typed.
+  void _trackBlocked(String? rule) {
+    analytics.track(Events.signupFormBlocked, {Props.reason: rule});
+  }
+
   /// Sends the form to the server when it is valid and the terms are
   /// accepted, then opens the email-code screen.
   ///
   /// Shared by the "Sign Up" button and the keyboard's done key on the
   /// password field, so both paths behave the same.
   Future<void> _submit(AuthProvider provider) async {
-    if (!_formKey.currentState!.validate()) return;
+    _blockedBy = null;
+    if (!_formKey.currentState!.validate()) {
+      _trackBlocked(_blockedBy);
+      return;
+    }
     if (!provider.isAccept) {
+      _trackBlocked('terms');
       ToastUtil.showErrorMessage(
         "You must accept the terms and conditions to proceed.",
       );
@@ -429,27 +460,31 @@ class _SignupScreenState extends State<SignupScreen> {
               },
             ),
           ),
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: "I agree with ",
-                  style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: context.reacti.textSecondary,
+          // Flexible lets the line wrap instead of overflowing when the text
+          // is wider than the row (a narrow screen, a wide font).
+          Flexible(
+            child: RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: "I agree with ",
+                    style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
+                      color: context.reacti.textSecondary,
+                    ),
                   ),
-                ),
-                TextSpan(
-                  text: "Terms & Conditions",
-                  style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: context.reacti.brandAccent,
+                  TextSpan(
+                    text: "Terms & Conditions",
+                    style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
+                      color: context.reacti.brandAccent,
+                    ),
+                    recognizer:
+                        TapGestureRecognizer()
+                          ..onTap = () {
+                            NavigationService.navigateTo(Routes.termsRoute);
+                          },
                   ),
-                  recognizer:
-                      TapGestureRecognizer()
-                        ..onTap = () {
-                          NavigationService.navigateTo(Routes.termsRoute);
-                        },
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

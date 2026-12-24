@@ -133,7 +133,7 @@ class _SignupUsernameScreenState extends State<SignupUsernameScreen> {
 
   /// Records the choice and leaves the screen.
   void _finish({required bool changed}) {
-    analytics.track(Events.signupUsernamePicked, {'changed': changed});
+    analytics.track(Events.signupUsernamePicked, {Props.changed: changed});
     widget.onDone();
   }
 
