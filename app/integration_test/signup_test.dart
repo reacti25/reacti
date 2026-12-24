@@ -32,9 +32,7 @@ Future<void> fillSignupForm(WidgetTester tester, String email) async {
   await fill(tester, 'First Name', 'Lab');
   await fill(tester, 'Last Name', 'Newcomer');
   await fill(tester, 'Email Address', email);
-  await fill(tester, 'Phone Number', '5550100');
   await fill(tester, 'New password', newPassword);
-  await fill(tester, 'Confirm new password', newPassword);
   FocusManager.instance.primaryFocus?.unfocus();
   // The iPhone's keyboard slides away and the form moves: let it finish.
   await tester.pump(const Duration(seconds: 1));
@@ -76,6 +74,16 @@ void main() {
     final code = await emailedCode(tester, email);
     // The screen continues by itself on the fourth digit.
     await tester.enterText(find.byType(EditableText).last, code);
+
+    // "Your @name" comes next: keep the suggested name and enter the app.
+    final keepName = find.byKey(const Key('signup-username-continue'));
+    await pumpUntilFound(tester, keepName);
+    await tester.tap(keepName);
+    await waitFor(
+      () async => keepName.evaluate().isEmpty,
+      what: 'the "Your @name" screen to close',
+      tester: tester,
+    );
 
     // The account exists and its password works.
     await waitFor(
