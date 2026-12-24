@@ -89,6 +89,12 @@ class Data {
   /// Timestamp of the user's last recorded activity.
   DateTime? lastActivityAt;
 
+  /// Whether the server lets this brand-new account pick its @name for free.
+  ///
+  /// Only servers with the sign-up @name pick send it, and only on the
+  /// sign-up code answer. Absent means false, so the app skips the screen.
+  bool canPickUsername;
+
   /// Creates a [Data] payload from its individual fields.
   Data({
     this.id,
@@ -100,6 +106,7 @@ class Data {
     this.avatar,
     this.token,
     this.lastActivityAt,
+    this.canPickUsername = false,
   });
 
   /// Returns a copy of this payload with the given fields overridden.
@@ -144,6 +151,7 @@ class Data {
     role: json["role"],
     avatar: json["avatar"],
     token: json["token"],
+    canPickUsername: json["can_pick_username"] == true,
     lastActivityAt:
         json["last_activity_at"] == null
             ? null

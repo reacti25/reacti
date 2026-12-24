@@ -27,6 +27,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart' show MaterialPageRoute;
 
 import '../features/auth/presentation/login/login_screen.dart';
+import '../features/auth/presentation/signup_username/signup_username_screen.dart';
 import '../features/auth/presentation/signup_verify_otp/signup_verify_otp_screen.dart';
 import '../features/group_member/presentation/add_member_screen.dart';
 
@@ -48,6 +49,9 @@ final class Routes {
 
   /// Route for the OTP verification step that follows sign-up.
   static const String signupVerifyOtpRoute = '/signupVerifyOtpRoute';
+
+  /// The "Your @name" screen shown once, right after the sign-up code.
+  static const String signupUsernameRoute = '/signupUsernameRoute';
 
   /// Route for the forgot-password screen.
   static const String forgetPassRoute = '/forget_pass_screen';
@@ -136,6 +140,8 @@ final class RouteGenerator {
       Routes.signupScreen => () => const SignupScreen(),
       Routes.signupVerifyOtpRoute =>
         () => SignupVerifyOtpScreen(email: arg('email')),
+      Routes.signupUsernameRoute =>
+        () => SignupUsernameScreen(suggested: arg('suggested')),
       Routes.inboxRoute =>
         () => InboxScreen(
           id: arg('id'),

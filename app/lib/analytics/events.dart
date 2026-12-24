@@ -101,6 +101,10 @@ final class Events {
   /// A new account was created (OTP verified). The activation funnel's first
   /// step and the anchor for the north-star "first reaction within 24h" cohort.
   static const String signupCompleted = 'signup_completed';
+
+  /// The new user left the "Your @name" screen. `changed` says whether they
+  /// typed their own name or kept the suggested one.
+  static const String signupUsernamePicked = 'signup_username_picked';
   static const String firstMessageSent = 'first_message_sent';
   static const String consentDecision = 'consent_decision';
 
