@@ -52,9 +52,19 @@ jobs:
       # Activate the staging flavor (bundle id, name, icon, signing) by dropping
       # the staging override next to AppIdentity.xcconfig. Production builds
       # never do this, so they keep the production identity and signing.
+      #
+      # GOOGLE_IOS_CLIENT_ID is a public id, not a secret. Google returns to the
+      # app through that id reversed, so it is worked out here from the one
+      # value. While the variable is not set, the app hides the Google button.
       - name: Activate staging flavor
+        env:
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID_STAGING }}
         run: |
           cp ios/Flutter/FlavorOverride.staging.xcconfig ios/Flutter/FlavorOverride.xcconfig
+          if [ -n "$GOOGLE_IOS_CLIENT_ID" ]; then
+            printf '\nGOOGLE_URL_SCHEME = com.googleusercontent.apps.%s\n' \
+              "${GOOGLE_IOS_CLIENT_ID%.apps.googleusercontent.com}" >> ios/Flutter/FlavorOverride.xcconfig
+          fi
           echo "Active flavor override:"; cat ios/Flutter/FlavorOverride.xcconfig
 
       - name: Use production APNs environment for the staging build
@@ -117,6 +127,9 @@ jobs:
           # Secret per-env salt so the hashed distinct_id can't be brute-forced
           # back to a sequential user id. Without it the app emits no distinct_id.
           ANALYTICS_HASH_SALT: ${{ secrets.ANALYTICS_HASH_SALT_STAGING }}
+          # Google sign-in ids: public values, so repository variables.
+          GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID_STAGING }}
+          GOOGLE_IOS_CLIENT_ID: ${{ vars.GOOGLE_IOS_CLIENT_ID_STAGING }}
           # Staging realtime: the staging Reverb on the VPS (ws-staging.reacti.io),
           # private channels authorized against the STAGING backend — otherwise
           # the app falls back to the production websocket/auth and no
@@ -140,6 +153,9 @@ jobs:
             --dart-define=flag.native_http=true             --dart-define=flag.one_time_media=true \
             --dart-define=flag.watch_together=true \
             --dart-define=flag.face_framing=true \
+            --dart-define=flag.social_signin=true \
+            --dart-define=GOOGLE_SERVER_CLIENT_ID=$GOOGLE_SERVER_CLIENT_ID \
+            --dart-define=GOOGLE_IOS_CLIENT_ID=$GOOGLE_IOS_CLIENT_ID \
             --export-options-plist=ios/ExportOptions-staging.plist
 
       # Place the App Store Connect API key where xcrun altool looks for it.

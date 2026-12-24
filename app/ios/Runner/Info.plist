@@ -90,6 +90,19 @@
 		<string>UIInterfaceOrientationPortrait</string>
 		<string>UIInterfaceOrientationPortraitUpsideDown</string>
 	</array>
+	<!-- Google returns to the app through this link type after its sign-in page.
+	     The value is set per app in ios/Flutter/AppIdentity.xcconfig. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>$(GOOGLE_URL_SCHEME)</string>
+			</array>
+		</dict>
+	</array>
 	<!-- Lets canLaunchUrl detect WhatsApp for a per-contact invite (Feature 5). -->
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
