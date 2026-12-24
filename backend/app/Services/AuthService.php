@@ -374,8 +374,9 @@ class AuthService
         $changes = ["{$provider}_id" => $identity['id'], "is_{$provider}_signin" => true];
         if (! $user->otp_verified_at) {
             // Nobody proved this email before, so the password may belong to
-            // somebody else. The person who just proved it starts without one.
-            $changes += ['password' => null, 'otp_verified_at' => now()];
+            // somebody else. The person who just proved it starts without one,
+            // and sessions opened before now end.
+            $changes += ['password' => null, 'password_changed_at' => now(), 'otp_verified_at' => now()];
         }
         $user->update($changes);
 

@@ -12,6 +12,7 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use Tests\Support\SignsSocialTokens;
 use Tests\TestCase;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 /**
  * POST /api/social-login: sign in with Google or Apple.
@@ -76,6 +77,25 @@ class SocialLoginTest extends TestCase
         $user->refresh();
         $this->assertNull($user->password);
         $this->assertNotNull($user->otp_verified_at);
+    }
+
+    /** A phone that got into the account before its email was proved is signed out; the owner's phone is not. */
+    #[Test]
+    public function linking_an_unconfirmed_account_ends_its_older_sessions(): void
+    {
+        $user = User::factory()->create(['email' => 'dana@gmail.com', 'otp_verified_at' => null]);
+        $this->travel(-5)->minutes();
+        $oldPhone = JWTAuth::fromUser($user);
+        $this->travelBack();
+
+        $ownersPhone = $this->socialLogin($this->googleToken())->assertOk()->json('data.token');
+
+        foreach ([[$oldPhone, 401], [$ownersPhone, 200]] as [$token, $status]) {
+            // Each call is a new request: tests would otherwise reuse the last token.
+            $this->app['auth']->forgetGuards();
+            $this->app['tymon.jwt']->unsetToken();
+            $this->getJson('/api/profile', ['Authorization' => "Bearer {$token}"])->assertStatus($status);
+        }
     }
 
     /** An account made with Google has no password, and guessing one is refused, not a crash. */
