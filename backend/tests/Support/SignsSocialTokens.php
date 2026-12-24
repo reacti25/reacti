@@ -76,7 +76,11 @@ trait SignsSocialTokens
     protected function newAppleKey(): string
     {
         return $this->withOpensslConfig(function (array $config): string {
-            $key = openssl_pkey_new($config + ['curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC]);
+            $key = openssl_pkey_new($config + [
+                'curve_name' => 'prime256v1', 'private_key_type' => OPENSSL_KEYTYPE_EC,
+                // Not used for this kind of key, but PHP 8.3 refuses to make one without it.
+                'private_key_bits' => 2048,
+            ]);
             openssl_pkey_export($key, $pem, null, $config);
 
             return base64_encode($pem);
