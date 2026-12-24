@@ -18,6 +18,7 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../helpers/signup_device_id.dart';
 import '../../../../networks/api_access.dart';
 
 /// Account-registration screen of the auth flow.
@@ -365,7 +366,7 @@ class _SignupScreenState extends State<SignupScreen> {
   ///
   /// Shared by the "Sign Up" button and the keyboard's done key on the
   /// password field, so both paths behave the same.
-  void _submit(AuthProvider provider) {
+  Future<void> _submit(AuthProvider provider) async {
     if (!_formKey.currentState!.validate()) return;
     if (!provider.isAccept) {
       ToastUtil.showErrorMessage(
@@ -375,6 +376,9 @@ class _SignupScreenState extends State<SignupScreen> {
     }
 
     final email = _emailController.text.trim();
+    // Null when the phone gives no id; the server then skips the per-phone
+    // account limit for this sign-up.
+    final deviceId = await signupDeviceId();
     signupRx
         .signup(
           fName: _fNameController.text.trim(),
@@ -384,6 +388,7 @@ class _SignupScreenState extends State<SignupScreen> {
           // requires a picked date.
           dateOfBirth: _formatDob(_dob!),
           password: _passController.text.trim(),
+          deviceId: deviceId,
         )
         .waitingForSuccess()
         .then((success) {
