@@ -99,6 +99,8 @@ Route::group(['middleware' => 'auth:api'], function () {
     Route::get('/profile', [UserProfileController::class, 'profile']); // working
     Route::post('/update-profile', [UserProfileController::class, 'updateProfile']); // working
     Route::post('/update-username', [UserProfileController::class, 'updateUsername']); // working
+    // Asked on every pause in typing, so its own generous limit.
+    Route::get('/username-available', [UserProfileController::class, 'usernameAvailable'])->middleware('throttle:60,1');
     Route::post('/update-password', [UserProfileController::class, 'updatePassword']); // working
     Route::put('/read-receipts', [UserProfileController::class, 'updateReadReceipts']);
 

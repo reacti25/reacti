@@ -18,14 +18,17 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/svg.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../analytics/analytics_locator.dart';
+import '../../../../analytics/events.dart';
+import '../../../../helpers/signup_device_id.dart';
 import '../../../../networks/api_access.dart';
 
 /// Account-registration screen of the auth flow.
 ///
-/// Renders a form collecting first/last name, email, phone and password, plus
-/// a terms-and-conditions checkbox. On a valid submission it calls [signupRx]
-/// and, on success, routes to the signup OTP-verification screen, passing the
-/// entered email as an argument.
+/// Renders a short form collecting first/last name, email, date of birth and
+/// one password, plus a terms-and-conditions checkbox. On a valid submission
+/// it calls [signupRx] and, on success, routes to the signup OTP-verification
+/// screen, passing the entered email as an argument.
 class SignupScreen extends StatefulWidget {
   /// Creates the signup screen.
   const SignupScreen({super.key});
@@ -45,14 +48,8 @@ class _SignupScreenState extends State<SignupScreen> {
   /// Controller for the email input field.
   final _emailController = TextEditingController();
 
-  /// Controller for the phone-number input field.
-  final _phoneController = TextEditingController();
-
   /// Controller for the password input field.
   final _passController = TextEditingController();
-
-  /// Controller for the confirm-password input field.
-  final _confPassController = TextEditingController();
 
   /// Controller backing the read-only date-of-birth field's displayed text.
   final _dobController = TextEditingController();
@@ -63,6 +60,11 @@ class _SignupScreenState extends State<SignupScreen> {
   /// real [DateTime] rather than something re-parsed out of display text.
   DateTime? _dob;
 
+  /// The first rule that failed in the current validation pass, for the
+  /// `signup_form_blocked` event. Fields validate top to bottom, so this is
+  /// the topmost problem the user sees.
+  String? _blockedBy;
+
   /// Key used to validate the signup [Form].
   final _formKey = GlobalKey<FormState>();
 
@@ -72,9 +74,7 @@ class _SignupScreenState extends State<SignupScreen> {
     _fNameController.dispose();
     _lNameController.dispose();
     _emailController.dispose();
-    _phoneController.dispose();
     _passController.dispose();
-    _confPassController.dispose();
     _dobController.dispose();
     super.dispose();
   }
@@ -203,18 +203,6 @@ class _SignupScreenState extends State<SignupScreen> {
                   Align(
                     alignment: AlignmentDirectional.centerStart,
                     child: Text(
-                      "Phone",
-                      style: TextFontStyle.headline16w400CFFFFFFPoppins
-                          .copyWith(color: context.reacti.textPrimary),
-                    ),
-                  ),
-                  UIHelper.verticalSpace(8.h),
-                  _phoneSection(),
-                  UIHelper.verticalSpace(16.h),
-
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
                       "Date of Birth",
                       style: TextFontStyle.headline16w400CFFFFFFPoppins
                           .copyWith(color: context.reacti.textPrimary),
@@ -234,57 +222,12 @@ class _SignupScreenState extends State<SignupScreen> {
                   ),
                   UIHelper.verticalSpace(8.h),
                   _passwordWidget(provider),
-
-                  UIHelper.verticalSpace(16.h),
-
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Text(
-                      "Confirm Password",
-                      style: TextFontStyle.headline16w400CFFFFFFPoppins
-                          .copyWith(color: context.reacti.textPrimary),
-                    ),
-                  ),
-                  UIHelper.verticalSpace(8.h),
-                  _confPassWidget(provider),
-
                   UIHelper.verticalSpace(16.h),
                   _termsAndPrivacyAcceptSection(provider),
                   UIHelper.verticalSpace(25.h),
 
                   CustomButton(
-                    onTap: () {
-                      if (_formKey.currentState!.validate()) {
-                        if (!provider.isAccept) {
-                          ToastUtil.showErrorMessage(
-                            "You must accept the terms and conditions to proceed.",
-                          );
-                          return;
-                        }
-
-                        signupRx
-                            .signup(
-                              fName: _fNameController.text.trim(),
-                              lName: _lNameController.text.trim(),
-                              email: _emailController.text.trim(),
-                              phone: _phoneController.text.trim(),
-                              // Non-null: the field's validator has already
-                              // passed, which requires a picked date.
-                              dateOfBirth: _formatDob(_dob!),
-                              password: _passController.text.trim(),
-                              confPassword: _confPassController.text.trim(),
-                            )
-                            .waitingForSuccess()
-                            .then((success) {
-                              if (success) {
-                                NavigationService.navigateToWithArgs(
-                                  Routes.signupVerifyOtpRoute,
-                                  {'email': _emailController.text.trim()},
-                                );
-                              }
-                            });
-                      }
-                    },
+                    onTap: () => _submit(provider),
                     btnName: "Sign Up",
                   ),
                   UIHelper.verticalSpace(16.h),
@@ -311,7 +254,7 @@ class _SignupScreenState extends State<SignupScreen> {
       inputType: TextInputType.name,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "First name required";
+          return _fail('first_name_missing', "First name required");
         }
 
         return null;
@@ -331,7 +274,10 @@ class _SignupScreenState extends State<SignupScreen> {
       validator: (value) {
         final v = value?.trim() ?? '';
         if (v.isNotEmpty && v.length < 2) {
-          return "At least 2 letters, or leave it empty";
+          return _fail(
+            'last_name_short',
+            "At least 2 letters, or leave it empty",
+          );
         }
         return null;
       },
@@ -348,24 +294,13 @@ class _SignupScreenState extends State<SignupScreen> {
       inputType: TextInputType.emailAddress,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Email Required";
+          return _fail('email_missing', "Email Required");
         }
         if (!emailRegex.hasMatch(value)) {
-          return "Please enter a valid email address";
+          return _fail('email_invalid', "Please enter a valid email address");
         }
         return null;
       },
-    );
-  }
-
-  /// Builds the phone-number field (no validation; phone is optional).
-  Widget _phoneSection() {
-    return CustomFormField(
-      hintText: "Phone Number",
-      autofillHints: const [AutofillHints.telephoneNumber],
-      controller: _phoneController,
-      textInputAction: TextInputAction.next,
-      inputType: TextInputType.phone,
     );
   }
 
@@ -394,10 +329,13 @@ class _SignupScreenState extends State<SignupScreen> {
           ),
           validator: (value) {
             if (_dob == null) {
-              return "Date of birth required";
+              return _fail('dob_missing', "Date of birth required");
             }
             if (!isOldEnoughToSignUp(_dob!)) {
-              return "You must be at least $kMinSignupAge to use Reacti";
+              return _fail(
+                'under_age',
+                "You must be at least $kMinSignupAge to use Reacti",
+              );
             }
             return null;
           },
@@ -409,21 +347,23 @@ class _SignupScreenState extends State<SignupScreen> {
   /// Builds the password field.
   ///
   /// [provider] supplies the obscure-text toggle state. Validates that the
-  /// password is non-empty and at least 8 characters.
+  /// password is non-empty and at least 8 characters. It is the last field,
+  /// so the keyboard's done key submits the form.
   Widget _passwordWidget(AuthProvider provider) {
     return CustomFormField(
       hintText: "New password",
       autofillHints: const [AutofillHints.newPassword],
       controller: _passController,
-      textInputAction: TextInputAction.next,
+      textInputAction: TextInputAction.done,
+      onFieldSubmitted: (_) => _submit(provider),
       isPass: true,
       isObsecure: provider.isResetNewPassVisible,
       validator: (value) {
         if (value == null || value.isEmpty) {
-          return "Enter a password";
+          return _fail('password_missing', "Enter a password");
         }
         if (value.length < 8) {
-          return "Minimum password length is 8";
+          return _fail('password_short', "Minimum password length is 8");
         }
         return null;
       },
@@ -434,64 +374,61 @@ class _SignupScreenState extends State<SignupScreen> {
     );
   }
 
-  /// Builds the confirm-password field.
-  ///
-  /// [provider] supplies the obscure-text toggle state. Validates that the
-  /// value is non-empty and matches the password field; submitting it triggers
-  /// the same signup call as the Sign Up button.
-  Widget _confPassWidget(AuthProvider provider) {
-    return CustomFormField(
-      hintText: "Confirm new password",
-      autofillHints: const [AutofillHints.newPassword],
-      controller: _confPassController,
-      textInputAction: TextInputAction.done,
-      isPass: true,
-      isObsecure: provider.isResetConfNewPassVisible,
-      validator: (value) {
-        if (value == null || value.isEmpty) {
-          return "Write your new password";
-        }
-        if (value != _passController.text) {
-          return "Password and confirm password should be same.";
-        }
-        return null;
-      },
-      suffixIcon: PasswordVisibilityToggle(
-        hidden: provider.isResetConfNewPassVisible,
-        onTap: provider.toggleResetConfNewPass,
-      ),
-      onFieldSubmitted: (value) {
-        if (_formKey.currentState!.validate()) {
-          if (!provider.isAccept) {
-            ToastUtil.showErrorMessage(
-              "You must accept the terms and conditions to proceed.",
-            );
-            return;
-          }
+  /// Returns [message] for a field validator and remembers [rule] as the
+  /// reason the form was stopped, unless an earlier field already failed.
+  String _fail(String rule, String message) {
+    _blockedBy ??= rule;
+    return message;
+  }
 
-          signupRx
-              .signup(
-                fName: _fNameController.text.trim(),
-                lName: _lNameController.text.trim(),
-                email: _emailController.text.trim(),
-                phone: _phoneController.text.trim(),
-                // Non-null: validate() above requires a picked date.
-                dateOfBirth: _formatDob(_dob!),
-                password: _passController.text.trim(),
-                confPassword: _confPassController.text.trim(),
-              )
-              .waitingForSuccess()
-              .then((success) {
-                if (success) {
-                  NavigationService.navigateToWithArgs(
-                    Routes.signupVerifyOtpRoute,
-                    {'email': _emailController.text.trim()},
-                  );
-                }
-              });
-        }
-      },
-    );
+  /// Records that the form was not sent because of [rule]. Only the rule's
+  /// name goes out, never what the person typed.
+  void _trackBlocked(String? rule) {
+    analytics.track(Events.signupFormBlocked, {Props.reason: rule});
+  }
+
+  /// Sends the form to the server when it is valid and the terms are
+  /// accepted, then opens the email-code screen.
+  ///
+  /// Shared by the "Sign Up" button and the keyboard's done key on the
+  /// password field, so both paths behave the same.
+  Future<void> _submit(AuthProvider provider) async {
+    _blockedBy = null;
+    if (!_formKey.currentState!.validate()) {
+      _trackBlocked(_blockedBy);
+      return;
+    }
+    if (!provider.isAccept) {
+      _trackBlocked('terms');
+      ToastUtil.showErrorMessage(
+        "You must accept the terms and conditions to proceed.",
+      );
+      return;
+    }
+
+    final email = _emailController.text.trim();
+    // Null when the phone gives no id; the server then skips the per-phone
+    // account limit for this sign-up.
+    final deviceId = await signupDeviceId();
+    signupRx
+        .signup(
+          fName: _fNameController.text.trim(),
+          lName: _lNameController.text.trim(),
+          email: email,
+          // Non-null: the field's validator has already passed, which
+          // requires a picked date.
+          dateOfBirth: _formatDob(_dob!),
+          password: _passController.text.trim(),
+          deviceId: deviceId,
+        )
+        .waitingForSuccess()
+        .then((success) {
+          if (success) {
+            NavigationService.navigateToWithArgs(Routes.signupVerifyOtpRoute, {
+              'email': email,
+            });
+          }
+        });
   }
 
   /// Builds the terms-and-conditions checkbox row.
@@ -523,27 +460,31 @@ class _SignupScreenState extends State<SignupScreen> {
               },
             ),
           ),
-          RichText(
-            text: TextSpan(
-              children: [
-                TextSpan(
-                  text: "I agree with ",
-                  style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: context.reacti.textSecondary,
+          // Flexible lets the line wrap instead of overflowing when the text
+          // is wider than the row (a narrow screen, a wide font).
+          Flexible(
+            child: RichText(
+              text: TextSpan(
+                children: [
+                  TextSpan(
+                    text: "I agree with ",
+                    style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
+                      color: context.reacti.textSecondary,
+                    ),
                   ),
-                ),
-                TextSpan(
-                  text: "Terms & Conditions",
-                  style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
-                    color: context.reacti.brandAccent,
+                  TextSpan(
+                    text: "Terms & Conditions",
+                    style: TextFontStyle.headline12w400CFFFFFFPoppins.copyWith(
+                      color: context.reacti.brandAccent,
+                    ),
+                    recognizer:
+                        TapGestureRecognizer()
+                          ..onTap = () {
+                            NavigationService.navigateTo(Routes.termsRoute);
+                          },
                   ),
-                  recognizer:
-                      TapGestureRecognizer()
-                        ..onTap = () {
-                          NavigationService.navigateTo(Routes.termsRoute);
-                        },
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ],

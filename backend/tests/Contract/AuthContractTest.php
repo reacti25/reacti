@@ -4,6 +4,7 @@ namespace Tests\Contract;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\Test;
@@ -88,5 +89,45 @@ class AuthContractTest extends ContractTestCase
 
         $response->assertOk();
         $this->assertMatchesContract($response->json(), 'user-profile');
+    }
+
+    /**
+     * POST /api/email-verify matches the email-verify contract: the app reads
+     * the token and `can_pick_username`, which opens its "Your @name" screen.
+     */
+    #[Test]
+    public function email_verify_matches_contract(): void
+    {
+        Cache::put('register_otp_verify@reacti.test', 1234, 300);
+        Cache::put('register_data_verify@reacti.test', [
+            'first_name' => 'Contract',
+            'last_name' => 'Tester',
+            'email' => 'verify@reacti.test',
+            'phone' => null,
+            'username' => '@contract_tester',
+            'password' => bcrypt('password123'),
+            'date_of_birth' => '1990-01-01',
+            'otp' => 1234, 'otp_expires_at' => now()->addMinutes(5), 'attempts' => 0,
+        ], 300);
+
+        $response = $this->postJson('/api/email-verify', ['email' => 'verify@reacti.test', 'otp' => 1234]);
+
+        $response->assertOk();
+        $this->assertMatchesContract($response->json(), 'email-verify');
+    }
+
+    /** GET /api/username-available matches the username-available contract, free and taken. */
+    #[Test]
+    public function username_available_matches_contract(): void
+    {
+        User::factory()->create(['username' => '@taken_name']);
+        $caller = User::factory()->create();
+
+        foreach (['free_name', 'taken_name'] as $name) {
+            $response = $this->actingAs($caller, 'api')->getJson('/api/username-available?username='.$name);
+
+            $response->assertOk();
+            $this->assertMatchesContract($response->json(), 'username-available');
+        }
     }
 }

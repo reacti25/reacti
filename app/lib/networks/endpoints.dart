@@ -272,6 +272,10 @@ final class EndPoints {
   /// Path for changing my @name.
   static String updateUsername() => "/update-username";
 
+  /// Says whether an @name is free and allowed (`?username=`), for the
+  /// live check while the user types.
+  static String usernameAvailable() => "/username-available";
+
   /// Path for the Notifications page switches.
   static String notificationSettings() => "/notification-settings";
 

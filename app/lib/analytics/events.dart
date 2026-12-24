@@ -101,6 +101,14 @@ final class Events {
   /// A new account was created (OTP verified). The activation funnel's first
   /// step and the anchor for the north-star "first reaction within 24h" cohort.
   static const String signupCompleted = 'signup_completed';
+
+  /// The new user left the "Your @name" screen. `changed` says whether they
+  /// typed their own name or kept the suggested one.
+  static const String signupUsernamePicked = 'signup_username_picked';
+
+  /// The sign-up form refused to send. `reason` names the rule that stopped
+  /// it (never the typed value), so we can see where people give up.
+  static const String signupFormBlocked = 'signup_form_blocked';
   static const String firstMessageSent = 'first_message_sent';
   static const String consentDecision = 'consent_decision';
 
@@ -224,6 +232,8 @@ final class Events {
     registerStarted,
     otpVerified,
     signupCompleted,
+    signupUsernamePicked,
+    signupFormBlocked,
     firstMessageSent,
     consentDecision,
     groupCreated,
@@ -321,7 +331,10 @@ final class Props {
 
   /// Why a reaction send was skipped: `missing_user_id` | `missing_group_id` |
   /// `null_message_id` | `in_call` | `no_camera_access` (the last two keep the
-  /// media sealed).
+  /// media sealed). On `signup_form_blocked`: the rule that stopped the form,
+  /// `first_name_missing` | `last_name_short` | `email_missing` |
+  /// `email_invalid` | `dob_missing` | `under_age` | `password_missing` |
+  /// `password_short` | `terms`.
   static const String reason = 'reason';
   static const String elapsedMs = 'elapsed_ms';
   static const String method = 'method';
@@ -454,6 +467,10 @@ final class Props {
 
   /// Whether a switch was turned on (true) or off (false).
   static const String enabled = 'enabled';
+
+  /// Whether the new user typed their own @name (true) or kept the suggested
+  /// one (false).
+  static const String changed = 'changed';
 
   /// The seven global property keys, always allowed on every event.
   static const Set<String> globals = {
@@ -606,6 +623,8 @@ const Map<String, Set<String>> eventAllowlist = {
   Events.registerStarted: {Props.method, Props.msSinceFirstLaunch},
   Events.otpVerified: {Props.result, Props.msSinceFirstLaunch},
   Events.signupCompleted: {Props.msSinceFirstLaunch},
+  Events.signupUsernamePicked: {Props.changed},
+  Events.signupFormBlocked: {Props.reason},
   Events.firstMessageSent: {
     Props.scope,
     Props.messageType,

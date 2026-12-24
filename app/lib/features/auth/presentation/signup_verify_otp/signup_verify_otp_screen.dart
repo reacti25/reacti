@@ -18,13 +18,15 @@ import '../../../../helpers/navigation_service.dart';
 import '../../../../helpers/ui_helpers.dart';
 import '../../../../networks/api_access.dart';
 import '../../data/resend_signup_code_api.dart';
+import '../../logic/signup_username.dart';
 
 /// OTP-confirmation step that completes account registration.
 ///
 /// Renders a 4-digit input for the code emailed after signup. Typing the
 /// fourth digit, or tapping "Continue", calls [verifySignupOtpRx] and, on
-/// success, replaces the stack with the main navigation screen. A new code
-/// can be asked for once [resendWait] has passed.
+/// success, opens the "Your @name" screen (or, on a server without the free
+/// first pick, replaces the stack with the main navigation screen). A new
+/// code can be asked for once [resendWait] has passed.
 class SignupVerifyOtpScreen extends StatefulWidget {
   /// Email of the account being verified; the OTP was sent to this address.
   final String email;
@@ -115,11 +117,22 @@ class _SignupVerifyOtpScreenState extends State<SignupVerifyOtpScreen> {
             // Mark this as a fresh sign-up so the first entry to
             // the app offers the one-time appearance picker.
             appData.write(kKeyJustSignedUp, true);
-            NavigationService.navigateToReplacementUntil(
-              Routes.navigationScreen,
-            );
+            _leave();
           }
         });
+  }
+
+  /// Moves on after a good code: to the "Your @name" screen when the server
+  /// offers the free first pick, else straight into the app (older server).
+  void _leave() {
+    final name = usernameToOffer(verifySignupOtpRx.dataFetcher.valueOrNull);
+    if (name == null) {
+      NavigationService.navigateToReplacementUntil(Routes.navigationScreen);
+      return;
+    }
+    NavigationService.navigateToWithArgs(Routes.signupUsernameRoute, {
+      'suggested': name,
+    });
   }
 
   /// Builds the OTP form and the "Continue" submit button.

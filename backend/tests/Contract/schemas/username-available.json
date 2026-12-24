@@ -1,0 +1,9 @@
+{
+    "success": "boolean",
+    "message": "string",
+    "code": "integer",
+    "data": {
+        "available": "boolean",
+        "reason": "string|null"
+    }
+}

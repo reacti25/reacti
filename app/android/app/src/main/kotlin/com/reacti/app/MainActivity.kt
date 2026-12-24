@@ -31,6 +31,18 @@ class MainActivity : FlutterFragmentActivity() {
                     result.notImplemented()
                 }
             }
+        // The sign-up account limit counts accounts per phone
+        // (lib/helpers/signup_device_id.dart). ANDROID_ID is per phone and per
+        // app signing key; the build id the app already keeps is shared by a
+        // whole phone model. A cheap read, no permission needed.
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "reacti/device")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "androidId") {
+                    result.success(Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID))
+                } else {
+                    result.notImplemented()
+                }
+            }
         // A call holds the mic, so sealed media must not open during one
         // (lib/helpers/call_status.dart). IN_CALL = phone call,
         // IN_COMMUNICATION = WhatsApp and other VoIP calls. No permission needed.

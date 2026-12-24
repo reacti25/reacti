@@ -5,6 +5,10 @@ import 'dart:developer';
 import 'package:flutter/services.dart';
 
 import 'package:reacti_app/features/friends/model/get_request_response.dart';
+import 'package:reacti_app/features/friends/presentation/widget/add_your_number_prompt.dart';
+import 'package:reacti_app/features/profile/model/profile_response.dart';
+import 'package:reacti_app/helpers/all_routes.dart';
+import 'package:reacti_app/helpers/navigation_service.dart';
 import 'package:reacti_app/analytics/analytics_locator.dart';
 import 'package:reacti_app/analytics/events.dart';
 import 'package:reacti_app/analytics/permission_analytics.dart';
@@ -924,6 +928,23 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// The "add your number" line, shown only while the profile has no number.
+  ///
+  /// Listens to the profile so the line goes away as soon as Edit Profile
+  /// saves a number and reloads it.
+  Widget _buildPhonePrompt() {
+    return StreamBuilder(
+      stream: getProfileRx.getProfileStream,
+      builder: (context, _) {
+        final ProfileResponse? profile = getProfileRx.dataFetcher.valueOrNull;
+        if (!shouldAskForPhone(profile)) return const SizedBox.shrink();
+        return AddYourNumberPrompt(
+          onTap: () => NavigationService.navigateTo(Routes.editProfileRoute),
+        );
+      },
+    );
+  }
+
   /// Renders the screen, switching between the loading spinner, the
   /// permission-denied prompt, the empty-state view, and the paginated
   /// contact list depending on the current state.
@@ -1005,6 +1026,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
     return Column(
       children: [
         _buildInviteFriendsButton(),
+        _buildPhonePrompt(),
         // The other direction: having shared, you can stop. iOS permission is
         // Apple's to grant and an app cannot revoke its own, so this makes
         // Reacti forget the phonebook and says exactly that — no pretending a

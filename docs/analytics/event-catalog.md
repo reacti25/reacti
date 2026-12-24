@@ -183,6 +183,8 @@ media actually being on screen (the headline authenticity number).
 | `registerStarted` | `register_started` | `method`, `ms_since_first_launch` — the signup form was accepted and an OTP sent |
 | `otpVerified` | `otp_verified` | `result`, `ms_since_first_launch` — the email round trip completed |
 | `signupCompleted` | `signup_completed` | `ms_since_first_launch` — new account created |
+| `signupUsernamePicked` | `signup_username_picked` | `changed` (bool): the new user left the "Your @name" screen; true when they typed their own name |
+| `signupFormBlocked` | `signup_form_blocked` | `reason`: the sign-up form refused to send; the name of the rule that stopped it (`first_name_missing`, `last_name_short`, `email_missing`, `email_invalid`, `dob_missing`, `under_age`, `password_missing`, `password_short`, `terms`), never the typed value |
 | `firstMessageSent` | `first_message_sent` | `scope`, `message_type`, `ms_since_first_launch` — the activation moment; successful sends only |
 | `firstReactionReceived` | `first_reaction_received` | `ms_since_first_launch` — **the aha**: the loop closed and a face came back |
 | `consentDecision` | `consent_decision` | `decision` (`granted`\|`declined`) — DG1 recording-consent choice (metadata only) |

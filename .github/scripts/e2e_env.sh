@@ -26,6 +26,10 @@ export STAGING_SEED_PASSWORD=e2e-password-only-in-ci
 # after the Xcode build) a login once spent PHP's whole 30s time limit inside
 # the password check and answered 500, failing the shard's first journey.
 export BCRYPT_ROUNDS=4
+# The sign-up limit per phone is off here: the journeys create many accounts
+# from one simulator, which is exactly what the limit stops. The limit itself
+# is covered by backend/tests/Feature/Auth/SignupDeviceLimitTest.php.
+export REACTI_SIGNUP_LIMIT_PER_DEVICE=0
 
 # How the app under test finds this server (the runners pass them to `flutter test`).
 E2E_DEFINES=(
