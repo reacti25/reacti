@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-25T08:37:45Z",
+  "generatedAt": "2026-12-25T09:07:29Z",
   "runs": [
     {
-      "id": 51756531579,
+      "id": 51760305073,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "230c8bd34a2a771f13af708b48b91567ef637e4e",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-25T08:37:33Z",
-      "updatedAt": "2026-12-25T08:37:41Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51756531579",
+      "createdAt": "2026-12-25T09:07:16Z",
+      "updatedAt": "2026-12-25T09:07:24Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51760305073",
       "durationSec": 8
+    },
+    {
+      "id": 51756560796,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "9ea844f0618b366c358cd406e6354a68f6c62893",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-25T08:37:48Z",
+      "updatedAt": "2026-12-25T08:38:25Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51756560796",
+      "durationSec": 37
+    },
+    {
+      "id": 51756531579,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "230c8bd34a2a771f13af708b48b91567ef637e4e",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-25T08:37:33Z",
+      "updatedAt": "2026-12-25T08:37:49Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51756531579",
+      "durationSec": 16
     },
     {
       "id": 51753383190,
@@ -44,14 +70,14 @@
       "id": 51753132000,
       "name": "Flutter CI",
       "status": "completed",
-      "conclusion": "failure",
+      "conclusion": "success",
       "headBranch": "feat/social-signin",
       "headSha": "49dcb4404c15283ddf019261d0a19ce7dc5b37a9",
       "displayTitle": "feat(auth): sign in with Google or Apple",
       "createdAt": "2026-12-25T08:11:30Z",
-      "updatedAt": "2026-12-25T08:37:31Z",
+      "updatedAt": "2026-12-25T09:07:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51753132000",
-      "durationSec": 1561
+      "durationSec": 3344
     },
     {
       "id": 51753131941,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-24T18:45:46Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51646539501",
       "durationSec": 14
-    },
-    {
-      "id": 51632129773,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "1e77fdeebc4cc042c4abb093b22303a696bbc154",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-24T17:13:16Z",
-      "updatedAt": "2026-12-24T17:13:18Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51632129773",
-      "durationSec": 2
-    },
-    {
-      "id": 51623849650,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "1e77fdeebc4cc042c4abb093b22303a696bbc154",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-24T16:22:08Z",
-      "updatedAt": "2026-12-24T16:23:48Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51623849650",
-      "durationSec": 100
     }
   ]
 }
