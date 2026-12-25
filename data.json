@@ -1,31 +1,57 @@
 {
-  "generatedAt": "2026-12-25T08:13:22Z",
+  "generatedAt": "2026-12-25T08:37:45Z",
   "runs": [
     {
-      "id": 51753346894,
+      "id": 51756531579,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "230c8bd34a2a771f13af708b48b91567ef637e4e",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-25T08:13:08Z",
-      "updatedAt": "2026-12-25T08:13:16Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51753346894",
+      "createdAt": "2026-12-25T08:37:33Z",
+      "updatedAt": "2026-12-25T08:37:41Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51756531579",
       "durationSec": 8
+    },
+    {
+      "id": 51753383190,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "fbd76de1ea2ad584e63c9cc269d2d8ffc0cde199",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-25T08:13:25Z",
+      "updatedAt": "2026-12-25T08:14:02Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51753383190",
+      "durationSec": 37
+    },
+    {
+      "id": 51753346894,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "230c8bd34a2a771f13af708b48b91567ef637e4e",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-25T08:13:08Z",
+      "updatedAt": "2026-12-25T08:13:27Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/51753346894",
+      "durationSec": 19
     },
     {
       "id": 51753132000,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "feat/social-signin",
       "headSha": "49dcb4404c15283ddf019261d0a19ce7dc5b37a9",
       "displayTitle": "feat(auth): sign in with Google or Apple",
       "createdAt": "2026-12-25T08:11:30Z",
-      "updatedAt": "2026-12-25T08:11:30Z",
+      "updatedAt": "2026-12-25T08:37:31Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51753132000",
-      "durationSec": 0
+      "durationSec": 1561
     },
     {
       "id": 51753131941,
@@ -82,15 +108,15 @@
     {
       "id": 51753131885,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "feat/social-signin",
       "headSha": "49dcb4404c15283ddf019261d0a19ce7dc5b37a9",
       "displayTitle": "feat(auth): sign in with Google or Apple",
       "createdAt": "2026-12-25T08:11:30Z",
-      "updatedAt": "2026-12-25T08:11:47Z",
+      "updatedAt": "2026-12-25T08:26:48Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51753131885",
-      "durationSec": 17
+      "durationSec": 918
     },
     {
       "id": 51742549380,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-24T16:23:48Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51623849650",
       "durationSec": 100
-    },
-    {
-      "id": 51618167843,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "1e77fdeebc4cc042c4abb093b22303a696bbc154",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-24T15:47:58Z",
-      "updatedAt": "2026-12-24T15:47:59Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51618167843",
-      "durationSec": 1
-    },
-    {
-      "id": 51614379812,
-      "name": "Testing lab retry",
-      "status": "completed",
-      "conclusion": "skipped",
-      "headBranch": "develop",
-      "headSha": "1e77fdeebc4cc042c4abb093b22303a696bbc154",
-      "displayTitle": "Testing lab retry",
-      "createdAt": "2026-12-24T15:25:25Z",
-      "updatedAt": "2026-12-24T15:25:26Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51614379812",
-      "durationSec": 1
     }
   ]
 }
