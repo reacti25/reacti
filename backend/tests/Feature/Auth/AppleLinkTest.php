@@ -83,7 +83,7 @@ class AppleLinkTest extends TestCase
         $this->appleLogin()->assertOk()->assertJsonPath('data.signup_required', true);
         Http::assertNotSent(fn (Request $request): bool => $request->url() === self::TOKEN_URL);
 
-        $this->appleLogin(['date_of_birth' => '1990-05-20', 'first_name' => 'Dana'])->assertOk();
+        $this->appleLogin(['date_of_birth' => '1990-05-20', 'first_name' => 'Dana', 'username' => 'dana'])->assertOk();
         $this->assertSame('apple-refresh', User::firstWhere('apple_id', 'apple-dana')->apple_refresh_token);
     }
 

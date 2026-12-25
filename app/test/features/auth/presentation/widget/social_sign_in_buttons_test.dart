@@ -32,11 +32,9 @@ const _proof = SocialProof(provider: SocialProvider.google, idToken: 'token');
 const _google = Key('continue-with-google');
 const _apple = Key('continue-with-apple');
 
-/// A finished sign-in; [isNew] makes it an account that was just created.
-SocialSignedIn _signedIn({required bool isNew}) => SocialSignedIn(
-  LoginResponse(
-    data: Data.fromJson({'username': '@maya', 'can_pick_username': isNew}),
-  ),
+/// A finished sign-in.
+final _signedIn = SocialSignedIn(
+  LoginResponse(data: Data.fromJson({'username': '@maya'})),
 );
 
 void main() {
@@ -100,33 +98,22 @@ void main() {
   );
 
   testWidgets('a known account goes straight to the chats', (tester) async {
-    final opened = await pumpWithRouteLog(
-      tester,
-      buttons(answer: _signedIn(isNew: false)),
-    );
+    final opened = await pumpWithRouteLog(tester, buttons(answer: _signedIn));
     await tester.tap(find.byKey(_google));
     await drain(tester);
 
     expect(opened.map((route) => route.name), [Routes.navigationScreen]);
   });
 
-  testWidgets('an account that was just made picks its @name', (tester) async {
-    final opened = await pumpWithRouteLog(
-      tester,
-      buttons(answer: _signedIn(isNew: true)),
-    );
-    await tester.tap(find.byKey(_google));
-    await drain(tester);
-
-    expect(opened.single.name, Routes.signupUsernameRoute);
-    expect(opened.single.arguments, {'suggested': 'maya'});
-  });
-
   testWidgets('a new person goes on to the birthday screen', (tester) async {
     final opened = await pumpWithRouteLog(
       tester,
       buttons(
-        answer: const SocialNeedsDetails(firstName: 'Maya', lastName: 'Levi'),
+        answer: const SocialNeedsDetails(
+          firstName: 'Maya',
+          lastName: 'Levi',
+          username: 'maya_levi',
+        ),
       ),
     );
     await tester.tap(find.byKey(_google));
@@ -137,6 +124,7 @@ void main() {
       'proof': _proof,
       'firstName': 'Maya',
       'lastName': 'Levi',
+      'username': 'maya_levi',
     });
   });
 

@@ -302,18 +302,20 @@ class AuthService
      *
      * A known account logs in. An account with the same email is linked and
      * logs in. For a new person the first call only answers that a sign-up is
-     * needed; the app asks the birthday and the name and calls again.
+     * needed, with a suggested @name; the app shows one screen (the birthday,
+     * that @name, and the name when the provider gave none) and calls again.
      *
      * @param  array  $data  Validated body: provider, id_token, and optional
      *                       authorization_code (Apple only), device_id,
-     *                       date_of_birth, first_name, last_name.
-     * @return array The {@see login()} payload plus signup_required (false) and
-     *               can_pick_username; or signup_required (true) with the
-     *               first_name and last_name the provider knows.
+     *                       date_of_birth, first_name, last_name, username.
+     * @return array The {@see login()} payload plus signup_required (false); or
+     *               signup_required (true) with the first_name and last_name
+     *               the provider knows and a free username to start from.
      *
      * @throws ApiException 401 (bad proof), 403 (account not active), 404
      *                      (provider switched off), 409 (email needs its own
-     *                      password), 422 (no email) or 429 (phone limit).
+     *                      password), 422 (no email, or an @name that is taken
+     *                      or badly formed) or 429 (phone limit).
      */
     public function socialLogin(array $data): array
     {
@@ -329,7 +331,7 @@ class AuthService
             }
             $this->appleLinks->remember($user, $data['authorization_code'] ?? null);
 
-            return $this->startSession($user) + ['signup_required' => false, 'can_pick_username' => false];
+            return $this->startSession($user) + ['signup_required' => false];
         }
 
         $this->ensureDeviceMaySignUp($data['device_id'] ?? null);
@@ -338,13 +340,18 @@ class AuthService
                 'signup_required' => true,
                 'first_name' => $identity['first_name'],
                 'last_name' => $identity['last_name'],
+                // Apple tells the name only to the phone, so the app sends it.
+                'username' => $this->usernames->suggest(
+                    $data['first_name'] ?? $identity['first_name'] ?? '',
+                    $data['last_name'] ?? $identity['last_name'],
+                ),
             ];
         }
 
         $user = $this->createSocialUser($identity, $data);
         $this->appleLinks->remember($user, $data['authorization_code'] ?? null);
 
-        return $this->startSession($user) + ['signup_required' => false, 'can_pick_username' => true];
+        return $this->startSession($user) + ['signup_required' => false];
     }
 
     /**
@@ -387,18 +394,26 @@ class AuthService
      * Create the account of a new person who came with Google or Apple.
      *
      * @param  array  $identity  From {@see SocialTokenVerifier::verify()}.
-     * @param  array  $data  Validated body with date_of_birth and first_name.
+     * @param  array  $data  Validated body with date_of_birth, first_name and username.
      * @return User The new account, without a password ("Forgot password" can set one).
+     *
+     * @throws ApiException 422 when the @name is taken or badly formed.
      */
     private function createSocialUser(array $identity, array $data): User
     {
         $provider = $data['provider'];
-        $lastName = $data['last_name'] ?? null;
+        $username = $this->usernames->normalize($data['username']);
+        // ponytail: two people sending one @name in the same instant means a
+        // 500 for the second (unique index); trying again says "taken".
+        $problem = $this->usernames->nameProblem(null, $username);
+        if ($problem !== null) {
+            throw new ApiException($problem, 422);
+        }
 
         $user = User::create([
             'first_name' => $data['first_name'],
-            'last_name' => $lastName,
-            'username' => $this->usernames->suggest($data['first_name'], $lastName),
+            'last_name' => $data['last_name'] ?? null,
+            'username' => '@'.$username,
             'email' => $identity['email'],
             'date_of_birth' => $data['date_of_birth'],
             "{$provider}_id" => $identity['id'],
@@ -407,7 +422,6 @@ class AuthService
             'status' => 'active',
             'signup_device_id' => $data['device_id'] ?? null,
         ]);
-        $this->usernames->openFirstPick($user);
 
         // An email sign-up for this address may still wait for its code;
         // confirming it now would collide with this account.

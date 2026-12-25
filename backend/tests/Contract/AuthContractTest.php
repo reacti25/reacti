@@ -50,7 +50,7 @@ class AuthContractTest extends ContractTestCase
         $ask = $this->postJson('/api/social-login', $body)->assertOk();
         $this->assertMatchesContract($ask->json(), 'social-login-signup-required');
 
-        $created = $this->postJson('/api/social-login', $body + ['date_of_birth' => '1990-01-01', 'first_name' => 'Dana'])->assertOk();
+        $created = $this->postJson('/api/social-login', $body + ['date_of_birth' => '1990-01-01', 'first_name' => 'Dana', 'username' => 'dana'])->assertOk();
         $this->assertMatchesContract($created->json(), 'social-login');
     }
 

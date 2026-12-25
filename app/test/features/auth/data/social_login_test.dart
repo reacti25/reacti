@@ -65,12 +65,11 @@ Map<String, dynamic> _ok(Map<String, dynamic> data) => {
 };
 
 /// The data of a logged-in answer.
-Map<String, dynamic> _session({bool isNew = false}) => {
+Map<String, dynamic> _session() => {
   'id': 7,
   'first_name': 'Maya',
   'token': 'session-token',
   'signup_required': false,
-  'can_pick_username': isNew,
 };
 
 /// A proof as Apple gives it the first time.
@@ -149,6 +148,38 @@ void main() {
     );
   });
 
+  test("Apple's name goes along, for the @name the server suggests", () async {
+    final server = use(_FakeServer(_ok({'signup_required': true})));
+
+    await socialLogin(_apple);
+
+    expect(
+      server.request?.data,
+      allOf(
+        containsPair('first_name', 'Maya'),
+        containsPair('last_name', 'Levi'),
+      ),
+    );
+  });
+
+  test('a one-letter name from Apple is left out', () async {
+    final server = use(_FakeServer(_ok({'signup_required': true})));
+
+    await socialLogin(
+      const SocialProof(
+        provider: SocialProvider.apple,
+        idToken: 'apple-token',
+        firstName: 'M',
+        lastName: 'L',
+      ),
+    );
+
+    expect(server.request?.data, {
+      'provider': 'apple',
+      'id_token': 'apple-token',
+    });
+  });
+
   test('a new person is asked for the rest, and is not logged in', () async {
     use(
       _FakeServer(
@@ -156,6 +187,7 @@ void main() {
           'signup_required': true,
           'first_name': 'Dana',
           'last_name': 'Cohen',
+          'username': '@dana_cohen',
         }),
       ),
     );
@@ -166,7 +198,9 @@ void main() {
       result,
       isA<SocialNeedsDetails>()
           .having((r) => r.firstName, 'firstName', 'Dana')
-          .having((r) => r.lastName, 'lastName', 'Cohen'),
+          .having((r) => r.lastName, 'lastName', 'Cohen')
+          // The @ is the field's own prefix, so it is taken off here.
+          .having((r) => r.username, 'username', 'dana_cohen'),
     );
     expect(AuthTokenStore.instance.token, isNot('session-token'));
     expect(appData.read(kKeyIsLoggedIn), isNot(true));
@@ -183,17 +217,19 @@ void main() {
       result,
       isA<SocialNeedsDetails>()
           .having((r) => r.firstName, 'firstName', 'Maya')
-          .having((r) => r.lastName, 'lastName', 'Levi'),
+          .having((r) => r.lastName, 'lastName', 'Levi')
+          .having((r) => r.username, 'username', isNull),
     );
   });
 
   test('the details open a new account', () async {
-    final server = use(_FakeServer(_ok(_session(isNew: true))));
+    final server = use(_FakeServer(_ok(_session())));
 
     final result = await socialLogin(
       _google,
       details: const SocialDetails(
         firstName: 'Maya',
+        username: 'maya',
         dateOfBirth: '2000-01-31',
       ),
     );
@@ -203,6 +239,7 @@ void main() {
       'provider': 'google',
       'id_token': 'google-token',
       'first_name': 'Maya',
+      'username': 'maya',
       'date_of_birth': '2000-01-31',
     });
     await pumpEventQueue();
@@ -244,6 +281,7 @@ void main() {
       _google,
       details: const SocialDetails(
         firstName: 'Maya',
+        username: 'maya',
         dateOfBirth: '2000-01-31',
       ),
     );

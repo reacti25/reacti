@@ -63,14 +63,15 @@ class UsernameService
     }
 
     /**
-     * What is wrong with $name (normalized) itself for $user, or null when it
-     * is well formed and free. Says nothing about how often they may change;
-     * the live "is it free?" check uses this so it never reports the limit.
+     * What is wrong with $name (normalized) itself for $user (null for someone
+     * without an account yet), or null when it is well formed and free. Says
+     * nothing about how often they may change; the live "is it free?" check
+     * uses this so it never reports the limit.
      */
-    public function nameProblem(User $user, string $name): ?string
+    public function nameProblem(?User $user, string $name): ?string
     {
         return $this->shapeProblem($name)
-            ?? ($this->takenByOther($user->id, $name) ? 'That @name is taken.' : null);
+            ?? ($this->takenByOther($user->id ?? 0, $name) ? 'That @name is taken.' : null);
     }
 
     /**

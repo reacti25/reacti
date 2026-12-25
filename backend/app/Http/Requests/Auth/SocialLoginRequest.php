@@ -7,8 +7,9 @@ use App\Http\Requests\ApiFormRequest;
 /**
  * Validates POST /api/social-login (sign in with Google or Apple).
  *
- * The first call carries only the proof. When the answer says a sign-up is
- * needed, the app calls again with the birthday and the name.
+ * The first call carries the proof (and the name, when Apple told it to the
+ * phone). When the answer says a sign-up is needed, the app calls again with
+ * the birthday, the name and the chosen @name.
  */
 class SocialLoginRequest extends ApiFormRequest
 {
@@ -34,6 +35,8 @@ class SocialLoginRequest extends ApiFormRequest
             ],
             'first_name' => ['nullable', 'required_with:date_of_birth', 'string', 'min:2', 'max:100'],
             'last_name' => ['nullable', 'string', 'min:2', 'max:100'],
+            // The writing rules and "is it free?" are UsernameService's.
+            'username' => ['nullable', 'required_with:date_of_birth', 'string', 'max:100'],
         ];
     }
 
@@ -48,6 +51,7 @@ class SocialLoginRequest extends ApiFormRequest
             'first_name.required_with' => 'First name is required.',
             'first_name.min' => 'First name must be at least 2 characters.',
             'last_name.min' => 'Last name must be at least 2 characters.',
+            'username.required_with' => 'Please choose an @name.',
             'date_of_birth.date' => 'Please provide a valid date of birth.',
             'date_of_birth.before_or_equal' => 'You must be at least '.config('reacti.min_age').' to use Reacti.',
         ];

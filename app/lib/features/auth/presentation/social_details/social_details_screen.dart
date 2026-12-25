@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
+import '../../../../analytics/analytics_locator.dart';
+import '../../../../analytics/events.dart';
 import '../../../../common_widget/custom_button.dart';
 import '../../../../common_widget/custom_form_field.dart';
 import '../../../../constants/text_font_style.dart';
@@ -8,17 +10,20 @@ import '../../../../helpers/loading_helper.dart';
 import '../../../../helpers/toast.dart';
 import '../../../../helpers/ui_helpers.dart';
 import '../../../../theme/app_theme.dart';
+import '../../../edit_profile/presentation/widget/choose_username_dialog.dart';
 import '../../data/social_login.dart';
 import '../../data/social_proof.dart';
 import '../enter_new_account.dart';
+import '../signup_username/signup_username_screen.dart';
 import '../widget/date_of_birth_field.dart';
 import '../widget/terms_row.dart';
 
-/// Asks a new Google or Apple user for what the provider does not tell us.
+/// The one screen between a new person's Google or Apple sheet and the app.
 ///
-/// A name (filled in when the provider shared it), a birthday for the minimum
-/// age, and the terms. Continuing sends the same [proof] again, this time with
-/// the details, which makes the account.
+/// A birthday for the minimum age, an @name (the server's suggestion is filled
+/// in) and the terms. The name is asked only when the provider did not share
+/// one. Continuing sends the same [proof] again, this time with the details,
+/// which makes the account.
 class SocialDetailsScreen extends StatefulWidget {
   /// Creates the screen; tests pass their own [login].
   const SocialDetailsScreen({
@@ -26,17 +31,21 @@ class SocialDetailsScreen extends StatefulWidget {
     required this.proof,
     this.firstName,
     this.lastName,
+    this.username,
     this.login = socialLogin,
   });
 
   /// What the sign-in sheet handed back.
   final SocialProof proof;
 
-  /// The first name to start with, if the provider shared one.
+  /// The first name the provider shared, if any.
   final String? firstName;
 
-  /// The last name to start with, if the provider shared one.
+  /// The last name the provider shared, if any.
   final String? lastName;
+
+  /// The free @name the server suggests, without the @, if any.
+  final String? username;
 
   /// Sends the proof and the details to the server.
   final Future<SocialLoginResult> Function(
@@ -54,6 +63,10 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _firstName = TextEditingController(text: widget.firstName);
   late final _lastName = TextEditingController(text: widget.lastName);
+  late final _username = TextEditingController(text: widget.username);
+
+  /// Whether the provider left the name out, so the form has to ask for it.
+  late final bool _askName = (widget.firstName ?? '').trim().length < 2;
 
   /// The picked birthday, or null before the first pick.
   DateTime? _dob;
@@ -65,10 +78,14 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
   void dispose() {
     _firstName.dispose();
     _lastName.dispose();
+    _username.dispose();
     super.dispose();
   }
 
-  /// Makes the account and goes on to the "Your @name" screen.
+  /// The typed @name the way the server stores it: no @, small letters.
+  String get _name => _username.text.trim().toLowerCase().replaceFirst('@', '');
+
+  /// Makes the account and enters the app.
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     if (!_accepted) {
@@ -77,6 +94,7 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
       );
       return;
     }
+    final name = _name;
     final lastName = _lastName.text.trim();
     // The loading dialog covers the button, so a second tap cannot get here.
     final SocialLoginResult result =
@@ -85,13 +103,18 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
               widget.proof,
               details: SocialDetails(
                 firstName: _firstName.text.trim(),
-                lastName: lastName.isEmpty ? null : lastName,
+                // The server refuses a one-letter last name; it is optional.
+                lastName: lastName.length < 2 ? null : lastName,
+                username: name,
                 dateOfBirth: formatDob(_dob!),
               ),
             )
             .waitingForSuccess();
     switch (result) {
       case SocialSignedIn(:final response):
+        analytics.track(Events.signupUsernamePicked, {
+          Props.changed: name != widget.username,
+        });
         enterNewAccount(response);
       case SocialLoginFailed(:final message):
         ToastUtil.showErrorMessage(message);
@@ -115,6 +138,49 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
           ? "At least 2 letters, or leave it empty"
           : null;
 
+  /// The shape rule only; whether the name is free is the server's answer.
+  String? _checkUsername(String? _) =>
+      isGoodUsername(_name) ? null : SignupUsernameScreen.shapeHint;
+
+  /// The two name fields, for a provider that shared no name.
+  List<Widget> _nameFields() => [
+    const _Label("First Name"),
+    CustomFormField(
+      key: const Key('social-first-name'),
+      hintText: "First Name",
+      autofillHints: const [AutofillHints.givenName],
+      controller: _firstName,
+      inputType: TextInputType.name,
+      validator: _checkFirstName,
+    ),
+    UIHelper.verticalSpace(16.h),
+    const _Label("Last Name (optional)"),
+    CustomFormField(
+      key: const Key('social-last-name'),
+      hintText: "Last Name",
+      autofillHints: const [AutofillHints.familyName],
+      controller: _lastName,
+      inputType: TextInputType.name,
+      validator: _checkLastName,
+    ),
+    UIHelper.verticalSpace(16.h),
+  ];
+
+  /// The @name field, with the suggestion filled in and the @ in front.
+  Widget _usernameField() => TextFormField(
+    key: const Key('social-username'),
+    controller: _username,
+    autocorrect: false,
+    enableSuggestions: false,
+    textInputAction: TextInputAction.done,
+    autovalidateMode: AutovalidateMode.onUserInteraction,
+    validator: _checkUsername,
+    decoration: const InputDecoration(
+      prefixText: '@',
+      helperText: SignupUsernameScreen.shapeHint,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -135,29 +201,12 @@ class _SocialDetailsScreenState extends State<SocialDetailsScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 UIHelper.verticalSpace(24.h),
-                const _Label("First Name"),
-                CustomFormField(
-                  key: const Key('social-first-name'),
-                  hintText: "First Name",
-                  autofillHints: const [AutofillHints.givenName],
-                  controller: _firstName,
-                  inputType: TextInputType.name,
-                  validator: _checkFirstName,
-                ),
-                UIHelper.verticalSpace(16.h),
-                const _Label("Last Name (optional)"),
-                CustomFormField(
-                  key: const Key('social-last-name'),
-                  hintText: "Last Name",
-                  autofillHints: const [AutofillHints.familyName],
-                  controller: _lastName,
-                  inputType: TextInputType.name,
-                  textInputAction: TextInputAction.done,
-                  validator: _checkLastName,
-                ),
-                UIHelper.verticalSpace(16.h),
+                if (_askName) ..._nameFields(),
                 const _Label("Date of Birth"),
                 DateOfBirthField(onPicked: (date) => _dob = date),
+                UIHelper.verticalSpace(16.h),
+                const _Label("Your @name"),
+                _usernameField(),
                 UIHelper.verticalSpace(16.h),
                 TermsRow(
                   accepted: _accepted,

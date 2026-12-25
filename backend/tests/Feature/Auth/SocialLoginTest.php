@@ -142,32 +142,77 @@ class SocialLoginTest extends TestCase
         $this->socialLogin($this->googleToken())->assertStatus(403);
     }
 
-    /** The first call of a new person creates nothing and hands back the name Google knows. */
+    /** The first call of a new person creates nothing and hands back the name Google knows, with a free @name. */
     #[Test]
     public function a_new_person_is_asked_to_finish_the_sign_up(): void
     {
         $this->socialLogin($this->googleToken())
             ->assertOk()
-            ->assertJsonPath('data', ['signup_required' => true, 'first_name' => 'Dana', 'last_name' => 'Levi']);
+            ->assertJsonPath('data', [
+                'signup_required' => true, 'first_name' => 'Dana', 'last_name' => 'Levi', 'username' => '@dana_levi',
+            ]);
 
         $this->assertDatabaseCount('users', 0);
     }
 
-    /** With a birthday and a name the account is made, and the @name may be picked once. */
+    /** Apple tells the name only to the phone, so the suggestion is built from what the app sends. */
+    #[Test]
+    public function an_apple_suggestion_uses_the_name_from_the_phone(): void
+    {
+        $this->socialLogin($this->appleToken(), ['first_name' => 'Noa', 'last_name' => 'Bar'], 'apple')
+            ->assertOk()
+            ->assertJsonPath('data.username', '@noa_bar');
+    }
+
+    /** No name from anywhere still gives an @name to start from. */
+    #[Test]
+    public function a_person_without_a_name_still_gets_a_suggestion(): void
+    {
+        $response = $this->socialLogin($this->appleToken(), [], 'apple')->assertOk();
+
+        $this->assertMatchesRegularExpression('/^@user\d{4}$/', $response->json('data.username'));
+    }
+
+    /** With a birthday, a name and the chosen @name the account is made, in one step. */
     #[Test]
     public function a_new_person_with_a_birthday_gets_an_account(): void
     {
         $response = $this->socialLogin($this->googleToken(), [
             'date_of_birth' => '1990-01-01', 'first_name' => 'Dana', 'last_name' => 'Levi', 'device_id' => 'phone-1',
+            'username' => '@Dana.L',
         ]);
 
         $response->assertOk()
-            ->assertJsonPath('data.username', '@dana_levi')
-            ->assertJsonPath('data.can_pick_username', true);
+            ->assertJsonPath('data.username', '@dana.l')
+            ->assertJsonPath('data.signup_required', false);
         $this->assertDatabaseHas('users', [
-            'email' => 'dana@gmail.com', 'google_id' => 'google-dana', 'is_google_signin' => true,
+            'username' => '@dana.l', 'email' => 'dana@gmail.com', 'google_id' => 'google-dana', 'is_google_signin' => true,
             'password' => null, 'status' => 'active', 'signup_device_id' => 'phone-1',
         ]);
+    }
+
+    /** @return array<string, array{?string, string}> A chosen @name, and what the person is told. */
+    public static function refusedNames(): array
+    {
+        return [
+            'taken, in other letters' => ['@NOA', 'That @name is taken.'],
+            'too short' => ['ab', 'Your @name needs 3 to 20 characters.'],
+            'none' => [null, 'Please choose an @name.'],
+        ];
+    }
+
+    /** An @name nobody can have makes no account; the person changes it and sends again. */
+    #[Test]
+    #[DataProvider('refusedNames')]
+    public function a_refused_name_makes_no_account(?string $username, string $message): void
+    {
+        User::factory()->create(['username' => '@noa']);
+
+        $this->socialLogin($this->googleToken(), [
+            'date_of_birth' => '1990-01-01', 'first_name' => 'Dana', 'username' => $username,
+        ])->assertStatus(422)->assertJsonPath('message', $message);
+
+        $this->assertDatabaseCount('users', 1);
     }
 
     /** An email sign-up still waiting for its code cannot collide with the new account. */
@@ -177,7 +222,7 @@ class SocialLoginTest extends TestCase
         Cache::put('register_otp_dana@gmail.com', 1234, 300);
         Cache::put('register_data_dana@gmail.com', ['email' => 'dana@gmail.com'], 300);
 
-        $this->socialLogin($this->googleToken(), ['date_of_birth' => '1990-01-01', 'first_name' => 'Dana'])->assertOk();
+        $this->socialLogin($this->googleToken(), ['date_of_birth' => '1990-01-01', 'first_name' => 'Dana', 'username' => 'dana'])->assertOk();
 
         $this->assertFalse(Cache::has('register_otp_dana@gmail.com'));
         $this->assertFalse(Cache::has('register_data_dana@gmail.com'));
@@ -188,7 +233,7 @@ class SocialLoginTest extends TestCase
     public function a_person_under_16_is_refused(): void
     {
         $this->socialLogin($this->googleToken(), [
-            'date_of_birth' => now()->subYears(16)->addDay()->toDateString(), 'first_name' => 'Dana',
+            'date_of_birth' => now()->subYears(16)->addDay()->toDateString(), 'first_name' => 'Dana', 'username' => 'dana',
         ])->assertStatus(422)->assertJsonPath('message', 'You must be at least 16 to use Reacti.');
 
         $this->assertDatabaseCount('users', 0);
@@ -198,7 +243,7 @@ class SocialLoginTest extends TestCase
     #[Test]
     public function a_new_account_needs_a_first_name(): void
     {
-        $this->socialLogin($this->appleToken(), ['date_of_birth' => '1990-01-01'], 'apple')
+        $this->socialLogin($this->appleToken(), ['date_of_birth' => '1990-01-01', 'username' => 'dana'], 'apple')
             ->assertStatus(422)
             ->assertJsonPath('message', 'First name is required.');
     }
@@ -216,7 +261,7 @@ class SocialLoginTest extends TestCase
     #[Test]
     public function an_apple_relay_address_signs_up(): void
     {
-        $this->socialLogin($this->appleToken(), ['date_of_birth' => '1990-01-01', 'first_name' => 'Dana'], 'apple')->assertOk();
+        $this->socialLogin($this->appleToken(), ['date_of_birth' => '1990-01-01', 'first_name' => 'Dana', 'username' => 'dana'], 'apple')->assertOk();
 
         $this->assertDatabaseHas('users', [
             'email' => 'abc123@privaterelay.appleid.com', 'apple_id' => 'apple-dana', 'is_apple_signin' => true,

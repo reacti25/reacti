@@ -14,7 +14,6 @@ import '../../../../helpers/ui_helpers.dart';
 import '../../../../theme/app_theme.dart';
 import '../../data/social_login.dart';
 import '../../data/social_proof.dart';
-import '../enter_new_account.dart';
 
 /// "Continue with Apple" and "Continue with Google", for log in and sign up.
 ///
@@ -80,16 +79,18 @@ class _SocialSignInButtonsState extends State<SocialSignInButtons> {
   /// Opens the screen that fits [result].
   void _goOn(SocialProof proof, SocialLoginResult result) {
     switch (result) {
-      case SocialSignedIn(:final response)
-          when response.data?.canPickUsername ?? false:
-        enterNewAccount(response);
       case SocialSignedIn():
         NavigationService.navigateToReplacementUntil(Routes.navigationScreen);
-      case SocialNeedsDetails(:final firstName, :final lastName):
+      case SocialNeedsDetails(
+        :final firstName,
+        :final lastName,
+        :final username,
+      ):
         NavigationService.navigateToWithArgs(Routes.socialDetailsRoute, {
           'proof': proof,
           'firstName': firstName,
           'lastName': lastName,
+          'username': username,
         });
       case SocialLoginFailed(:final message):
         ToastUtil.showErrorMessage(message);

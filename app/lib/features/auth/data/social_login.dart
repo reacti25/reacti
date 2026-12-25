@@ -1,7 +1,7 @@
 // Trades a Google or Apple proof for a Reacti session (POST /social-login).
 //
 // One call covers both cases: someone the server knows is logged in, and a new
-// person is asked for a birthday and a name first, then sent through again.
+// person is asked for a birthday and an @name first, then sent through again.
 
 import 'dart:async';
 
@@ -30,20 +30,23 @@ final class SocialSignedIn extends SocialLoginResult {
   /// Creates the result around the server's answer.
   const SocialSignedIn(this.response);
 
-  /// The server's answer; `canPickUsername` is true for a brand-new account.
+  /// The server's answer, with the account that is now logged in.
   final LoginResponse response;
 }
 
-/// Nobody has this account yet: ask for a birthday and a name.
+/// Nobody has this account yet: ask for a birthday and an @name.
 final class SocialNeedsDetails extends SocialLoginResult {
-  /// Creates the result with the names to fill in for the person.
-  const SocialNeedsDetails({this.firstName, this.lastName});
+  /// Creates the result with what to fill in for the person.
+  const SocialNeedsDetails({this.firstName, this.lastName, this.username});
 
   /// The first name the provider knows, if any.
   final String? firstName;
 
   /// The last name the provider knows, if any.
   final String? lastName;
+
+  /// A free @name the server suggests, without the @, if any.
+  final String? username;
 }
 
 /// The server said no, or could not be reached.
@@ -60,6 +63,7 @@ class SocialDetails {
   /// Creates the details; [dateOfBirth] is `yyyy-MM-dd`.
   const SocialDetails({
     required this.firstName,
+    required this.username,
     required this.dateOfBirth,
     this.lastName,
   });
@@ -69,6 +73,9 @@ class SocialDetails {
 
   /// At least 2 letters, or null when left empty.
   final String? lastName;
+
+  /// The @name the person chose, without the @; the server says if it is taken.
+  final String username;
 
   /// Birthday as `yyyy-MM-dd`; the server applies the minimum age to it.
   final String dateOfBirth;
@@ -96,10 +103,16 @@ Future<SocialLoginResult> socialLogin(
       return SocialNeedsDetails(
         firstName: data.firstName ?? proof.firstName,
         lastName: data.lastName ?? proof.lastName,
+        username: _withoutAt(data.username),
       );
     }
     await startSession(data);
-    unawaited(_track(() => _reportEntry(proof, data)));
+    unawaited(
+      _track(
+        () =>
+            details == null ? _reportLogin(proof) : _reportSignUp(proof, data),
+      ),
+    );
     return SocialSignedIn(answer);
   } catch (error) {
     if (details == null) {
@@ -128,10 +141,25 @@ Future<Map<String, String>> _body(
     if (details != null) ...{
       "first_name": details.firstName,
       if (details.lastName != null) "last_name": details.lastName!,
+      "username": details.username,
       "date_of_birth": details.dateOfBirth,
+    } else ...{
+      // Apple tells the name only to the phone, and the server suggests the
+      // @name from it. Shorter names are left out: the server refuses them.
+      if (_isName(proof.firstName)) "first_name": proof.firstName!,
+      if (_isName(proof.lastName)) "last_name": proof.lastName!,
     },
   };
 }
+
+/// Whether [name] is long enough for the server to accept it as a name.
+bool _isName(String? name) => (name ?? '').length >= 2;
+
+/// The server's `username` without its leading @, or null when there is none.
+String? _withoutAt(Object? username) =>
+    username is String && username.isNotEmpty
+        ? username.replaceFirst('@', '')
+        : null;
 
 /// Runs [report] and swallows its errors: measurement must never break a
 /// sign-in.
@@ -147,13 +175,14 @@ Future<void> _track(FutureOr<void> Function() report) async {
 Future<void> _reach(String event, SocialProof proof) =>
     ActivationFunnel.reach(event, extra: {Props.method: proof.provider.name});
 
-/// Counts a new account as a finished sign-up and a known one as a login. Only
-/// a new account may still pick its username, which is how they are told apart.
-Future<void> _reportEntry(SocialProof proof, Data data) async {
-  if (data.canPickUsername) {
-    analytics.identify(data.id.toString());
-    return _reach(Events.signupCompleted, proof);
-  }
+/// Counts the account in [data], made a moment ago, as a finished sign-up.
+Future<void> _reportSignUp(SocialProof proof, Data data) {
+  analytics.identify(data.id.toString());
+  return _reach(Events.signupCompleted, proof);
+}
+
+/// Counts a known account coming back as a login.
+void _reportLogin(SocialProof proof) {
   analytics.track(Events.loginResult, {
     Props.method: proof.provider.name,
     Props.result: 'success',

@@ -151,6 +151,7 @@ final class RouteGenerator {
           proof: arg('proof'),
           firstName: arg('firstName'),
           lastName: arg('lastName'),
+          username: arg('username'),
         ),
       Routes.inboxRoute =>
         () => InboxScreen(
