@@ -17,4 +17,10 @@ APP_ICON_NAME = AppIcon
 // Substituted into RunnerRelease.entitlements at build time.
 APP_ASSOCIATED_DOMAIN = reacti.io
 
+// The link type Google uses to come back to the app after sign-in: this app's
+// Google iOS client id, reversed. A build without a Google id keeps the bundle
+// id here, because the App Store refuses an empty value. ios-testflight.yml
+// fills it in from the GOOGLE_IOS_CLIENT_ID_STAGING repository variable.
+GOOGLE_URL_SCHEME = $(APP_BUNDLE_ID)
+
 #include? "FlavorOverride.xcconfig"

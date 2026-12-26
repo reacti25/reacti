@@ -25,6 +25,11 @@ use Illuminate\Support\Facades\Hash;
 class ProfileService
 {
     /**
+     * @param  AppleLinkService  $appleLinks  Cancels the Apple link of a deleted account.
+     */
+    public function __construct(private AppleLinkService $appleLinks) {}
+
+    /**
      * Reload the user with friend/group counts for the profile screen.
      *
      * Uses `withCount` so the totals come back in a single query, and
@@ -115,6 +120,8 @@ class ProfileService
     /**
      * Delete the user's account and remove every media file it leaves behind.
      *
+     * Also cancels "Sign in with Apple", which Apple requires.
+     *
      * The current JWT is invalidated so the now-deleted user is logged
      * out immediately. The `User` model does not use soft deletes, so the
      * row is removed outright.
@@ -145,6 +152,8 @@ class ProfileService
         });
 
         Helper::deleteFiles($media);
+        // After the delete, so a delete that failed keeps its Apple login.
+        $this->appleLinks->cancel($user);
 
         auth('api')->logout();
     }

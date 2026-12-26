@@ -72,6 +72,9 @@ final class EndPoints {
   /// Path for email/password login.
   static String login() => "/login";
 
+  /// Path for signing in, or signing up, with Google or Apple.
+  static String socialLogin() => "/social-login";
+
   /// Path for new-account registration.
   static String signup() => "/register";
 

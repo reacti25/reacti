@@ -208,6 +208,17 @@ jobs:
           # (ios-testflight.yml), so a phone on the newest build is not
           # asked. Setting it here would put every deploy back to asking.
           REACTI_UPDATE_URL_IOS: 'itms-beta://'
+          # Sign in with Google and Apple (config/reacti.php, services.php).
+          # The ids are public: the app sends proofs made for the Google
+          # server id, and the iPhone id is accepted too. While the variables
+          # are not set the list holds no id, which is that provider's "off".
+          # The Apple key only cancels a person's link on Delete Account;
+          # without it that step is skipped.
+          GOOGLE_CLIENT_IDS: ${{ vars.GOOGLE_SERVER_CLIENT_ID_STAGING }},${{ vars.GOOGLE_IOS_CLIENT_ID_STAGING }}
+          APPLE_CLIENT_IDS: com.reacti.app.staging
+          APPLE_TEAM_ID: 545264M5P7
+          APPLE_KEY_ID: ${{ vars.APPLE_SIGNIN_KEY_ID }}
+          APPLE_PRIVATE_KEY: ${{ secrets.APPLE_SIGNIN_P8_BASE64 }}
         run: |
           # Build the block locally from secrets (GitHub masks them in logs),
           # ship it, then upsert each key into the server .env.
@@ -229,7 +240,12 @@ jobs:
             "PUSHER_PORT=${PUSHER_PORT}" \
             "PUSHER_SCHEME=${PUSHER_SCHEME}" \
             "STAGING_PRUNE_ENABLED=${STAGING_PRUNE_ENABLED}" \
-            "REACTI_UPDATE_URL_IOS=${REACTI_UPDATE_URL_IOS}" > "$RUNNER_TEMP/analytics.env"
+            "REACTI_UPDATE_URL_IOS=${REACTI_UPDATE_URL_IOS}" \
+            "GOOGLE_CLIENT_IDS=${GOOGLE_CLIENT_IDS}" \
+            "APPLE_CLIENT_IDS=${APPLE_CLIENT_IDS}" \
+            "APPLE_TEAM_ID=${APPLE_TEAM_ID}" \
+            "APPLE_KEY_ID=${APPLE_KEY_ID}" \
+            "APPLE_PRIVATE_KEY=${APPLE_PRIVATE_KEY}" > "$RUNNER_TEMP/analytics.env"
 
           scp -i ~/.ssh/staging_deploy_key -P "${SSH_PORT}" -o StrictHostKeyChecking=yes \
             "$RUNNER_TEMP/analytics.env" "${SSH_USER}@${SSH_HOST}:/tmp/reacti-analytics.env"

@@ -42,6 +42,8 @@ Route::get('/check', function () {
 Route::group(['middleware' => 'guest:api'], function () {
     Route::post('/login', [AuthenticationController::class, 'login'])
         ->middleware('throttle:12,1');
+    Route::post('/social-login', [AuthenticationController::class, 'socialLogin'])
+        ->middleware('throttle:12,1');
     Route::post('/register', [AuthenticationController::class, 'register'])
         ->middleware('throttle:12,1');
     Route::post('/resend-register-otp', [AuthenticationController::class, 'resendRegisterOtp'])

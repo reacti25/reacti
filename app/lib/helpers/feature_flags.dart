@@ -43,6 +43,11 @@ class Flags {
   /// small and followed when it moves. **Off by default** until Achia has
   /// confirmed it on staging (plan docs/PLAN-face-framing-2026-12-12.md).
   static const String faceFraming = 'face_framing';
+
+  /// Shows the Google and Apple buttons on the login and sign-up screens.
+  /// **Off by default** until Achia has confirmed them on staging (plan
+  /// docs/PLAN-signup-google-username-2026-12-23.md, Step 2).
+  static const String socialSignin = 'social_signin';
 }
 
 /// A remote source of feature-flag values, cached for synchronous reads.
@@ -130,6 +135,7 @@ class FeatureFlags {
     Flags.oneTimeMedia: false,
     Flags.watchTogether: false,
     Flags.faceFraming: false,
+    Flags.socialSignin: false,
   };
 
   /// Compile-time overrides, read as const because [String.fromEnvironment]
@@ -143,6 +149,7 @@ class FeatureFlags {
     Flags.oneTimeMedia: String.fromEnvironment('flag.one_time_media'),
     Flags.watchTogether: String.fromEnvironment('flag.watch_together'),
     Flags.faceFraming: String.fromEnvironment('flag.face_framing'),
+    Flags.socialSignin: String.fromEnvironment('flag.social_signin'),
   };
 }
 

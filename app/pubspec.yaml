@@ -99,6 +99,13 @@ dependencies:
   local_auth: ^3.0.2
   qr_flutter: ^4.1.0
   play_install_referrer: ^0.6.0
+  # The phone's own "Continue with Google" sheet (Android and iPhone). It only
+  # hands us Google's signed proof; our server checks it (docs/PLAN-signup-
+  # google-username-2026-12-23.md, Step 2).
+  google_sign_in: ^7.2.0
+  # The iPhone's own "Sign in with Apple" sheet, and Apple's approved button.
+  # Used on iPhone only: App Review asks for it next to Google sign-in.
+  sign_in_with_apple: ^8.2.0
 
 
 dev_dependencies:
@@ -116,6 +123,9 @@ dev_dependencies:
   plugin_platform_interface: ^2.1.8
   # The fake camera of recorder_test.dart (already in the lock via camera).
   camera_platform_interface: ^2.13.0
+  # The fake Google sign-in of social_proof_test.dart (in the lock via
+  # google_sign_in).
+  google_sign_in_platform_interface: ^3.1.0
 
 flutter_gen:
   output: lib/gen/

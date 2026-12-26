@@ -155,6 +155,9 @@ final class AppTheme {
         filled: true,
         fillColor: c.surfaceVariant,
         hintStyle: TextStyle(color: c.textTertiary),
+        // The "@" before an @name is part of the answer, not a hint: without
+        // this it takes the hint colour, too faint to read on a dark field.
+        prefixStyle: baseText.titleMedium?.copyWith(color: c.textPrimary),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(8),
           borderSide: BorderSide(color: c.hairline),

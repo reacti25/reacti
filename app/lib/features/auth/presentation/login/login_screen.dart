@@ -18,6 +18,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../networks/api_access.dart';
+import '../widget/social_sign_in_buttons.dart';
 
 /// Entry-point screen of the auth flow: lets a returning user sign in with
 /// their email and password.
@@ -115,6 +116,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                       ),
                       UIHelper.verticalSpace(36.h),
+                      const SocialSignInButtons(),
 
                       Align(
                         alignment: AlignmentDirectional.centerStart,

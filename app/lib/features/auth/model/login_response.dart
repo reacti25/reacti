@@ -95,6 +95,12 @@ class Data {
   /// sign-up code answer. Absent means false, so the app skips the screen.
   bool canPickUsername;
 
+  /// Whether a Google or Apple sign-in still needs a birthday and a name.
+  ///
+  /// Only the social sign-in answer sends it, for someone who has no Reacti
+  /// account yet; there is no [token] then. Absent means false.
+  bool signupRequired;
+
   /// Creates a [Data] payload from its individual fields.
   Data({
     this.id,
@@ -107,6 +113,7 @@ class Data {
     this.token,
     this.lastActivityAt,
     this.canPickUsername = false,
+    this.signupRequired = false,
   });
 
   /// Returns a copy of this payload with the given fields overridden.
@@ -152,6 +159,7 @@ class Data {
     avatar: json["avatar"],
     token: json["token"],
     canPickUsername: json["can_pick_username"] == true,
+    signupRequired: json["signup_required"] == true,
     lastActivityAt:
         json["last_activity_at"] == null
             ? null

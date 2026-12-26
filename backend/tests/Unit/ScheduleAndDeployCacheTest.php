@@ -7,13 +7,15 @@ use PHPUnit\Framework\Attributes\Test;
 use Tests\TestCase;
 
 /**
- * Pins two server-side safety fixes from the 2026-12-13 review.
+ * Pins what the scheduler and the deploy workflows must and must not do.
  *
  * 1. One-time media is erased hourly by the scheduler, not only when someone
  *    happens to open their chat list.
  * 2. The deploy workflows never run `cache:clear`: the cache holds the JWT
  *    logout blacklist and the wrong-code counters, so clearing it made
  *    logged-out tokens valid again.
+ * 3. The staging deploy writes every Google / Apple sign-in setting: the
+ *    server answers 404 for a provider whose app ids are missing.
  */
 class ScheduleAndDeployCacheTest extends TestCase
 {
@@ -44,6 +46,16 @@ class ScheduleAndDeployCacheTest extends TestCase
             $runs = array_filter($lines, fn ($l) => preg_match('/^\s*php artisan cache:clear\b/', $l));
 
             $this->assertSame([], array_values($runs), "$workflow must not run cache:clear");
+        }
+    }
+
+    #[Test]
+    public function staging_deploy_writes_every_social_sign_in_setting(): void
+    {
+        $workflow = file_get_contents(base_path('../.github/workflows/staging-deploy.yml'));
+
+        foreach (['GOOGLE_CLIENT_IDS', 'APPLE_CLIENT_IDS', 'APPLE_TEAM_ID', 'APPLE_KEY_ID', 'APPLE_PRIVATE_KEY'] as $key) {
+            $this->assertStringContainsString("\"$key=\${{$key}}\"", $workflow);
         }
     }
 }

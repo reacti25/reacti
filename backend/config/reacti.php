@@ -36,6 +36,26 @@ return [
 
     /*
     |--------------------------------------------------------------------------
+    | Sign in with Google and Apple
+    |--------------------------------------------------------------------------
+    |
+    | The app ids whose sign-in proof this server accepts, per provider, as a
+    | comma separated list (SocialTokenVerifier). Google: the client ids of
+    | the iPhone app, the Android app and the server. Apple: the app's bundle
+    | id. A proof made for any other app is refused.
+    |
+    | An empty list switches that provider off: POST /api/social-login then
+    | answers 404 for it. That is the server side on/off switch, so there is
+    | no second setting to keep in step.
+    |
+    */
+    'social_client_ids' => [
+        'google' => array_values(array_filter(array_map('trim', explode(',', (string) env('GOOGLE_CLIENT_IDS', ''))))),
+        'apple' => array_values(array_filter(array_map('trim', explode(',', (string) env('APPLE_CLIENT_IDS', ''))))),
+    ],
+
+    /*
+    |--------------------------------------------------------------------------
     | Google Play link
     |--------------------------------------------------------------------------
     |

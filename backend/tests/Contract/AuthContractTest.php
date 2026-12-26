@@ -8,6 +8,7 @@ use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Mail;
 use PHPUnit\Framework\Attributes\Test;
+use Tests\Support\SignsSocialTokens;
 
 /**
  * Contract tests for the auth/identity endpoints the iOS app depends on
@@ -19,7 +20,7 @@ use PHPUnit\Framework\Attributes\Test;
  */
 class AuthContractTest extends ContractTestCase
 {
-    use RefreshDatabase;
+    use RefreshDatabase, SignsSocialTokens;
 
     /** POST /api/login matches the login contract (the session-token payload). */
     #[Test]
@@ -37,6 +38,20 @@ class AuthContractTest extends ContractTestCase
 
         $response->assertOk();
         $this->assertMatchesContract($response->json(), 'login');
+    }
+
+    /** POST /api/social-login matches its contract, first for a new person and then for the account. */
+    #[Test]
+    public function social_login_matches_contract(): void
+    {
+        $this->fakeSocialProviders();
+        $body = ['provider' => 'google', 'id_token' => $this->googleToken()];
+
+        $ask = $this->postJson('/api/social-login', $body)->assertOk();
+        $this->assertMatchesContract($ask->json(), 'social-login-signup-required');
+
+        $created = $this->postJson('/api/social-login', $body + ['date_of_birth' => '1990-01-01', 'first_name' => 'Dana', 'username' => 'dana'])->assertOk();
+        $this->assertMatchesContract($created->json(), 'social-login');
     }
 
     /** GET /api/profile matches the profile contract. */
