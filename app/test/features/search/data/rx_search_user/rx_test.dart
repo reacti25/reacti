@@ -7,6 +7,10 @@
 // HTTP. This file pins SearchUserRx's actual behaviour on both the error
 // path and the success path.
 
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:get/get.dart' hide Response;
 import 'package:reacti_app/features/search/data/rx_search_user/api.dart';
 import 'package:reacti_app/features/search/data/rx_search_user/rx.dart';
 import 'package:reacti_app/features/search/model/all_user_response.dart';
@@ -128,6 +132,46 @@ void main() {
 
       // Production call sites omit `api`, so behaviour is unchanged.
       expect(rx.api, same(SearchApi.instance));
+    });
+
+    /// The server's per-minute search limit must read as "slow down", not as
+    /// the raw "Too Many Attempts." that looks like a lockout.
+    testWidgets('a search-limit answer shows a calm sentence', (tester) async {
+      await tester.pumpWidget(
+        ScreenUtilInit(
+          designSize: const Size(375, 812),
+          builder: (_, _) => const GetMaterialApp(home: Scaffold()),
+        ),
+      );
+      final options = RequestOptions(path: '/user-list');
+      final fetcher = BehaviorSubject<AllUserResponse>();
+      // The rx also puts the error on its stream; nobody listens here.
+      fetcher.stream.listen((_) {}, onError: (_) {});
+      final rx = SearchUserRx(
+        api: _ThrowingSearchApi(
+          DioException(
+            requestOptions: options,
+            response: Response<dynamic>(
+              requestOptions: options,
+              statusCode: 429,
+              data: <String, dynamic>{'message': 'Too Many Attempts.'},
+            ),
+          ),
+        ),
+        empty: AllUserResponse(),
+        dataFetcher: fetcher,
+      );
+
+      expect(await rx.searchUser(search: 'alice'), isFalse);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(find.text(SearchUserRx.tooFastMessage), findsOneWidget);
+      expect(find.text('Too Many Attempts.'), findsNothing);
+
+      // Let the capsule finish so no timer outlives the test.
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump(const Duration(seconds: 1));
     });
   });
 }

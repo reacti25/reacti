@@ -37,6 +37,10 @@ class SearchUserRx extends RxResponseInt<AllUserResponse> {
     required super.dataFetcher,
   }) : api = api ?? SearchApi.instance;
 
+  /// What the person reads when the server's per-minute search limit is hit.
+  static const String tooFastMessage =
+      'You are searching too fast. Wait a moment and try again.';
+
   /// Broadcast stream emitting the latest [AllUserResponse] or an error.
   ValueStream get getSearchStream => dataFetcher.stream;
 
@@ -57,8 +61,9 @@ class SearchUserRx extends RxResponseInt<AllUserResponse> {
   /// Handles a failed user search.
   ///
   /// On an HTTP 401 the session is wiped via [totalDataClean] and the user is
-  /// sent to login. Other [DioException]s surface a toast with the backend
-  /// message. The [error] is pushed onto [dataFetcher]; always returns `false`.
+  /// sent to login. A 429 (search limit) shows [tooFastMessage]. Other
+  /// [DioException]s surface a toast with the backend message. The [error] is
+  /// pushed onto [dataFetcher]; always returns `false`.
   @override
   handleErrorWithReturn(dynamic error) {
     if (error is DioException) {
@@ -68,6 +73,10 @@ class SearchUserRx extends RxResponseInt<AllUserResponse> {
         totalDataClean();
         appData.write(kKeyIsLoggedIn, false);
         NavigationService.navigateToReplacementUntil(Routes.loginScreen);
+      } else if (error.response?.statusCode == 429) {
+        // The server's own words, "Too Many Attempts.", read like a lockout.
+        // It is only a pause of under a minute.
+        ToastUtil.showErrorMessage(tooFastMessage);
       } else {
         ToastUtil.showErrorMessage(apiErrorMessage(error));
       }

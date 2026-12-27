@@ -55,4 +55,23 @@ void main() {
       expect(find.text('Successful!'), findsNothing);
     });
   });
+
+  // A request failing on every keystroke fired the same sentence many times.
+  // They queued up and replayed for a long time, over whatever screen was open.
+  testWidgets('the sentence already showing is not queued again', (
+    tester,
+  ) async {
+    await _pumpShell(tester);
+    ToastUtil.showErrorMessage('Wait a moment');
+    await tester.pump();
+    ToastUtil.showErrorMessage('Wait a moment');
+    ToastUtil.showErrorMessage('Wait a moment');
+
+    // Long enough for the first to leave and a queued copy to slide in.
+    await tester.pump(const Duration(seconds: 4));
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    expect(find.text('Wait a moment'), findsNothing);
+    await tester.pump(const Duration(seconds: 6));
+  });
 }
