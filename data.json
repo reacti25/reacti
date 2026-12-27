@@ -1,31 +1,83 @@
 {
-  "generatedAt": "2026-12-27T14:50:36Z",
+  "generatedAt": "2026-12-27T14:52:05Z",
   "runs": [
     {
-      "id": 52125522258,
-      "name": "Backwards Compatibility",
+      "id": 52125705660,
+      "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-27T14:51:53Z",
+      "updatedAt": "2026-12-27T14:52:00Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52125705660",
+      "durationSec": 7
+    },
+    {
+      "id": 52125662991,
+      "name": "iOS Staging to TestFlight",
+      "status": "queued",
+      "conclusion": "",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "iOS Staging to TestFlight",
+      "createdAt": "2026-12-27T14:51:32Z",
+      "updatedAt": "2026-12-27T14:51:32Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52125662991",
+      "durationSec": 0
+    },
+    {
+      "id": 52125641318,
+      "name": "Post-deploy Smoke Tests",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Post-deploy Smoke Tests",
+      "createdAt": "2026-12-27T14:51:21Z",
+      "updatedAt": "2026-12-27T14:51:46Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52125641318",
+      "durationSec": 25
+    },
+    {
+      "id": 52125556162,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "81d535708dcd747112a60b11a9dd349c8fb29c11",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-27T14:50:40Z",
+      "updatedAt": "2026-12-27T14:51:14Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52125556162",
+      "durationSec": 34
+    },
+    {
+      "id": 52125522258,
+      "name": "Backwards Compatibility",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "fix(app): camera reopens after leaving the app; search stops flooding…",
       "createdAt": "2026-12-27T14:50:24Z",
-      "updatedAt": "2026-12-27T14:50:32Z",
+      "updatedAt": "2026-12-27T14:50:46Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52125522258",
-      "durationSec": 8
+      "durationSec": 22
     },
     {
       "id": 52125522181,
       "name": "Staging Deploy",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "fix(app): camera reopens after leaving the app; search stops flooding…",
       "createdAt": "2026-12-27T14:50:24Z",
-      "updatedAt": "2026-12-27T14:50:32Z",
+      "updatedAt": "2026-12-27T14:51:20Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52125522181",
-      "durationSec": 8
+      "durationSec": 56
     },
     {
       "id": 52125522100,
@@ -43,41 +95,41 @@
     {
       "id": 52125522097,
       "name": "Backend CI",
+      "status": "completed",
+      "conclusion": "failure",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "fix(app): camera reopens after leaving the app; search stops flooding…",
+      "createdAt": "2026-12-27T14:50:24Z",
+      "updatedAt": "2026-12-27T14:51:51Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52125522097",
+      "durationSec": 87
+    },
+    {
+      "id": 52125522093,
+      "name": "Testing lab",
       "status": "queued",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "fix(app): camera reopens after leaving the app; search stops flooding…",
       "createdAt": "2026-12-27T14:50:24Z",
-      "updatedAt": "2026-12-27T14:50:24Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52125522097",
-      "durationSec": 0
-    },
-    {
-      "id": 52125522093,
-      "name": "Testing lab",
-      "status": "in_progress",
-      "conclusion": "",
-      "headBranch": "develop",
-      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
-      "displayTitle": "fix(app): camera reopens after leaving the app; search stops flooding…",
-      "createdAt": "2026-12-27T14:50:24Z",
-      "updatedAt": "2026-12-27T14:50:32Z",
+      "updatedAt": "2026-12-27T14:50:37Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52125522093",
-      "durationSec": 8
+      "durationSec": 13
     },
     {
       "id": 52125522071,
       "name": "Deploy CI Dashboard",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "fix(app): camera reopens after leaving the app; search stops flooding…",
       "createdAt": "2026-12-27T14:50:24Z",
-      "updatedAt": "2026-12-27T14:50:32Z",
+      "updatedAt": "2026-12-27T14:50:42Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52125522071",
-      "durationSec": 8
+      "durationSec": 18
     },
     {
       "id": 52122510334,
@@ -728,58 +780,6 @@
       "updatedAt": "2026-12-26T10:38:55Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/51935866987",
       "durationSec": 0
-    },
-    {
-      "id": 51929900515,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "230c8bd34a2a771f13af708b48b91567ef637e4e",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-26T09:43:44Z",
-      "updatedAt": "2026-12-26T09:45:21Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51929900515",
-      "durationSec": 97
-    },
-    {
-      "id": 51927295991,
-      "name": "pages build and deployment",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "gh-pages",
-      "headSha": "156164b96caa37f11178c008866213578c7b0b19",
-      "displayTitle": "pages build and deployment",
-      "createdAt": "2026-12-26T09:19:29Z",
-      "updatedAt": "2026-12-26T09:20:01Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51927295991",
-      "durationSec": 32
-    },
-    {
-      "id": 51927271927,
-      "name": "Deploy CI Dashboard",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "230c8bd34a2a771f13af708b48b91567ef637e4e",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-26T09:19:16Z",
-      "updatedAt": "2026-12-26T09:19:31Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51927271927",
-      "durationSec": 15
-    },
-    {
-      "id": 51926600535,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "230c8bd34a2a771f13af708b48b91567ef637e4e",
-      "displayTitle": "Testing lab",
-      "createdAt": "2026-12-26T09:13:01Z",
-      "updatedAt": "2026-12-26T10:38:53Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/51926600535",
-      "durationSec": 5152
     }
   ]
 }
