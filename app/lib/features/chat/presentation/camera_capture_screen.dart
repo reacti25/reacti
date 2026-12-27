@@ -116,15 +116,27 @@ class _CameraCaptureScreenState extends State<CameraCaptureScreen>
     super.dispose();
   }
 
+  /// Releases the camera when the app leaves the front, and opens it again
+  /// when the app comes back.
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final c = _controller;
-    if (c == null || !c.value.isInitialized) return;
     if (state == AppLifecycleState.inactive) {
-      _controller = null;
+      if (c == null || !c.value.isInitialized) return;
+      // The phone takes the camera away while the app is not in front. Show
+      // the spinner again so the screen never paints a closed camera.
+      setState(() {
+        _controller = null;
+        _isRecording = false;
+        _initializing = true;
+      });
       c.dispose();
     } else if (state == AppLifecycleState.resumed) {
-      _initController(_cameraIndex);
+      // Released on the way out, so it has to be opened again here. Without
+      // this the screen stayed black until it was closed and reopened.
+      if (c == null && _cameras.isNotEmpty && _error == null) {
+        _initController(_cameraIndex);
+      }
     }
   }
 

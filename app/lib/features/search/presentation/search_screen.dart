@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:reacti_app/common_widget/custom_button.dart';
 import 'package:reacti_app/constants/app_constants.dart';
 import 'package:reacti_app/features/tour/first_run_tour.dart';
@@ -66,9 +68,17 @@ class _SearchScreenState extends State<SearchScreen> {
 
   /// Opens with an empty result set (no full-directory browse) so the user is
   /// prompted to search by username.
+  /// How long typing must pause before one search goes out. A request per
+  /// keystroke used up the server's per-minute search limit after two names.
+  static const Duration _searchPause = Duration(milliseconds: 400);
+
+  /// The wait running since the last keystroke, if any.
+  Timer? _searchDebounce;
+
   @override
   void initState() {
-    _runSearch("");
+    // Nothing is typed yet, so there is nothing to ask the server.
+    searchUserRx.clean();
     super.initState();
   }
 
@@ -76,8 +86,9 @@ class _SearchScreenState extends State<SearchScreen> {
   @override
   void dispose() {
     _searchController.dispose();
+    _searchDebounce?.cancel();
     // Reset results so a future visit to this screen starts clean.
-    _runSearch("");
+    searchUserRx.clean();
     super.dispose();
   }
 
@@ -89,14 +100,24 @@ class _SearchScreenState extends State<SearchScreen> {
       _isSearching = !_isSearching;
       if (!_isSearching) {
         _searchController.clear();
-        _runSearch("").waitingForSuccess();
+        _searchDebounce?.cancel();
+        searchUserRx.clean();
       }
     });
   }
 
   /// Re-runs the search whenever the query [value] changes.
   void _onSearchChanged(String value) {
-    _runSearch(value);
+    _searchDebounce?.cancel();
+    // The server matches nothing this short, so clear the list here instead
+    // of spending a request on it.
+    if (value.trim().replaceFirst('@', '').length < kMinUsernameSearch) {
+      searchUserRx.clean();
+      return;
+    }
+    // ponytail: an answer still on its way for older text can land after
+    // this; tag requests with a sequence number if stale results ever show.
+    _searchDebounce = Timer(_searchPause, () => _runSearch(value));
   }
 
   /// Builds the scaffold: a toggleable search app bar and a [StreamBuilder]

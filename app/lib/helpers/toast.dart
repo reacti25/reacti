@@ -30,8 +30,15 @@ final class ToastUtil {
   static void showSuccessMessage(String message) =>
       _show(message, Icons.check_circle_rounded, ReactiColors.dark.brandFill);
 
+  /// The sentence asked for last, so the same one is not queued twice.
+  static String? _lastMessage;
+
   /// Shows the capsule with [message], led by [icon] in [iconColor].
   static void _show(String message, IconData icon, Color iconColor) {
+    // Capsules queue up and play one after another. A request failing again
+    // and again would replay its sentence for a long time, on every screen.
+    if (Get.isSnackbarOpen && message == _lastMessage) return;
+    _lastMessage = message;
     Get.rawSnackbar(
       messageText: Text(
         message,
