@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\Chat\ChatController;
 use App\Models\Chat;
 use App\Models\ChatMessageDeletion;
 use App\Models\Group;
+use App\Models\GroupMessage;
 use App\Models\GroupMessageUserStatus;
 use App\Models\Room;
 use App\Models\User;
@@ -898,7 +899,8 @@ class ChatService
      * @return LengthAwarePaginator The paginated combined chat list.
      */
     /**
-     * Count the auth user's unseen messages in a 1:1 conversation.
+     * Count the auth user's unseen messages in each 1:1 conversation, in one
+     * query for the whole chat list.
      *
      * "Unseen" folds the three Reacti signals into one count, reusing the
      * existing per-message state (no parallel tracking): unread text
@@ -907,13 +909,11 @@ class ChatService
      * A row matching several branches is counted once.
      *
      * @param  int  $authUserId  The viewer.
-     * @param  int  $otherUserId  The conversation partner (message sender).
-     * @return int Number of unseen messages addressed to the auth user.
+     * @return array<int, int> Unseen messages by partner (sender) id; a partner with none is absent.
      */
-    private function unreadCountForUser(int $authUserId, int $otherUserId): int
+    private function unreadCountsByPartner(int $authUserId): array
     {
         return Chat::where('receiver_id', $authUserId)
-            ->where('sender_id', $otherUserId)
             ->where(function ($q) {
                 $q->where('status', '!=', 'read')
                     ->orWhere(function ($q2) {
@@ -923,11 +923,16 @@ class ChatService
                         $q2->where('message_type', 'reaction')->where('is_viewed', false);
                     });
             })
-            ->count();
+            ->groupBy('sender_id')
+            ->selectRaw('sender_id, count(*) as unread')
+            ->pluck('unread', 'sender_id')
+            ->map(fn ($count) => (int) $count)
+            ->all();
     }
 
     /**
-     * Count the auth user's unseen messages in a group.
+     * Count the auth user's unseen messages in each of the given groups, in
+     * one query for the whole chat list.
      *
      * Counts a message from another member when EITHER it is unread (no
      * `reads` row for this user — the same predicate
@@ -938,12 +943,12 @@ class ChatService
      * count.
      *
      * @param  int  $authUserId  The viewer.
-     * @param  Group  $group  The group to count within.
-     * @return int Number of unseen group messages for the auth user.
+     * @param  array<int, int>  $groupIds  The groups to count within.
+     * @return array<int, int> Unseen messages by group id; a group with none is absent.
      */
-    private function unreadCountForGroup(int $authUserId, Group $group): int
+    private function unreadCountsByGroup(int $authUserId, array $groupIds): array
     {
-        return $group->messages()
+        return GroupMessage::whereIn('group_id', $groupIds)
             ->where('sender_id', '!=', $authUserId)
             ->where(function ($q) use ($authUserId) {
                 // Unread text: no read receipt from this user. OR unopened media:
@@ -958,7 +963,30 @@ class ChatService
                         ->where('is_viewed', false);
                 });
             })
-            ->count();
+            ->groupBy('group_id')
+            ->selectRaw('group_id, count(*) as unread')
+            ->pluck('unread', 'group_id')
+            ->map(fn ($count) => (int) $count)
+            ->all();
+    }
+
+    /**
+     * The room $userId shares with each person, by that person's id: the
+     * oldest room of a pair, the same pick as the first of [roomsBetween].
+     *
+     * @param  int  $userId  The viewer.
+     * @return array<int, Room>
+     */
+    private function roomsByPartner(int $userId): array
+    {
+        $rooms = [];
+        $mine = Room::where('user_one_id', $userId)->orWhere('user_two_id', $userId)->orderBy('id')->get();
+        foreach ($mine as $room) {
+            $partner = (int) $room->user_one_id === $userId ? (int) $room->user_two_id : (int) $room->user_one_id;
+            $rooms[$partner] ??= $room;
+        }
+
+        return $rooms;
     }
 
     /**
@@ -1013,7 +1041,7 @@ class ChatService
     public function unseenConversationCountForUser(int $authUserId): int
     {
         // 1:1: distinct senders with an unseen message addressed to this user
-        // (same predicate as unreadCountForUser).
+        // (same predicate as unreadCountsByPartner).
         $directKeys = Chat::where('receiver_id', $authUserId)
             ->where(function ($q) {
                 $q->where('status', '!=', 'read')
@@ -1029,7 +1057,7 @@ class ChatService
             ->map(fn ($id) => 'single:'.$id);
 
         // Groups the user belongs to that hold an unseen message for them (same
-        // predicate as unreadCountForGroup).
+        // predicate as unreadCountsByGroup).
         $groupKeys = Group::whereHas('members', fn ($q) => $q->where('user_id', $authUserId))
             ->whereHas('messages', function ($q) use ($authUserId) {
                 $q->where('sender_id', '!=', $authUserId)
@@ -1054,10 +1082,19 @@ class ChatService
             ->count();
     }
 
-    // ponytail: listCombined already runs per-row queries (last message, room,
-    // member count) — adding one unread count per row keeps that existing N+1
-    // shape. Fine at current per-page sizes; batch into grouped subqueries only
-    // if the chat list ever pages large.
+    /**
+     * The chat list: every 1:1 conversation and group of $authUser, newest
+     * first, one page of it.
+     *
+     * Each lookup (last message, room, unread count, emoji line, member
+     * count) runs once for all rows, so the number of queries stays the same
+     * however many conversations there are
+     * (tests/Feature/Performance/ChatListQueryCountTest).
+     *
+     * @param  string|null  $keyword  Filter by a person's name or email, or a group's name.
+     * @param  int  $perPage  Rows per page.
+     * @return LengthAwarePaginator<int, \stdClass>
+     */
     public function listCombined(Request $request, User $authUser, $keyword, $perPage): LengthAwarePaginator
     {
         // The app fetches this list whenever it opens, resumes or hears of a
@@ -1066,6 +1103,19 @@ class ChatService
 
         // --- Fetch one-to-one chat users ---
         $usersQuery = User::select('id', 'first_name', 'last_name', 'email', 'avatar', 'last_activity_at')
+            // The newest message with each person, found in this same query.
+            ->addSelect(['last_chat_id' => Chat::select('chats.id')
+                ->where(function ($pair) use ($authUser) {
+                    $pair->where(function ($query) use ($authUser) {
+                        $query->where('chats.sender_id', $authUser->id)
+                            ->whereColumn('chats.receiver_id', 'users.id');
+                    })->orWhere(function ($query) use ($authUser) {
+                        $query->whereColumn('chats.sender_id', 'users.id')
+                            ->where('chats.receiver_id', $authUser->id);
+                    });
+                })
+                ->latest('chats.created_at')
+                ->limit(1)])
             ->where('id', '!=', $authUser->id)
             ->where(function ($query) use ($authUser) {
                 $query->whereHas('senders', fn ($q) => $q->where('receiver_id', $authUser->id))
@@ -1083,30 +1133,31 @@ class ChatService
         // Muted and marked-unread chats, for the row icons.
         $keys = $this->chatSettings->keysFor($authUser->id);
 
+        $partners = $usersQuery->get();
+        $lastChats = Chat::whereIn('id', $partners->pluck('last_chat_id')->filter())->get()->keyBy('id');
+        $unreadByPartner = $this->unreadCountsByPartner($authUser->id);
+
+        // The room the messages are in, whoever sat first: looking only
+        // for (lower id, higher id) opened a second, empty room whenever
+        // the other person had started the chat.
+        $rooms = $this->roomsByPartner($authUser->id);
+        foreach ($partners as $user) {
+            $rooms[$user->id] ??= Room::create([
+                'user_one_id' => min($authUser->id, $user->id),
+                'user_two_id' => max($authUser->id, $user->id),
+            ]);
+        }
+        $emojiByRoom = $this->emojis->previews('single', $partners->mapWithKeys(fn ($user) => [
+            $rooms[$user->id]->id => $lastChats->get($user->getAttribute('last_chat_id'))?->created_at,
+        ])->all(), $authUser->id);
+
         // @var widens the precise per-key object shape so the later merge() with
         // the group collection type-checks (PHPStan infers conflicting literal
         // shapes — `type: 'single'` vs `'group'` — otherwise).
         /** @var \Illuminate\Support\Collection<int, \stdClass> $users */
-        $users = collect($usersQuery->get()->map(function ($user) use ($authUser, $keys) {
-            $lastChat = Chat::where(function ($query) use ($user, $authUser) {
-                $query->where('sender_id', $authUser->id)
-                    ->where('receiver_id', $user->id);
-            })
-                ->orWhere(function ($query) use ($user, $authUser) {
-                    $query->where('sender_id', $user->id)
-                        ->where('receiver_id', $authUser->id);
-                })
-                ->latest()
-                ->first();
-
-            // The room the messages are in, whoever sat first: looking only
-            // for (lower id, higher id) opened a second, empty room whenever
-            // the other person had started the chat.
-            $room = $this->roomsBetween($authUser->id, $user->id)->first()
-                ?? Room::create([
-                    'user_one_id' => min($authUser->id, $user->id),
-                    'user_two_id' => max($authUser->id, $user->id),
-                ]);
+        $users = collect($partners->map(function ($user) use ($authUser, $keys, $lastChats, $rooms, $emojiByRoom, $unreadByPartner) {
+            $lastChat = $lastChats->get($user->getAttribute('last_chat_id'));
+            $room = $rooms[$user->id];
 
             return (object) [
                 'type' => 'single',
@@ -1126,32 +1177,48 @@ class ChatService
                     && $lastChat->sender_id !== $authUser->id,
                 'last_message_viewed' => $lastChat !== null && (bool) $lastChat->is_viewed,
                 'last_message_time' => $lastChat?->created_at,
-                'last_emoji' => $this->emojis->preview('single', $room->id, $lastChat?->created_at, $authUser->id),
+                'last_emoji' => $emojiByRoom[$room->id] ?? null,
                 'is_active' => $user->last_activity_at && $user->last_activity_at->gt(now()->subMinutes(5)),
                 'member_count' => null,
-                'unread_count' => $this->unreadCountForUser($authUser->id, $user->id),
+                'unread_count' => $unreadByPartner[$user->id] ?? 0,
                 'muted' => isset($keys['muted']['single:'.$user->id]),
                 'marked_unread' => isset($keys['unread']['single:'.$user->id]),
             ];
         }));
 
         // --- Fetch groups ---
-        $groupsQuery = Group::whereHas('members', fn ($q) => $q->where('user_id', $authUser->id));
+        $groupsQuery = Group::whereHas('members', fn ($q) => $q->where('user_id', $authUser->id))
+            ->withCount('members')
+            // The newest message of each group, found in this same query.
+            ->addSelect(['last_message_id' => GroupMessage::select('group_messages.id')
+                ->whereColumn('group_messages.group_id', 'groups.id')
+                ->latest('group_messages.created_at')
+                ->limit(1)]);
 
         if ($keyword) {
             $groupsQuery->where('name', 'LIKE', "%{$keyword}%");
         }
 
+        $memberGroups = $groupsQuery->get();
+        $lastMessages = GroupMessage::whereIn('id', $memberGroups->pluck('last_message_id')->filter())->get()->keyBy('id');
+        $senderNames = User::whereIn('id', $lastMessages->pluck('sender_id')->unique())->pluck('first_name', 'id');
+        $statuses = GroupMessageUserStatus::whereIn('message_id', $lastMessages->keys())
+            ->where('user_id', $authUser->id)
+            ->get()
+            ->keyBy('message_id');
+        $unreadByGroup = $this->unreadCountsByGroup($authUser->id, $memberGroups->modelKeys());
+        $emojiByGroup = $this->emojis->previews('group', $memberGroups->mapWithKeys(fn ($group) => [
+            $group->id => $lastMessages->get($group->getAttribute('last_message_id'))?->created_at,
+        ])->all(), $authUser->id);
+
         //
         /** @var \Illuminate\Support\Collection<int, \stdClass> $groups */
-        $groups = collect($groupsQuery->get()->map(function ($group) use ($authUser, $keys) {
-            $lastMessage = $group->messages()->latest()->first();
+        $groups = collect($memberGroups->map(function ($group) use ($authUser, $keys, $lastMessages, $senderNames, $statuses, $unreadByGroup, $emojiByGroup) {
+            $lastMessage = $lastMessages->get($group->getAttribute('last_message_id'));
 
             // Group view state is per-member (group_message_user_statuses), not
             // a column on the message. Received = someone else sent it; viewed =
             // this member has a status row flagged viewed (absent → not viewed).
-            // ponytail: one status lookup per group row, same N+1 shape the rest
-            // of listCombined already has — batch only if the list pages large.
             $gReceived = false;
             $gViewed = false;
             $gSender = null;
@@ -1160,11 +1227,9 @@ class ChatService
                 // Who sent it, so the list reads "Maya: 📷 Photo" as WhatsApp
                 // does in a group; nothing for the viewer's own message.
                 $gSender = $gReceived
-                    ? User::whereKey($lastMessage->getAttribute('sender_id'))->value('first_name')
+                    ? ($senderNames[$lastMessage->getAttribute('sender_id')] ?? null)
                     : null;
-                $status = GroupMessageUserStatus::where('message_id', $lastMessage->getAttribute('id'))
-                    ->where('user_id', $authUser->id)
-                    ->first();
+                $status = $statuses->get($lastMessage->getAttribute('id'));
                 $gViewed = $status !== null && (bool) $status->is_viewed;
             }
 
@@ -1185,10 +1250,10 @@ class ChatService
                 'last_message_viewed' => $gViewed,
                 'last_message_sender' => $gSender,
                 'last_message_time' => $lastMessage?->created_at,
-                'last_emoji' => $this->emojis->preview('group', $group->id, $lastMessage?->created_at, $authUser->id),
+                'last_emoji' => $emojiByGroup[$group->id] ?? null,
                 'is_active' => false,
-                'member_count' => $group->members()->count(),
-                'unread_count' => $this->unreadCountForGroup($authUser->id, $group),
+                'member_count' => (int) $group->getAttribute('members_count'),
+                'unread_count' => $unreadByGroup[$group->id] ?? 0,
                 'muted' => isset($keys['muted']['group:'.$group->id]),
                 'marked_unread' => isset($keys['unread']['group:'.$group->id]),
             ];

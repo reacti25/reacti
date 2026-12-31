@@ -83,29 +83,50 @@ class EmojiService
     }
 
     /**
-     * The chats-list line when an emoji is the newest thing in a chat, as
-     * WhatsApp shows it: 'Maya reacted 😂 to "see you"', or null.
+     * The chats-list line of every chat where an emoji is the newest thing,
+     * as WhatsApp shows it: 'Maya reacted 😂 to "see you"'. One query for the
+     * whole list.
      *
      * @param  string  $type  single | group
-     * @param  int  $chatId  The room id (single) or group id (group).
-     * @param  \DateTimeInterface|null  $after  When the chat's last message was sent.
+     * @param  array<int, \DateTimeInterface|null>  $afterByChat  When each chat's last message was sent, by room id (single) or group id (group).
+     * @return array<int, string> The line by chat id; a chat without one is absent.
      */
-    public function preview(string $type, int $chatId, ?\DateTimeInterface $after, int $viewerId): ?string
+    public function previews(string $type, array $afterByChat, int $viewerId): array
     {
+        if ($afterByChat === []) {
+            return [];
+        }
         [$table, $column] = $type === 'single' ? ['chats', 'room_id'] : ['group_messages', 'group_id'];
-        $row = MessageEmoji::query()
+        // ponytail: one OR branch per chat; chunk the chats if a user ever has
+        // close to a thousand (SQLite's expression depth limit).
+        $rows = MessageEmoji::query()
             ->join($table, $table.'.id', '=', 'message_emojis.message_id')
             ->where('message_emojis.message_type', $type)
-            ->where($table.'.'.$column, $chatId)
             ->whereNull($table.'.deleted_at')
-            ->when($after, fn ($q) => $q->where('message_emojis.updated_at', '>', $after))
+            ->where(function ($chats) use ($afterByChat, $table, $column) {
+                foreach ($afterByChat as $chatId => $after) {
+                    $chats->orWhere(fn ($chat) => $chat
+                        ->where($table.'.'.$column, $chatId)
+                        ->when($after, fn ($q) => $q->where('message_emojis.updated_at', '>', $after)));
+                }
+            })
             ->orderByDesc('message_emojis.updated_at')
-            ->select('message_emojis.*', $table.'.text as message_text', $table.'.file as message_file', $table.'.message_type as kind')
+            ->select('message_emojis.*', $table.'.text as message_text', $table.'.file as message_file', $table.'.message_type as kind', $table.'.'.$column.' as chat_id')
             ->with('user:id,first_name')
-            ->first();
-        if ($row === null) {
-            return null;
+            ->get();
+
+        $lines = [];
+        foreach ($rows as $row) {
+            // Newest first, so the first row of a chat is its line.
+            $lines[$row->getAttribute('chat_id')] ??= $this->previewLine($row, $viewerId);
         }
+
+        return $lines;
+    }
+
+    /** One chats-list line from an emoji row of [previews]. */
+    private function previewLine(MessageEmoji $row, int $viewerId): string
+    {
         $who = $row->user_id === $viewerId ? 'You' : ($row->user->first_name ?? 'Someone');
         $text = trim((string) $row->getAttribute('message_text'));
         $what = match (true) {

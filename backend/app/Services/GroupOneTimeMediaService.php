@@ -53,9 +53,14 @@ class GroupOneTimeMediaService
      */
     public static function url(GroupMessage $message, int $viewerId): ?string
     {
-        // ponytail: one status query per one-time message shown; fine at group
-        // sizes, reuse the eager-loaded messageStatus if a long thread feels slow.
-        $status = GroupMessageUserStatus::where('message_id', $message->id)->where('user_id', $viewerId)->first();
+        // The thread loads the viewer's row with each message, so reuse it. The
+        // loaded rows may belong to someone else (or be none), so ask then.
+        $status = $message->relationLoaded('messageStatus')
+            ? $message->messageStatus->firstWhere('user_id', $viewerId)
+            : null;
+        if (! $status instanceof GroupMessageUserStatus) {
+            $status = GroupMessageUserStatus::where('message_id', $message->id)->where('user_id', $viewerId)->first();
+        }
         if (! self::isFetchable($message, $status)) {
             return null;
         }
@@ -203,13 +208,26 @@ class GroupOneTimeMediaService
             ->whereNull('one_time_erased_at')
             ->when($groupId, fn (Builder $q) => $q->where('group_id', $groupId))
             ->get();
+        if ($live->isEmpty()) {
+            return 0;
+        }
 
-        return $live->filter(function (GroupMessage $media) {
+        // Two queries for all live exchanges together, not two per exchange.
+        $reactions = GroupMessage::whereIn('reply_to_message_id', $live->modelKeys())
+            ->where('message_type', 'reaction')
+            ->withTrashed()
+            ->get();
+        // A reaction its sender deleted is seen by nobody, so nobody owes it.
+        $pending = $this->pendingIds($reactions->reject(fn (GroupMessage $r) => $r->trashed())->concat($live));
+
+        return $live->filter(function (GroupMessage $media) use ($reactions, $pending) {
             if (self::isOver($media)) {
                 return $this->erase($media, 'expired');
             }
+            $exchange = $reactions->where('reply_to_message_id', $media->id)->pluck('id')->push($media->id);
 
-            return $this->everyoneIsDone($media) && $this->erase($media, 'watched');
+            // Everyone is done with the media and with every reaction to it.
+            return $exchange->intersect($pending)->isEmpty() && $this->erase($media, 'watched');
         })->count();
     }
 
@@ -255,27 +273,29 @@ class GroupOneTimeMediaService
     }
 
     /**
-     * Whether every member is done with [$media] and with every reaction to it.
-     * A member is done once their app said so or their open window has passed.
+     * The ids among [$messages] that a member other than the sender is not done
+     * with. A member is done once their app said so or their open window has
+     * passed.
+     *
+     * @param  Collection<int, GroupMessage>  $messages  One-time media and reactions.
+     * @return Collection<int, int>
      */
-    private function everyoneIsDone(GroupMessage $media): bool
+    private function pendingIds(Collection $messages): Collection
     {
-        // A reaction its sender deleted is seen by nobody, so nobody owes it.
-        $live = $this->reactionsTo($media)->reject(fn (GroupMessage $r) => $r->trashed());
-        foreach ($live->push($media) as $message) {
-            $pending = GroupMessageUserStatus::where('message_id', $message->id)
-                ->where('user_id', '!=', $message->sender_id)
-                ->where(fn (Builder $q) => $q->whereNull('opened_at')->orWhere(
-                    fn (Builder $q) => $q->whereNull('done_at')
-                        ->where('opened_at', '>=', now()->subMinutes(OneTimeMediaService::OPEN_WINDOW_MINUTES))
-                ))
-                ->exists();
-            if ($pending) {
-                return false;
-            }
-        }
+        $senders = $messages->pluck('sender_id', 'id');
 
-        return true;
+        // ponytail: one query for all of them; the sender's own row is dropped
+        // here because "not the sender" differs per message. Move it into SQL
+        // with a join if the prune command ever sweeps thousands at once.
+        return GroupMessageUserStatus::whereIn('message_id', $senders->keys())
+            ->where(fn (Builder $q) => $q->whereNull('opened_at')->orWhere(
+                fn (Builder $q) => $q->whereNull('done_at')
+                    ->where('opened_at', '>=', now()->subMinutes(OneTimeMediaService::OPEN_WINDOW_MINUTES))
+            ))
+            ->get(['message_id', 'user_id'])
+            ->reject(fn (GroupMessageUserStatus $row) => (int) $row->user_id === (int) $senders[$row->message_id])
+            ->pluck('message_id')
+            ->unique();
     }
 
     /** @return Collection<int, GroupMessage> The reactions sent to [$media]. */
