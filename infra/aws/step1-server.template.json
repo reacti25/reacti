@@ -550,7 +550,8 @@
           "why": "Keeps 1 API server running and adds a second under load. The load balancer's health check decides if a server is alive. A deploy is a new launch template version: servers are replaced one at a time and one always stays in service.",
           "must": [
             "Keep the launch template version pinned to LatestVersionNumber: that is what makes a template change roll the servers.",
-            "No DesiredCapacity here: the scaling policy owns it, and a stack update must not reset it."
+            "No DesiredCapacity here: the scaling policy owns it, and a stack update must not reset it.",
+            "Keep DefaultInstanceWarmup: a server's start-up CPU burst is above the scaling target, and without the warm-up every new server made the group launch a second one (seen on staging 2026-12-31)."
           ]
         }
       },
@@ -560,6 +561,7 @@
         "VPCZoneIdentifier": [{ "Ref": "SubnetA" }, { "Ref": "SubnetB" }],
         "HealthCheckType": "ELB",
         "HealthCheckGracePeriod": 300,
+        "DefaultInstanceWarmup": 300,
         "TargetGroupARNs": [{ "Ref": "ApiTargetGroup" }],
         "LaunchTemplate": {
           "LaunchTemplateId": { "Ref": "ApiLaunchTemplate" },

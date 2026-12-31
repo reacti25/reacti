@@ -453,6 +453,8 @@ class AwsStackTemplateTest extends TestCase
         $this->assertArrayNotHasKey('DesiredCapacity', $properties);
         $this->assertSame('ELB', $properties['HealthCheckType']);
         $this->assertSame(300, $properties['HealthCheckGracePeriod']);
+        // Start-up CPU must not count toward the scaling target, or every new server launches a second one.
+        $this->assertSame(300, $properties['DefaultInstanceWarmup']);
         $this->assertSame([['Ref' => 'SubnetA'], ['Ref' => 'SubnetB']], $properties['VPCZoneIdentifier']);
         $this->assertSame([['Ref' => 'ApiTargetGroup']], $properties['TargetGroupARNs']);
         $this->assertSame(['Fn::GetAtt' => ['ApiLaunchTemplate', 'LatestVersionNumber']], $properties['LaunchTemplate']['Version']);
