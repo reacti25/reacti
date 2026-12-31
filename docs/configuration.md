@@ -45,8 +45,8 @@ reaction/viewed events. Without it, chat falls back to no live updates.
 
 | Variable | Meaning |
 |---|---|
-| `FIREBASE_CREDENTIALS` | Path to the Firebase service-account JSON (the file lives **outside** the repo, e.g. `storage/app/firebase/credentials.json`). |
-| `FIREBASE_PROJECT` | Firebase project id. |
+| `FIREBASE_CREDENTIALS` | Path to the Firebase service-account JSON (the file lives **outside** the repo, e.g. `storage/app/firebase/credentials.json`). This is what Hostinger uses. On a server with no such file (the AWS container) the value may instead be the JSON itself as one line: a value starting with `{` is read as JSON, anything else as a path. Secret in that form. Pinned by `backend/tests/Feature/Firebase/FirebaseCredentialsFromEnvTest.php`. |
+| `FIREBASE_PROJECT` | Which entry of the Firebase package config to use. Only `app` exists, and it is the default when unset. It is **not** the Google project id: that comes from the service account. |
 
 ## Optional / feature-gated
 
