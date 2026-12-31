@@ -23,6 +23,8 @@ use PHPUnit\Framework\TestCase;
  *    internet, no SSH, least-privilege role, IMDSv2, encrypted disks.
  * 4. The sizes agreed with the AWS architect stay as agreed (2 zones,
  *    API 1 to 2 servers, one live server).
+ * 5. GitHub pushes images without a stored key, and only from this
+ *    repository's AWS branch.
  */
 class AwsStackTemplateTest extends TestCase
 {
@@ -54,6 +56,7 @@ class AwsStackTemplateTest extends TestCase
         'AWS::EC2::LaunchTemplate' => ['LatestVersionNumber'],
         'AWS::ElasticLoadBalancingV2::LoadBalancer' => ['DNSName'],
         'AWS::IAM::InstanceProfile' => ['Arn'],
+        'AWS::IAM::Role' => ['Arn'],
         'AWS::Logs::LogGroup' => ['Arn'],
         'AWS::ECR::Repository' => ['Arn', 'RepositoryUri'],
     ];
@@ -391,7 +394,8 @@ class AwsStackTemplateTest extends TestCase
         }
 
         $this->assertSame([], $starActions);
-        $this->assertSame([['ecr:GetAuthorizationToken']], $starResources);
+        // One per role: the servers' pull role and GitHub's push role.
+        $this->assertSame([['ecr:GetAuthorizationToken'], ['ecr:GetAuthorizationToken']], $starResources);
     }
 
     /** The one managed policy is the Session Manager one; settings are readable for this environment only. */
@@ -601,7 +605,63 @@ class AwsStackTemplateTest extends TestCase
             $rules[0]['selection'],
         );
         $this->assertCount(1, $rules);
-        $this->assertSame(['RepositoryArn', 'RepositoryUri'], array_keys($template['Outputs']));
+        $this->assertSame(['RepositoryArn', 'RepositoryUri', 'ImagePushRoleArn'], array_keys($template['Outputs']));
+    }
+
+    /** Only a GitHub Actions run of this repository on this one branch may take the push role; anything looser lets other repositories push images. */
+    #[Test]
+    public function push_role_trusts_only_github_runs_of_this_repository_on_the_aws_branch(): void
+    {
+        $resources = self::template(self::SHARED)['Resources'];
+
+        $this->assertSame(
+            ['Url' => 'https://token.actions.githubusercontent.com', 'ClientIdList' => ['sts.amazonaws.com']],
+            $resources['GitHubOidcProvider']['Properties'],
+        );
+        $this->assertSame([[
+            'Effect' => 'Allow',
+            'Principal' => ['Federated' => ['Ref' => 'GitHubOidcProvider']],
+            'Action' => 'sts:AssumeRoleWithWebIdentity',
+            'Condition' => ['StringEquals' => [
+                'token.actions.githubusercontent.com:aud' => 'sts.amazonaws.com',
+                'token.actions.githubusercontent.com:sub' => 'repo:reacti25/reacti:ref:refs/heads/aws-step1-server',
+            ]],
+        ]], $resources['ImagePushRole']['Properties']['AssumeRolePolicyDocument']['Statement']);
+    }
+
+    /** The push role can sign in to the registry and push to the one repository, nothing more. */
+    #[Test]
+    public function push_role_can_only_push_to_the_one_image_repository(): void
+    {
+        $role = self::template(self::SHARED)['Resources']['ImagePushRole']['Properties'];
+        $statements = array_column($role['Policies'][0]['PolicyDocument']['Statement'], null, 'Sid');
+
+        $this->assertSame(['AssumeRolePolicyDocument', 'Policies'], array_keys($role));
+        $this->assertCount(1, $role['Policies']);
+        $this->assertSame(['EcrLogin', 'EcrPush'], array_keys($statements));
+        $this->assertSame([
+            'ecr:BatchCheckLayerAvailability', 'ecr:InitiateLayerUpload', 'ecr:UploadLayerPart',
+            'ecr:CompleteLayerUpload', 'ecr:PutImage', 'ecr:BatchGetImage',
+        ], $statements['EcrPush']['Action']);
+        $this->assertSame(['Fn::GetAtt' => ['Repository', 'Arn']], $statements['EcrPush']['Resource']);
+    }
+
+    /** The push workflow runs only for the branch the role trusts, holds only the two rights it needs, pins what sees the AWS access, and keeps the account number out of this public repo. */
+    #[Test]
+    public function image_push_workflow_runs_only_on_the_aws_branch_with_two_permissions(): void
+    {
+        $workflow = file_get_contents(self::DIR.'../../.github/workflows/aws-image.yml');
+        preg_match('/^on:\n((?: .*\n)+)/m', $workflow, $trigger);
+        preg_match_all('/^ *permissions:\n((?: +.*\n)+)/m', $workflow, $permissions);
+        preg_match_all('/uses: (?!actions\/)\S+/', $workflow, $thirdParty);
+
+        $this->assertSame(
+            "  push:\n    branches: [aws-step1-server]\n    paths:\n      - 'backend/**'\n      - '.github/workflows/aws-image.yml'\n",
+            $trigger[1],
+        );
+        $this->assertSame(["  contents: read\n  id-token: write\n"], $permissions[1]);
+        $this->assertSame([], preg_grep('/@[0-9a-f]{40}$/', $thirdParty[0], PREG_GREP_INVERT));
+        $this->assertDoesNotMatchRegularExpression('/(?<![0-9a-f])\d{12}(?![0-9a-f])/', $workflow);
     }
 
     /**

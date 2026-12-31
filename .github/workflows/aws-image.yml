@@ -1,0 +1,73 @@
+name: AWS image
+
+# Builds backend/Dockerfile for arm64 (what the AWS servers run) and pushes it
+# to the image repository in AWS, tagged with the commit. No AWS key is stored
+# in GitHub: the run shows AWS a short-lived GitHub token and gets the push
+# role of infra/aws/shared.template.json, which trusts this repository and
+# this branch only. The role and the repository address are repository
+# variables, so the AWS account number stays out of this public repo.
+# AWS move step 1.
+
+on:
+  push:
+    branches: [aws-step1-server]
+    paths:
+      - 'backend/**'
+      - '.github/workflows/aws-image.yml'
+
+# A newer push replaces an older run: only the newest commit needs an image.
+concurrency:
+  group: aws-image
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  push:
+    name: Build & push (arm64)
+    # No "environment:" here: it would change the token's subject and the
+    # role would refuse the run.
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    env:
+      ROLE_ARN: ${{ vars.AWS_IMAGE_ROLE_ARN }}
+      REPOSITORY_URI: ${{ vars.AWS_IMAGE_REPOSITORY_URI }}
+      IMAGE: ${{ vars.AWS_IMAGE_REPOSITORY_URI }}:${{ github.sha }}
+    steps:
+      - name: Check the repository variables
+        run: |
+          if [ -z "$ROLE_ARN" ] || [ -z "$REPOSITORY_URI" ]; then
+            echo "::error::Set the repository variables AWS_IMAGE_ROLE_ARN and AWS_IMAGE_REPOSITORY_URI first."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      # Same context, Dockerfile and (no) build args as container-ci.yml.
+      # Built before the AWS sign-in, so the build never sees AWS access.
+      # ponytail: plain docker build, no layer cache; add buildx + cache when the build time hurts.
+      - name: Build the image
+        env:
+          # One plain image per tag: the digest in the summary is the image itself.
+          BUILDX_NO_DEFAULT_ATTESTATIONS: 1
+        run: docker build -t "$IMAGE" backend
+
+      - name: Sign in to AWS (no stored key)
+        uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
+        with:
+          role-to-assume: ${{ vars.AWS_IMAGE_ROLE_ARN }}
+          aws-region: eu-west-2
+
+      - name: Push the image
+        run: |
+          set -euo pipefail
+          aws ecr get-login-password --region eu-west-2 \
+            | docker login --username AWS --password-stdin "${REPOSITORY_URI%%/*}"
+          docker push "$IMAGE"
+          {
+            echo "Pushed \`$IMAGE\`"
+            echo
+            echo "Digest: \`$(docker image inspect --format '{{index .RepoDigests 0}}' "$IMAGE")\`"
+          } >> "$GITHUB_STEP_SUMMARY"
