@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-31T21:43:30Z",
+  "generatedAt": "2026-12-31T22:06:29Z",
   "runs": [
     {
-      "id": 53043042466,
+      "id": 53045832873,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-31T21:43:19Z",
-      "updatedAt": "2026-12-31T21:43:26Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53043042466",
+      "createdAt": "2026-12-31T22:06:18Z",
+      "updatedAt": "2026-12-31T22:06:25Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53045832873",
       "durationSec": 7
+    },
+    {
+      "id": 53043069853,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "362bf60f4b7924a05c0a304c5ea4e3f4465b6f69",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-31T21:43:32Z",
+      "updatedAt": "2026-12-31T21:43:57Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53043069853",
+      "durationSec": 25
+    },
+    {
+      "id": 53043042466,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-31T21:43:19Z",
+      "updatedAt": "2026-12-31T21:43:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53043042466",
+      "durationSec": 15
     },
     {
       "id": 53042778661,
@@ -43,41 +69,41 @@
     {
       "id": 53042778638,
       "name": "Container CI",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "aws-step1-server",
+      "headSha": "3bcef9572ececa233ab5298b2f1c72acc208eee7",
+      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
+      "createdAt": "2026-12-31T21:41:09Z",
+      "updatedAt": "2026-12-31T21:45:05Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53042778638",
+      "durationSec": 236
+    },
+    {
+      "id": 53042778626,
+      "name": "Testing lab",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "aws-step1-server",
       "headSha": "3bcef9572ececa233ab5298b2f1c72acc208eee7",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T21:41:09Z",
-      "updatedAt": "2026-12-31T21:41:15Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53042778638",
-      "durationSec": 6
-    },
-    {
-      "id": 53042778626,
-      "name": "Testing lab",
-      "status": "queued",
-      "conclusion": "",
-      "headBranch": "aws-step1-server",
-      "headSha": "3bcef9572ececa233ab5298b2f1c72acc208eee7",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2026-12-31T21:41:09Z",
-      "updatedAt": "2026-12-31T21:41:18Z",
+      "updatedAt": "2026-12-31T21:51:28Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53042778626",
-      "durationSec": 9
+      "durationSec": 619
     },
     {
       "id": 53042778621,
       "name": "Flutter CI",
-      "status": "queued",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "aws-step1-server",
       "headSha": "3bcef9572ececa233ab5298b2f1c72acc208eee7",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T21:41:09Z",
-      "updatedAt": "2026-12-31T21:41:09Z",
+      "updatedAt": "2026-12-31T22:06:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53042778621",
-      "durationSec": 0
+      "durationSec": 1507
     },
     {
       "id": 53042778585,
@@ -95,15 +121,15 @@
     {
       "id": 53042778584,
       "name": "AWS stack CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "aws-step1-server",
       "headSha": "3bcef9572ececa233ab5298b2f1c72acc208eee7",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T21:41:09Z",
-      "updatedAt": "2026-12-31T21:41:12Z",
+      "updatedAt": "2026-12-31T21:44:24Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53042778584",
-      "durationSec": 3
+      "durationSec": 195
     },
     {
       "id": 53042778572,
@@ -134,28 +160,28 @@
     {
       "id": 53042772721,
       "name": "Container CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "aws-step1-server",
       "headSha": "3bcef9572ececa233ab5298b2f1c72acc208eee7",
       "displayTitle": "fix(aws): a staging server serves the staging app's link files",
       "createdAt": "2026-12-31T21:41:07Z",
-      "updatedAt": "2026-12-31T21:41:12Z",
+      "updatedAt": "2026-12-31T21:45:03Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53042772721",
-      "durationSec": 5
+      "durationSec": 236
     },
     {
       "id": 53042772699,
       "name": "AWS stack CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "aws-step1-server",
       "headSha": "3bcef9572ececa233ab5298b2f1c72acc208eee7",
       "displayTitle": "fix(aws): a staging server serves the staging app's link files",
       "createdAt": "2026-12-31T21:41:07Z",
-      "updatedAt": "2026-12-31T21:41:10Z",
+      "updatedAt": "2026-12-31T21:45:04Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53042772699",
-      "durationSec": 3
+      "durationSec": 237
     },
     {
       "id": 53029692424,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-31T18:28:16Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53016846105",
       "durationSec": 93
-    },
-    {
-      "id": 53016846085,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "cancelled",
-      "headBranch": "aws-step1-server",
-      "headSha": "62a30a20bf86514036eac0883b5a171d780f522b",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2026-12-31T18:26:43Z",
-      "updatedAt": "2026-12-31T18:54:01Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53016846085",
-      "durationSec": 1638
-    },
-    {
-      "id": 53016838446,
-      "name": "AWS stack CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "aws-step1-server",
-      "headSha": "62a30a20bf86514036eac0883b5a171d780f522b",
-      "displayTitle": "test(aws): smoke script takes the two account emails",
-      "createdAt": "2026-12-31T18:26:40Z",
-      "updatedAt": "2026-12-31T18:28:21Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53016838446",
-      "durationSec": 101
     }
   ]
 }
