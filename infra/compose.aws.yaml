@@ -18,8 +18,10 @@
 #   docker compose -f infra/compose.aws.yaml up -d --wait
 #   python3 infra/scripts/smoke_aws.py ...   (see .github/workflows/aws-stack-ci.yml)
 #
-# Hostnames api.reacti.test and ws.reacti.test must resolve to the ALB (CI
-# adds them to /etc/hosts). Certificates come from infra/fake-alb/certs
+# Hostnames api.reacti.test and ws.reacti.test must resolve to the ALB
+# container's own address (CI adds them to /etc/hosts after the stack is up).
+# The stack publishes no port on the machine it runs on: port 443 on GitHub's
+# machines is sometimes taken, which failed 3 of 21 runs. Certificates come from infra/fake-alb/certs
 # (generated in CI). Every credential here is a throwaway for this stack.
 
 x-app-env: &app-env
@@ -187,8 +189,6 @@ services:
   # upgrade. See fake-alb/nginx.conf.
   alb:
     image: nginx:1.27-alpine
-    ports:
-      - "443:443"
     volumes:
       - ./fake-alb/nginx.conf:/etc/nginx/nginx.conf:ro
       - ./fake-alb/certs:/etc/nginx/certs:ro

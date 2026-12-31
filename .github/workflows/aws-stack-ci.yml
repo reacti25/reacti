@@ -79,7 +79,6 @@ jobs:
             -subj "/CN=reacti.test" \
             -addext "subjectAltName=DNS:api.reacti.test,DNS:ws.reacti.test"
           chmod 644 fake-alb/certs/*.pem
-          echo "127.0.0.1 api.reacti.test ws.reacti.test" | sudo tee -a /etc/hosts
 
       - name: Test media (a 40 MB "video" and a small reaction clip)
         # The API validates uploads by MIME sniffing (an ISO media `ftyp` box)
@@ -98,7 +97,13 @@ jobs:
           ls -la /tmp/*.mp4
 
       - name: Start the stack
-        run: docker compose -f compose.aws.yaml up -d --wait --wait-timeout 240
+        # The test hostnames point at the ALB container's own address, so
+        # the stack needs no port on the runner (443 there is sometimes taken).
+        run: |
+          docker compose -f compose.aws.yaml up -d --wait --wait-timeout 240
+          alb_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose -f compose.aws.yaml ps -q alb)")"
+          [[ "$alb_ip" =~ ^[0-9.]+$ ]] || { echo "no ALB address: '$alb_ip'"; exit 1; }
+          echo "$alb_ip api.reacti.test ws.reacti.test" | sudo tee -a /etc/hosts
 
       - name: Smoke (API and media through the ALB, events over the websocket)
         run: |
