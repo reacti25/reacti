@@ -3,8 +3,9 @@
 # the database and the media files stay on Hostinger).
 #
 # It lives in the image at /opt/reacti-host. The server's first-boot script
-# (UserData in infra/aws/step1-server.template.json) installs Docker, pulls the
-# image, copies this folder out of it and runs:
+# (UserData in infra/aws/step1-server.template.json) installs Docker and fuse3
+# (all the files link needs on the host, see mount_files), pulls the image,
+# copies this folder out of it and runs:
 #
 #   boot.sh <role> <env> <image> <region>
 #     role    api  = the web container (image default command)
@@ -156,15 +157,17 @@ start_unit() {
 # working. A unit and not a bare command, so the rule is back after a reboot,
 # before docker starts the containers again.
 #
-# UNVERIFIED (no AWS server exists yet): that installing docker on Amazon
-# Linux 2023 brings /usr/sbin/iptables with the owner match, and that www-data
-# in the image is user 33 (the files link below assumes the same).
+# Installing docker on Amazon Linux 2023 brings iptables (checked on a real
+# server). UNVERIFIED: that it sits at /usr/sbin/iptables with the owner
+# match, and that www-data in the image is user 33 (the files link below
+# assumes the same).
 #
 # ponytail: covers the container's own user only. A process running as root
-# inside a container is not matched (the image runs as www-data), and the IPv6
-# metadata address is not covered (the launch templates leave it switched
-# off). If the app ever gets AWS access of its own, give it a narrower role
-# another way instead of removing this.
+# inside a container is not matched (the app containers run as www-data; the
+# files link containers do run as root, and run sshfs and nothing else), and
+# the IPv6 metadata address is not covered (the launch templates leave it
+# switched off). If the app ever gets AWS access of its own, give it a narrower
+# role another way instead of removing this.
 guard_metadata() {
     start_unit reacti-metadata-guard <<UNIT
 [Unit]
@@ -204,31 +207,55 @@ UNIT
 # Files link: mount the two Hostinger media folders under $MOUNTS. The whole
 # mount method is in this one function so it can be swapped.
 #
-# UNVERIFIED (no AWS server exists yet): that Amazon Linux 2023 on ARM offers
-# the fuse-sshfs package (its core has fuse3; sshfs may need the SPAL extra
-# repository, a build from source, or rclone mount instead), and that www-data
-# in the image is user 33. If the install fails the server stops here, loudly.
+# Amazon Linux 2023 has no sshfs package (checked on a real ARM server), so
+# sshfs runs in a container from the app image, which carries it. The host
+# needs only docker and fuse3, which the first-boot script installs. The
+# container needs SYS_ADMIN and /dev/fuse to mount at all, and it gets $MOUNTS
+# as "rshared" so the mount it makes inside shows up on the host as well. Of
+# the host-only material it sees the files-link key and the pinned host key,
+# read-only, and nothing else.
 #
-# ponytail: a dropped connection reconnects in place, but if sshfs itself dies
-# and is started again, running containers keep the dead folder (I/O errors,
-# never silent loss) until they restart; the marker is checked at container
-# start only. Add a watcher that restarts the containers if that ever happens.
+# A link container that died leaves a dead mount behind. So before every start
+# a leftover container of that name is removed and the mountpoint is lazily
+# unmounted, and it is unmounted again after every stop.
+#
+# The mountpoints belong to root with mode 755 and are never handed to the
+# container user: while a link is down the app (user 33) gets "permission
+# denied" on the bare folder instead of saving uploads on this server's disk.
+# The mode is given only when the folder is made, because on a later run the
+# folder may be the live mount and a chmod would then reach Hostinger.
+#
+# UNVERIFIED: the method was proven on a real server with a plain Debian 13
+# image, not yet with the app image itself, and www-data being user 33 in the
+# app image is still assumed.
+#
+# ponytail: the marker is checked at container start only. While a link is
+# down, running containers get errors on media (never silent loss) and see the
+# files again when it is back, with no restart (see run_container). Add a
+# watcher only if that ever proves not enough.
 mount_files() {
     local name remote
-    command -v sshfs >/dev/null || dnf install -y fuse-sshfs
+    mkdir -p "$MOUNTS"
+    # The container user must be able to pass through the folder it is given.
+    chmod 755 "$MOUNTS"
     for name in uploads one-time; do
         remote="$UPLOADS_PATH"
         [ "$name" = uploads ] || remote="$ONE_TIME_PATH"
-        mkdir -p "$MOUNTS/$name"
+        if [ ! -d "$MOUNTS/$name" ]; then
+            mkdir "$MOUNTS/$name"
+            chmod 755 "$MOUNTS/$name"
+        fi
         start_unit "reacti-files-$name" <<UNIT
 [Unit]
 Description=Reacti link to the Hostinger media folder ($name)
-After=network-online.target
-Wants=network-online.target
+After=network-online.target docker.service
+Wants=network-online.target docker.service
 
 [Service]
+ExecStartPre=-/usr/bin/docker rm -f reacti-files-$name
 ExecStartPre=-/usr/bin/umount -l $MOUNTS/$name
-ExecStart=/usr/bin/sshfs -f $LINK_USER@$LINK_HOST:$remote $MOUNTS/$name -o IdentityFile=$CONF/files-link.key,port=$LINK_PORT,BatchMode=yes,IdentitiesOnly=yes,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,StrictHostKeyChecking=yes,UserKnownHostsFile=$CONF/known_hosts,allow_other,uid=33,gid=33
+ExecStart=/usr/bin/docker run --rm --name reacti-files-$name --network host --user root --cap-add SYS_ADMIN --device /dev/fuse --entrypoint sshfs -v $MOUNTS:$MOUNTS:rshared -v $CONF/files-link.key:/run/reacti/files-link.key:ro -v $CONF/known_hosts:/run/reacti/known_hosts:ro $IMAGE -f $LINK_USER@$LINK_HOST:$remote $MOUNTS/$name -o IdentityFile=/run/reacti/files-link.key,port=$LINK_PORT,BatchMode=yes,IdentitiesOnly=yes,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,StrictHostKeyChecking=yes,UserKnownHostsFile=/run/reacti/known_hosts,allow_other,uid=33,gid=33
+ExecStopPost=-/usr/bin/umount -l $MOUNTS/$name
 Restart=always
 RestartSec=10
 
@@ -241,6 +268,14 @@ UNIT
 # Start one container: run_container <name> [command...]. No command means the
 # image default (the web server). A container that starts before its media
 # folder is mounted fails the start check and docker starts it again.
+#
+# The container gets $MOUNTS, the folder above the two mountpoints, as
+# "rslave", and not the mountpoints themselves: a container given a mounted
+# folder directly keeps the dead mount for good once the files link restarts,
+# while one given the folder above sees the new mount at once (checked on a
+# real server). REACTI_MEDIA_ROOT tells the image where that folder is, and
+# docker/entrypoint.d/4-reacti-media-links.sh links the app's two media paths
+# into it, so paths, URLs and REACTI_REQUIRE_FILE stay as they are.
 run_container() {
     local name="$1" logs=()
     shift
@@ -252,8 +287,7 @@ run_container() {
     docker rm -f "$name" >/dev/null 2>&1 || true
     docker run -d --name "$name" --network host --restart unless-stopped \
         --env-file "$CONF/app.env" \
-        -v "$MOUNTS/uploads:/var/www/html/public/uploads" \
-        -v "$MOUNTS/one-time:/var/www/html/storage/app/private/one-time" \
+        -e REACTI_MEDIA_ROOT=/srv/reacti -v "$MOUNTS:/srv/reacti:rslave" \
         "${logs[@]}" "$IMAGE" "$@"
 }
 

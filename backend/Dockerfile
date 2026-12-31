@@ -33,12 +33,18 @@ USER root
 RUN install-php-extensions gd intl bcmath exif
 # The base image lags Debian's security fixes (the image scan found 60 fixed
 # findings in one package), so take the current fixes at build time.
+# sshfs: Amazon Linux 2023 has no sshfs package, so each AWS server runs its
+# link to the Hostinger media folders from this image (docker/host/boot.sh).
+# The app itself never calls it.
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends sshfs \
     && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 docker/bin/reacti /usr/local/bin/reacti
-# Start check: the base entrypoint sources every /etc/entrypoint.d/*.sh before
-# any command, so a missing Hostinger files folder stops every role (it does
-# nothing unless REACTI_REQUIRE_FILE is set).
+# Start-up scripts: the base entrypoint sources every /etc/entrypoint.d/*.sh
+# in name order before any command. 4-reacti-media-links.sh points the two
+# media paths at the folders an AWS server mounts (it does nothing unless
+# REACTI_MEDIA_ROOT is set). Then the start check stops every role when a
+# Hostinger files folder is missing (nothing unless REACTI_REQUIRE_FILE is set).
 COPY docker/entrypoint.d/ /etc/entrypoint.d/
 # Host start-up scripts for the AWS servers. They never run inside a container:
 # each server copies this folder out of the image and runs boot.sh, so the

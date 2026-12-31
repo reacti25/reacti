@@ -23,9 +23,13 @@ class HostScriptsTest extends TestCase
 
     private const BOOT = 'docker/host/boot.sh';
 
+    private const MEDIA_LINKS = 'docker/entrypoint.d/4-reacti-media-links.sh';
+
     private const START_CHECK = 'docker/entrypoint.d/5-reacti-require-file.sh';
 
     private const LAUNCHER = 'docker/bin/reacti';
+
+    private const SCRIPTS = [self::BOOT, self::MEDIA_LINKS, self::START_CHECK, self::LAUNCHER];
 
     /** A failed step must stop the boot, and no file it writes may be readable by others. */
     #[Test]
@@ -41,7 +45,7 @@ class HostScriptsTest extends TestCase
     #[Test]
     public function no_script_traces_its_commands(): void
     {
-        foreach ([self::BOOT, self::START_CHECK, self::LAUNCHER] as $script) {
+        foreach (self::SCRIPTS as $script) {
             $this->assertSame(0, preg_match('/^\s*set\s+(-[a-wyz]*x|-o\s+xtrace)/mi', self::read($script)), $script);
         }
     }
@@ -50,13 +54,105 @@ class HostScriptsTest extends TestCase
     #[Test]
     public function no_script_weakens_the_host_key_check(): void
     {
-        foreach ([self::BOOT, self::START_CHECK, self::LAUNCHER] as $script) {
+        foreach (self::SCRIPTS as $script) {
             foreach (['StrictHostKeyChecking=no', 'accept-new', 'ssh-keyscan'] as $forbidden) {
                 $this->assertStringNotContainsStringIgnoringCase($forbidden, self::read($script), "$script: $forbidden");
             }
         }
         // Once for the database link and once for the files link.
         $this->assertSame(2, substr_count(implode("\n", self::codeLines(self::BOOT)), 'StrictHostKeyChecking=yes'));
+    }
+
+    /** Amazon Linux 2023 has no sshfs package, so the files link runs sshfs in a container from the app image. */
+    #[Test]
+    public function the_files_link_runs_sshfs_in_a_container_that_may_mount_and_shares_the_mount_with_the_host(): void
+    {
+        $boot = self::codeLines(self::BOOT);
+        $starts = array_values(preg_grep('/^ExecStart=\/usr\/bin\/docker run /', $boot));
+
+        $this->assertCount(1, $starts);
+        $this->assertStringStartsWith('ExecStart=/usr/bin/docker run --rm --name reacti-files-$name ', $starts[0]);
+        foreach ([
+            ' --cap-add SYS_ADMIN ',
+            ' --device /dev/fuse ',
+            ' --entrypoint sshfs ',
+            ' -v $MOUNTS:$MOUNTS:rshared ',
+            ' -v $CONF/files-link.key:/run/reacti/files-link.key:ro ',
+            ' -v $CONF/known_hosts:/run/reacti/known_hosts:ro ',
+            ' $IMAGE -f $LINK_USER@$LINK_HOST:$remote $MOUNTS/$name -o ',
+            'StrictHostKeyChecking=yes,UserKnownHostsFile=/run/reacti/known_hosts,',
+            'allow_other,uid=33,gid=33',
+        ] as $part) {
+            $this->assertStringContainsString($part, $starts[0]);
+        }
+        foreach (['--privileged', 'db-link.key', 'app.env'] as $forbidden) {
+            $this->assertStringNotContainsString($forbidden, $starts[0]);
+        }
+        // The host has no sshfs of its own and the boot script installs nothing.
+        $this->assertSame([], preg_grep('/\/usr\/bin\/sshfs|fuse-sshfs|\b(dnf|yum|apt-get) /', $boot));
+    }
+
+    /** A link container that died leaves a dead mount, which only a lazy unmount clears. */
+    #[Test]
+    public function the_files_link_clears_the_old_container_and_the_dead_mount_around_every_start(): void
+    {
+        $boot = self::codeLines(self::BOOT);
+        $unit = array_slice($boot, array_search('start_unit "reacti-files-$name" <<UNIT', $boot, true));
+        $unit = array_slice($unit, 0, array_search('UNIT', $unit, true));
+
+        $this->assertSame([
+            'ExecStartPre=-/usr/bin/docker rm -f reacti-files-$name',
+            'ExecStartPre=-/usr/bin/umount -l $MOUNTS/$name',
+            'ExecStart=/usr/bin/docker run',
+            'ExecStopPost=-/usr/bin/umount -l $MOUNTS/$name',
+            'Restart=always',
+            'RestartSec=10',
+        ], array_values(preg_filter(
+            ['/^(ExecStart=\/usr\/bin\/docker run) .*$/', '/^((Exec|Restart).*)$/'],
+            ['$1', '$1'],
+            $unit,
+        )));
+    }
+
+    /** While a link is down the app must get "permission denied" on the bare folder, so the folders stay root's. */
+    #[Test]
+    public function the_boot_script_never_hands_the_mount_folders_to_the_container_user(): void
+    {
+        $boot = self::codeLines(self::BOOT);
+
+        $this->assertSame([], preg_grep('/\bchown\b/', $boot));
+        $this->assertSame(
+            ['chmod 755 "$MOUNTS"', 'chmod 755 "$MOUNTS/$name"'],
+            array_values(preg_grep('/\bchmod\b.*\$MOUNTS/', $boot)),
+        );
+    }
+
+    /** A container given a mounted folder directly keeps the dead mount after the link restarts; the folder above does not. */
+    #[Test]
+    public function app_containers_get_the_folder_above_the_mounts_as_rslave_and_never_a_mount_itself(): void
+    {
+        $boot = self::codeLines(self::BOOT);
+
+        $this->assertContains('-e REACTI_MEDIA_ROOT=/srv/reacti -v "$MOUNTS:/srv/reacti:rslave" \\', $boot);
+        $this->assertSame([], preg_grep('/-v\s+"?\$MOUNTS\/|:\/var\/www\/html/', $boot));
+    }
+
+    /** The image carries sshfs for the files link, and links the two media paths before the start check looks for them. */
+    #[Test]
+    public function the_image_carries_sshfs_and_links_the_media_paths_before_the_start_check(): void
+    {
+        $links = self::codeLines(self::MEDIA_LINKS);
+        $hooks = array_map('basename', glob(self::BACKEND.'docker/entrypoint.d/*.sh'));
+        natsort($hooks);
+
+        $this->assertContains('&& apt-get install -y --no-install-recommends sshfs \\', self::codeLines('Dockerfile'));
+        $this->assertSame([basename(self::MEDIA_LINKS), basename(self::START_CHECK)], array_values($hooks));
+        // Unset, as on Hostinger and in CI, the whole script is skipped.
+        $this->assertSame('if [ -n "${REACTI_MEDIA_ROOT:-}" ]; then', $links[0]);
+        $this->assertSame('fi', end($links));
+        $this->assertContains('for reacti_link in public/uploads:uploads storage/app/private/one-time:one-time; do', $links);
+        // Nothing but an empty folder may give way to a link.
+        $this->assertSame([], preg_grep('/\brm\b/', $links));
     }
 
     /** The server copies the host scripts out of the image, and every role runs the start check. */

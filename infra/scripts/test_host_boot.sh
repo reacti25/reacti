@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# Test of the AWS host start-up script and the start check, with no AWS and no
-# Docker: stand-in `aws`, `docker`, `systemctl`, `dnf` and `sshfs` programs on
-# PATH write down how they were called, and boot.sh writes under a temp folder
-# (REACTI_HOST_ROOT) instead of the real /etc and /srv.
+# Test of the AWS host start-up script, the media links and the start check,
+# with no AWS and no Docker: stand-in `aws`, `docker`, `systemctl` and `dnf`
+# programs on PATH write down how they were called, and boot.sh writes under a
+# temp folder (REACTI_HOST_ROOT) instead of the real /etc and /srv. There is
+# no stand-in `sshfs` on purpose: the host must never call one of its own.
 #
 #   bash infra/scripts/test_host_boot.sh      exit 0 = every check passed
 #
@@ -14,6 +15,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 BOOT="$HERE/../../backend/docker/host/boot.sh"
 CHECK="$HERE/../../backend/docker/entrypoint.d/5-reacti-require-file.sh"
+LINKS="$HERE/../../backend/docker/entrypoint.d/4-reacti-media-links.sh"
 TMP=$(mktemp -d)
 trap 'rm -rf "$TMP"' EXIT
 R="$TMP/root"
@@ -33,7 +35,7 @@ has_line() { grep -qxF -- "$2" "$1" || fail "$1 should have the line: $2"; }
 
 # Stand-in programs. Each one appends "<program> <arguments>" to the call log.
 mkdir "$TMP/bin"
-for tool in docker systemctl dnf sshfs; do
+for tool in docker systemctl dnf; do
     printf '#!/bin/sh\necho "%s $*" >>"$STUB_LOG"\n' "$tool" >"$TMP/bin/$tool"
 done
 # aws also answers like Parameter Store would (text output). A STUB_LINK_*
@@ -71,7 +73,9 @@ boot() {
     REACTI_HOST_ROOT="$R" PATH="$TMP/bin:$PATH" bash "$BOOT" "$1" test example.test/reacti:1 eu-west-2
 }
 
-MEDIA="-v $R/srv/reacti/uploads:/var/www/html/public/uploads -v $R/srv/reacti/one-time:/var/www/html/storage/app/private/one-time"
+# App containers get the folder above the two mountpoints as "rslave", never a
+# mountpoint itself, so they see the files again after the files link restarts.
+MEDIA="-e REACTI_MEDIA_ROOT=/srv/reacti -v $R/srv/reacti:/srv/reacti:rslave"
 RUN="--network host --restart unless-stopped --env-file $R/etc/reacti/app.env $MEDIA"
 
 # ---- api role: one web container, logs left to docker -------------------------
@@ -90,11 +94,16 @@ if [ "$(stat -c %a "$TMP/probe")" = 600 ]; then
     for f in app.env db-link.key files-link.key; do
         [ "$(stat -c %a "$R/etc/reacti/$f")" = 600 ] || fail "$f must be mode 600"
     done
+    # The media folders stay root's, mode 755: the container user can pass
+    # through but cannot save onto this server's disk while a link is down.
+    for d in "" /uploads /one-time; do
+        [ "$(stat -c %a "$R/srv/reacti$d")" = 755 ] || fail "srv/reacti$d must be mode 755"
+    done
 else
-    echo "note: this filesystem keeps no file modes; the mode 600 check runs on Linux only"
+    echo "note: this filesystem keeps no file modes; the mode 600 and 755 checks run on Linux only"
 fi
 
-# Host material lands in host files and never in a docker argument.
+# Host material lands in host files and never in an app container's arguments.
 has_line "$R/etc/reacti/known_hosts" 'files.example.test ssh-ed25519 marker-pinned-host'
 has_line "$R/etc/reacti/db-link.key" 'marker-db-link-line-two'
 has_line "$R/etc/reacti/files-link.key" 'marker-files-link'
@@ -106,6 +115,7 @@ done
 hasnt "$STUB_LOG" 'marker app value'
 
 has_line "$STUB_LOG" "docker run -d --name reacti-web $RUN example.test/reacti:1"
+hasnt "$TMP/docker.log" 'srv/reacti/'
 [ "$(grep -c '^docker run ' "$STUB_LOG")" = 1 ] || fail "api must start exactly one container"
 hasnt "$STUB_LOG" 'awslogs'
 hasnt "$STUB_LOG" 'dnf '
@@ -125,13 +135,36 @@ done
 has_line "$STUB_LOG" 'systemctl enable --now reacti-db-link.service'
 
 # Files link units: one per media folder, second key, same pinned host key.
+# Amazon Linux has no sshfs package, so sshfs runs in a container from the app
+# image. It may mount (SYS_ADMIN, /dev/fuse), its mount reaches the host
+# ("rshared" on the folder above), and it sees the files-link key and the
+# pinned host key read-only, nothing else of the host material.
 for name in uploads one-time; do
     UNIT="$R/etc/systemd/system/reacti-files-$name.service"
-    for text in "siteuser@files.example.test:/home/siteuser/$name $R/srv/reacti/$name " \
-        "IdentityFile=$R/etc/reacti/files-link.key" 'StrictHostKeyChecking=yes' \
-        "UserKnownHostsFile=$R/etc/reacti/known_hosts" 'Restart=always'; do
+    for text in "ExecStart=/usr/bin/docker run --rm --name reacti-files-$name " \
+        '--network host' '--user root' '--cap-add SYS_ADMIN' '--device /dev/fuse' '--entrypoint sshfs' \
+        "-v $R/srv/reacti:$R/srv/reacti:rshared" \
+        "-v $R/etc/reacti/files-link.key:/run/reacti/files-link.key:ro" \
+        "-v $R/etc/reacti/known_hosts:/run/reacti/known_hosts:ro" \
+        " example.test/reacti:1 -f siteuser@files.example.test:/home/siteuser/$name $R/srv/reacti/$name -o " \
+        'IdentityFile=/run/reacti/files-link.key' 'port=2222' 'BatchMode=yes' 'reconnect' \
+        'ServerAliveInterval=15' 'StrictHostKeyChecking=yes' \
+        'UserKnownHostsFile=/run/reacti/known_hosts' 'allow_other,uid=33,gid=33'; do
         has "$UNIT" "$text"
     done
+    for text in /usr/bin/sshfs db-link.key app.env privileged; do
+        hasnt "$UNIT" "$text"
+    done
+    # A dead link container leaves a dead mount: clear both before each start
+    # (container first), unmount again after each stop, retry every 10 seconds.
+    has_line "$UNIT" "ExecStartPre=-/usr/bin/docker rm -f reacti-files-$name"
+    has_line "$UNIT" "ExecStartPre=-/usr/bin/umount -l $R/srv/reacti/$name"
+    has_line "$UNIT" "ExecStopPost=-/usr/bin/umount -l $R/srv/reacti/$name"
+    [ "$(grep -o '^Exec[A-Za-z]*=-\?/usr/bin/[a-z]*' "$UNIT" | tr '\n' ' ')" = \
+        'ExecStartPre=-/usr/bin/docker ExecStartPre=-/usr/bin/umount ExecStart=/usr/bin/docker ExecStopPost=-/usr/bin/umount ' ] ||
+        fail "the $name link unit must clear the old container, then the old mount, then start"
+    has_line "$UNIT" 'Restart=always'
+    has_line "$UNIT" 'RestartSec=10'
     has_line "$STUB_LOG" "systemctl enable --now reacti-files-$name.service"
     [ -d "$R/srv/reacti/$name" ] || fail "mount folder for $name is missing"
 done
@@ -203,4 +236,42 @@ if REACTI_REQUIRE_FILE="$TMP/present:$TMP/absent" sh "$CHECK" 2>/dev/null; then 
 OUT=$(REACTI_REQUIRE_FILE="$TMP/absent" sh -c '. "$1"; echo went-on' _ "$CHECK" 2>/dev/null || true)
 [ -z "$OUT" ] || fail "a sourcing shell must stop on a missing file"
 
-echo "PASS: host boot script and start check"
+# ---- the media links ----------------------------------------------------------
+APP="$TMP/app"
+SHARE="$TMP/share"
+mkdir -p "$APP/public" "$APP/storage/app/private" "$SHARE/uploads" "$SHARE/one-time"
+(unset REACTI_MEDIA_ROOT && APP_BASE_DIR="$APP" sh "$LINKS") || fail "unset must pass"
+REACTI_MEDIA_ROOT='' APP_BASE_DIR="$APP" sh "$LINKS" || fail "empty must pass"
+[ ! -e "$APP/public/uploads" ] || fail "unset or empty must make no link"
+
+# link_media: run the script the way boot.sh's containers do.
+link_media() { REACTI_MEDIA_ROOT="$SHARE" APP_BASE_DIR="$APP" sh "$LINKS"; }
+# Git Bash on Windows copies instead of linking, so only a real link is judged.
+if ln -s "$TMP/present" "$TMP/probe-link" 2>/dev/null && [ -L "$TMP/probe-link" ]; then
+    : >"$SHARE/uploads/marker-in-uploads"
+    # An empty folder at the app's path gives way to the link.
+    mkdir "$APP/storage/app/private/one-time"
+    link_media || fail "linking must pass"
+    [ "$(readlink "$APP/public/uploads")" = "$SHARE/uploads" ] || fail "public/uploads must link to the uploads folder"
+    [ "$(readlink "$APP/storage/app/private/one-time")" = "$SHARE/one-time" ] || fail "one-time must link to the one-time folder"
+    # The start check finds a marker by the app's own path, through the link.
+    REACTI_REQUIRE_FILE="$APP/public/uploads/marker-in-uploads" sh "$CHECK" || fail "the marker must show through the link"
+    # A container that restarts runs the script again over its own links.
+    link_media || fail "a second start must pass"
+    [ ! -e "$SHARE/uploads/uploads" ] || fail "a second start must not put a link inside the media folder"
+    # A folder that holds files is left alone and the start is refused.
+    rm "$APP/public/uploads"
+    mkdir "$APP/public/uploads"
+    : >"$APP/public/uploads/kept"
+    if link_media 2>"$TMP/err.txt"; then fail "a folder that holds files must fail"; fi
+    has "$TMP/err.txt" "refusing to start: cannot link $APP/public/uploads to $SHARE/uploads"
+    [ -e "$APP/public/uploads/kept" ] || fail "a folder that holds files must be left alone"
+    [ ! -e "$APP/public/uploads/uploads" ] || fail "no link may land inside a folder that holds files"
+    # The base image sources the script; a failure must end that shell too.
+    OUT=$(REACTI_MEDIA_ROOT="$SHARE" APP_BASE_DIR="$APP" sh -c '. "$1"; echo went-on' _ "$LINKS" 2>/dev/null || true)
+    [ -z "$OUT" ] || fail "a sourcing shell must stop when a link cannot be made"
+else
+    echo "note: this filesystem makes no real links; the media link checks run on Linux only"
+fi
+
+echo "PASS: host boot script, media links and start check"

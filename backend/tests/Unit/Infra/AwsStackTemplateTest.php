@@ -338,6 +338,21 @@ class AwsStackTemplateTest extends TestCase
         }
     }
 
+    /** Amazon Linux 2023 has no sshfs package: the host gets docker and fuse3, and sshfs runs from the app image. */
+    #[Test]
+    public function each_server_installs_docker_and_fuse3_and_no_sshfs_package(): void
+    {
+        $template = self::template(self::STEP1);
+
+        foreach (['ApiLaunchTemplate', 'LiveLaunchTemplate'] as $id) {
+            $userData = $template['Resources'][$id]['Properties']['LaunchTemplateData']['UserData'];
+            $lines = array_filter($userData['Fn::Base64']['Fn::Join'][1], 'is_string');
+
+            $this->assertSame(['dnf install -y docker fuse3'], array_values(preg_grep('/\b(dnf|yum)\b/', $lines)), $id);
+            $this->assertSame([], preg_grep('/sshfs/i', $lines), $id);
+        }
+    }
+
     /** A NAT gateway costs more than the servers; step 1 uses public subnets on purpose. */
     #[Test]
     public function stack_has_no_nat_gateway(): void
