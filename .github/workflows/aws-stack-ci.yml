@@ -33,6 +33,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      # Runs boot.sh against stand-ins for aws, docker and systemctl, so it
+      # needs no AWS account and fails before the slow image build.
+      - name: Host boot script and start check
+        run: bash scripts/test_host_boot.sh
+
       - uses: docker/setup-buildx-action@v3
 
       - name: Build image
@@ -43,6 +48,23 @@ jobs:
           tags: reacti-backend:ci
           cache-from: type=gha,scope=amd64
           cache-to: type=gha,mode=max,scope=amd64
+
+      # The negative path of the start check, in the real image: with the
+      # marker file missing no command may start, neither through the image's
+      # entrypoint nor through the role launcher by itself. The first line is
+      # the control: with the setting unset the same command starts.
+      - name: A container refuses to start without the Hostinger files folder
+        run: |
+          refused() {
+            if out="$(docker run --rm -e REACTI_REQUIRE_FILE=/nonexistent/marker "$@" 2>&1)"; then
+              echo "started without the marker file: docker run $*"
+              exit 1
+            fi
+            grep -q 'refusing to start' <<<"$out" || { echo "$out"; exit 1; }
+          }
+          docker run --rm reacti-backend:ci true
+          refused reacti-backend:ci true
+          refused --entrypoint reacti reacti-backend:ci php -v
 
       - name: Fake ALB certificate and hostnames
         run: |

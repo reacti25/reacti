@@ -36,6 +36,14 @@ RUN install-php-extensions gd intl bcmath exif
 RUN apt-get update && apt-get upgrade -y --no-install-recommends \
     && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 docker/bin/reacti /usr/local/bin/reacti
+# Start check: the base entrypoint sources every /etc/entrypoint.d/*.sh before
+# any command, so a missing Hostinger files folder stops every role (it does
+# nothing unless REACTI_REQUIRE_FILE is set).
+COPY docker/entrypoint.d/ /etc/entrypoint.d/
+# Host start-up scripts for the AWS servers. They never run inside a container:
+# each server copies this folder out of the image and runs boot.sh, so the
+# scripts always match the image version being started.
+COPY --chmod=755 docker/host /opt/reacti-host
 
 # Production PHP/nginx values. Upload ceiling matches today's nginx (64M) with
 # headroom for 60 MB reaction videos.

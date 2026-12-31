@@ -92,7 +92,8 @@ class EnvContractTest extends TestCase
     }
 
     /**
-     * Every name an `env()` call reads at runtime.
+     * Every name an `env()` call reads at runtime, plus the `${NAME}` values
+     * the image's shell scripts under `docker/` read before PHP starts.
      *
      * Laravel 11 merges the framework's own config files under the ones this
      * repo publishes, and the Firebase package config is not published at
@@ -115,6 +116,11 @@ class EnvContractTest extends TestCase
         $names = [];
         foreach ($files as $file) {
             preg_match_all('/env\(\s*[\'"]([A-Z0-9_]+)[\'"]/', file_get_contents($file), $m);
+            array_push($names, ...$m[1]);
+        }
+        // The image's own shell scripts read settings too (the start check).
+        foreach (array_merge(glob("$root/docker/bin/*"), glob("$root/docker/entrypoint.d/*")) as $script) {
+            preg_match_all('/\$\{([A-Z][A-Z0-9_]*)/', file_get_contents($script), $m);
             array_push($names, ...$m[1]);
         }
 

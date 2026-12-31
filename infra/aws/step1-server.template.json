@@ -10,7 +10,7 @@
     "EnvName": {
       "Type": "String",
       "AllowedValues": ["staging", "production"],
-      "Description": "Which environment this stack runs. Picks the Parameter Store folder /reacti/<EnvName>/ the servers read their settings from."
+      "Description": "Which environment this stack runs. Picks the Parameter Store folders the servers read their settings from: /reacti/<EnvName>/app/ (what the containers get) and /reacti/<EnvName>/host/ (the links to Hostinger, host only)."
     },
     "ImageUri": {
       "Type": "String",
@@ -389,8 +389,9 @@
                   "Effect": "Allow",
                   "Action": ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"],
                   "Resource": [
-                    { "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}" },
-                    { "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/*" }
+                    { "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/app" },
+                    { "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/app/*" },
+                    { "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/host/*" }
                   ]
                 },
                 {

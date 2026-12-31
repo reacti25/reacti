@@ -14,6 +14,11 @@
 set -eu
 cd "${APP_BASE_DIR:-/var/www/html}"
 
+# Refuse to start without the Hostinger files folder (does nothing unless
+# REACTI_REQUIRE_FILE is set). The base entrypoint already ran it; this covers a
+# container started with a replaced entrypoint.
+sh /etc/entrypoint.d/5-reacti-require-file.sh
+
 case "${1:-}" in
   reverb)    exec php artisan reverb:start --host=0.0.0.0 --port=8080 ;;
   worker)    exec php artisan queue:work --tries=3 --sleep=3 ;;

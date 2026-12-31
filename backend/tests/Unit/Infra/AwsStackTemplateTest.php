@@ -394,8 +394,9 @@ class AwsStackTemplateTest extends TestCase
         $this->assertSame(['EcrLogin', 'EcrPull', 'ReadSettings', 'DecryptSettings', 'WriteLogs'], array_keys($statements));
         $this->assertSame(['Ref' => 'ImageRepositoryArn'], $statements['EcrPull']['Resource']);
         $this->assertSame([
-            ['Fn::Sub' => 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}'],
-            ['Fn::Sub' => 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/*'],
+            ['Fn::Sub' => 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/app'],
+            ['Fn::Sub' => 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/app/*'],
+            ['Fn::Sub' => 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/host/*'],
         ], $statements['ReadSettings']['Resource']);
         $this->assertSame(
             ['StringEquals' => ['kms:ViaService' => ['Fn::Sub' => 'ssm.${AWS::Region}.amazonaws.com']]],

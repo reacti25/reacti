@@ -54,6 +54,9 @@ x-app-env: &app-env
   SERVED_BY: aws-compose
   JWT_SECRET: ci-only-jwt-secret-ci-only-jwt-secret-ci-only-jwt-secret-0001
   STAGING_SEED_PASSWORD: smoke-ci-password-1
+  # The start check: no container starts unless both media folders hold their
+  # marker file, which media-owner creates here and Hostinger holds on AWS.
+  REACTI_REQUIRE_FILE: /var/www/html/public/uploads/.reacti-connected:/var/www/html/storage/app/private/one-time/.reacti-connected
 
 x-app: &app
   image: ${REACTI_IMAGE:-reacti-backend:ci}
@@ -105,27 +108,37 @@ services:
       mysql:
         condition: service_healthy
 
-  # One-off: gives the two media volumes to www-data, the user the image runs
-  # as. Docker creates a new volume owned by root, which the app could not
-  # write to. Compose only: on AWS the mount of the real folder sets the
-  # owner. Overriding the entrypoint skips the image's start-up scripts, so
-  # this runs one chown as root and exits.
+  # One-off: puts the marker file the start check looks for in each media
+  # volume, then gives both volumes to www-data, the user the image runs as.
+  # Docker creates a new volume owned by root, which the app could not write
+  # to. Compose only: on AWS the mount of the real folder sets the owner and
+  # Hostinger holds the markers. Overriding the entrypoint skips the image's
+  # start-up scripts (the start check too), so this runs as root and exits.
   media-owner:
     image: ${REACTI_IMAGE:-reacti-backend:ci}
     user: root
-    entrypoint: ["chown", "www-data:www-data", "/var/www/html/public/uploads", "/var/www/html/storage/app/private/one-time"]
+    entrypoint:
+      - sh
+      - -c
+      - >-
+        touch /var/www/html/public/uploads/.reacti-connected
+        /var/www/html/storage/app/private/one-time/.reacti-connected
+        && chown www-data:www-data /var/www/html/public/uploads
+        /var/www/html/storage/app/private/one-time
     volumes: *media-folders
 
   # One-off: schema. CACHE_STORE=array only here: `--isolated` takes a cache
   # lock and the cache table does not exist yet on an empty database. On AWS
   # step 1 the database is the live Hostinger one, where the table exists,
-  # and migrations run only from the deploy step.
+  # and migrations run only from the deploy step. The start check is off only
+  # here: migrate touches the database alone and mounts no media folder.
   migrate:
     image: ${REACTI_IMAGE:-reacti-backend:ci}
     command: ["reacti", "migrate"]
     environment:
       <<: *app-env
       CACHE_STORE: array
+      REACTI_REQUIRE_FILE: ""
     depends_on:
       db-link:
         condition: service_started
