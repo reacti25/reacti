@@ -399,6 +399,10 @@ class AwsStackTemplateTest extends TestCase
             ['Fn::Sub' => 'arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/host/*'],
         ], $statements['ReadSettings']['Resource']);
         $this->assertSame(
+            ['Fn::Sub' => 'arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*'],
+            $statements['DecryptSettings']['Resource'],
+        );
+        $this->assertSame(
             ['StringEquals' => ['kms:ViaService' => ['Fn::Sub' => 'ssm.${AWS::Region}.amazonaws.com']]],
             $statements['DecryptSettings']['Condition'],
         );

@@ -40,7 +40,8 @@
 #                                AWS have the same owner as files PHP writes there
 #       uploads-path             absolute path of public/uploads on Hostinger
 #       one-time-path            absolute path of storage/app/private/one-time
-#     (paths, host and user: no spaces)
+#     (host, port, user and paths are checked for a plain shape before use:
+#     letters, digits and . _ / - only, see write_host_files)
 #
 # The host key is only ever trusted from that pinned parameter. Nothing here
 # scans the network for it or accepts an unknown key.
@@ -121,6 +122,23 @@ write_host_files() {
     LINK_USER=$(host_value hostinger-user)
     UPLOADS_PATH=$(host_value uploads-path)
     ONE_TIME_PATH=$(host_value one-time-path)
+    check_host_value hostinger-host "$LINK_HOST" '^[A-Za-z0-9][A-Za-z0-9.-]*$' 'a host name or an address'
+    check_host_value hostinger-port "$LINK_PORT" '^[1-9][0-9]{0,4}$' 'a port number'
+    [ "$LINK_PORT" -le 65535 ] || die "$SETTINGS/host/hostinger-port must be a port number (1 to 65535)"
+    check_host_value hostinger-user "$LINK_USER" '^[a-z_][a-z0-9_-]*$' 'a plain user name'
+    check_host_value uploads-path "$UPLOADS_PATH" '^/[A-Za-z0-9._/-]*$' 'an absolute path'
+    check_host_value one-time-path "$ONE_TIME_PATH" '^/[A-Za-z0-9._/-]*$' 'an absolute path'
+    [[ "$UPLOADS_PATH" != *..* ]] || die "$SETTINGS/host/uploads-path must not contain '..'"
+    [[ "$ONE_TIME_PATH" != *..* ]] || die "$SETTINGS/host/one-time-path must not contain '..'"
+}
+
+# Stop unless a host value has the plain shape it must have:
+# check_host_value <name> <value> <pattern> <what it must be>.
+# These values are written into the unit files below as parts of a command
+# line, so only the characters such a value needs are let through.
+# Never prints the value.
+check_host_value() {
+    [[ "$2" =~ $3 ]] || die "$SETTINGS/host/$1 must be $4 (letters, digits and a few plain marks only)"
 }
 
 # Write a unit file and start it now and on every boot: start_unit <name> <<text.
@@ -129,6 +147,38 @@ start_unit() {
     chmod 644 "$UNITS/$1.service"
     systemctl daemon-reload
     systemctl enable --now "$1.service"
+}
+
+# Host-only material stays host-only: the container user may not use the
+# server's role. Containers share the host network, so the metadata address is
+# closed to that user here. Nothing in a container needs the role in step 1.
+# Root is not matched, so docker (image pulls, logs) and Session Manager keep
+# working. A unit and not a bare command, so the rule is back after a reboot,
+# before docker starts the containers again.
+#
+# UNVERIFIED (no AWS server exists yet): that installing docker on Amazon
+# Linux 2023 brings /usr/sbin/iptables with the owner match, and that www-data
+# in the image is user 33 (the files link below assumes the same).
+#
+# ponytail: covers the container's own user only. A process running as root
+# inside a container is not matched (the image runs as www-data), and the IPv6
+# metadata address is not covered (the launch templates leave it switched
+# off). If the app ever gets AWS access of its own, give it a narrower role
+# another way instead of removing this.
+guard_metadata() {
+    start_unit reacti-metadata-guard <<UNIT
+[Unit]
+Description=Reacti: the container user may not read the server metadata
+Before=docker.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/sbin/iptables -w -A OUTPUT -d 169.254.169.254 -m owner --uid-owner 33 -j REJECT
+
+[Install]
+WantedBy=multi-user.target
+UNIT
 }
 
 # Database link: MySQL on Hostinger appears on this server's 127.0.0.1:3306.
@@ -210,6 +260,7 @@ run_container() {
 mkdir -p "$CONF" "$UNITS"
 write_app_env
 write_host_files
+guard_metadata
 start_db_link
 mount_files
 if [ "$ROLE" = api ]; then

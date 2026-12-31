@@ -431,7 +431,7 @@
           "why": "How an API server is built. The start script only installs Docker, pulls the image and hands over to boot.sh, which ships inside the image, so the server logic is versioned with the code and not with this file.",
           "must": [
             "Never put a secret in UserData: anyone who can describe the server can read it. Settings come from Parameter Store at boot.",
-            "Keep IMDSv2 required. The hop limit is 2 so the containers can reach the server role.",
+            "Keep IMDSv2 required with hop limit 2. boot.sh keeps the container user away from the server role.",
             "Keep CpuCredits standard: T4g defaults to unlimited, which can bill extra."
           ]
         }

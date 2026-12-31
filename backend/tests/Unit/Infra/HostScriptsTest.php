@@ -71,6 +71,33 @@ class HostScriptsTest extends TestCase
         $this->assertFileExists(self::BACKEND.self::START_CHECK);
     }
 
+    /** Host values become parts of a command line, so each is checked for a plain shape before any unit is written. */
+    #[Test]
+    public function the_boot_script_checks_every_host_value_before_it_uses_one(): void
+    {
+        $boot = self::codeLines(self::BOOT);
+        $checked = preg_filter('/^check_host_value (\S+) .*$/', '$1', $boot);
+
+        $this->assertSame(
+            ['hostinger-host', 'hostinger-port', 'hostinger-user', 'uploads-path', 'one-time-path'],
+            array_values($checked),
+        );
+        $this->assertLessThan(array_search('start_db_link', $boot, true), array_search('write_host_files', $boot, true));
+    }
+
+    /** The server role is for the host alone: the container user is refused the metadata address before a container starts. */
+    #[Test]
+    public function the_boot_script_keeps_the_container_user_away_from_the_server_metadata(): void
+    {
+        $boot = self::codeLines(self::BOOT);
+
+        $this->assertContains(
+            'ExecStart=/usr/sbin/iptables -w -A OUTPUT -d 169.254.169.254 -m owner --uid-owner 33 -j REJECT',
+            $boot,
+        );
+        $this->assertLessThan(array_search('start_db_link', $boot, true), array_search('guard_metadata', $boot, true));
+    }
+
     /** The template and the script are edited apart, so the call and the arguments it expects are pinned together. */
     #[Test]
     public function the_template_calls_the_boot_script_with_the_arguments_it_expects(): void

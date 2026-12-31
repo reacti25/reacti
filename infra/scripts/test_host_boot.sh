@@ -36,7 +36,8 @@ mkdir "$TMP/bin"
 for tool in docker systemctl dnf sshfs; do
     printf '#!/bin/sh\necho "%s $*" >>"$STUB_LOG"\n' "$tool" >"$TMP/bin/$tool"
 done
-# aws also answers like Parameter Store would (text output).
+# aws also answers like Parameter Store would (text output). A STUB_LINK_*
+# variable replaces one host value, for the bad-value checks below.
 cat >"$TMP/bin/aws" <<'STUB'
 #!/bin/sh
 echo "aws $*" >>"$STUB_LOG"
@@ -45,11 +46,11 @@ case "$*" in
   *host/db-link-key*) printf 'marker-db-link\nmarker-db-link-line-two\n' ;;
   *host/files-link-key*) echo marker-files-link ;;
   *host/hostinger-host-key*) echo 'files.example.test ssh-ed25519 marker-pinned-host' ;;
-  *host/hostinger-host*) echo files.example.test ;;
-  *host/hostinger-port*) echo 2222 ;;
-  *host/hostinger-user*) echo siteuser ;;
-  *host/uploads-path*) echo /home/siteuser/uploads ;;
-  *host/one-time-path*) echo /home/siteuser/one-time ;;
+  *host/hostinger-host*) echo "${STUB_LINK_HOST:-files.example.test}" ;;
+  *host/hostinger-port*) echo "${STUB_LINK_PORT:-2222}" ;;
+  *host/hostinger-user*) echo "${STUB_LINK_USER:-siteuser}" ;;
+  *host/uploads-path*) echo "${STUB_UPLOADS_PATH:-/home/siteuser/uploads}" ;;
+  *host/one-time-path*) echo "${STUB_ONE_TIME_PATH:-/home/siteuser/one-time}" ;;
   *) exit 1 ;;
 esac
 STUB
@@ -135,6 +136,15 @@ for name in uploads one-time; do
     [ -d "$R/srv/reacti/$name" ] || fail "mount folder for $name is missing"
 done
 
+# Metadata guard unit: the container user (33) and nobody else is refused the
+# server metadata address, and the rule is in place before any container starts.
+UNIT="$R/etc/systemd/system/reacti-metadata-guard.service"
+has_line "$UNIT" 'ExecStart=/usr/sbin/iptables -w -A OUTPUT -d 169.254.169.254 -m owner --uid-owner 33 -j REJECT'
+has_line "$UNIT" 'Before=docker.service'
+GUARD_AT=$(grep -n '^systemctl enable --now reacti-metadata-guard.service$' "$STUB_LOG" | cut -d: -f1)
+RUN_AT=$(grep -n '^docker run ' "$STUB_LOG" | head -n 1 | cut -d: -f1)
+[ -n "$GUARD_AT" ] && [ "$GUARD_AT" -lt "$RUN_AT" ] || fail "the metadata guard must start before the first container"
+
 # ---- live role: Reverb, worker and scheduler, logs to CloudWatch --------------
 REACTI_LOG_GROUP=marker-log-group boot live
 LOGS="--log-driver awslogs --log-opt awslogs-region=eu-west-2 --log-opt awslogs-group=marker-log-group --log-opt awslogs-stream"
@@ -157,6 +167,28 @@ app_rows "${GOOD_ROWS[@]}" 'marker-second-line-of-a-value'
 if boot api >"$TMP/out.txt" 2>&1; then fail "a value of more than one line must fail"; fi
 hasnt "$TMP/out.txt" 'marker-second-line-of-a-value'
 hasnt "$STUB_LOG" 'docker run'
+
+# A host value that is not in its plain shape stops the boot before any unit or
+# container exists. The message names the setting and never prints the value.
+# Each line: <setting> <stub variable> <bad value>.
+app_rows "${GOOD_ROWS[@]}"
+while read -r setting variable bad; do
+    if (export "$variable=$bad" && boot api >"$TMP/out.txt" 2>&1); then fail "a bad $setting must fail"; fi
+    has "$TMP/out.txt" "/reacti/test/host/$setting"
+    hasnt "$TMP/out.txt" "$bad"
+    hasnt "$STUB_LOG" 'docker run'
+    hasnt "$STUB_LOG" 'systemctl'
+    [ -z "$(ls "$R/etc/systemd/system")" ] || fail "a bad $setting must leave no unit file"
+done <<'BAD'
+hostinger-host STUB_LINK_HOST files.example.test marker-second-word
+hostinger-host STUB_LINK_HOST -files.example.test
+hostinger-port STUB_LINK_PORT 70000
+hostinger-port STUB_LINK_PORT 2222 marker-second-word
+hostinger-user STUB_LINK_USER Site;User
+uploads-path STUB_UPLOADS_PATH home/siteuser/uploads
+uploads-path STUB_UPLOADS_PATH /home/siteuser/up loads
+one-time-path STUB_ONE_TIME_PATH /home/siteuser/../one-time
+BAD
 
 # ---- the start check ----------------------------------------------------------
 : >"$TMP/present"
