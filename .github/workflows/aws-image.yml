@@ -5,7 +5,8 @@ name: AWS image
 # in GitHub: the run shows AWS a short-lived GitHub token and gets the push
 # role of infra/aws/shared.template.json, which trusts this repository and
 # this branch only. The role and the repository address are repository
-# variables, so the AWS account number stays out of this public repo.
+# secrets (masked in the public run logs), so the AWS account number stays
+# out of this public repo.
 # AWS move step 1.
 
 on:
@@ -32,14 +33,14 @@ jobs:
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 40
     env:
-      ROLE_ARN: ${{ vars.AWS_IMAGE_ROLE_ARN }}
-      REPOSITORY_URI: ${{ vars.AWS_IMAGE_REPOSITORY_URI }}
-      IMAGE: ${{ vars.AWS_IMAGE_REPOSITORY_URI }}:${{ github.sha }}
+      ROLE_ARN: ${{ secrets.AWS_IMAGE_ROLE_ARN }}
+      REPOSITORY_URI: ${{ secrets.AWS_IMAGE_REPOSITORY_URI }}
+      IMAGE: ${{ secrets.AWS_IMAGE_REPOSITORY_URI }}:${{ github.sha }}
     steps:
-      - name: Check the repository variables
+      - name: Check the repository secrets
         run: |
           if [ -z "$ROLE_ARN" ] || [ -z "$REPOSITORY_URI" ]; then
-            echo "::error::Set the repository variables AWS_IMAGE_ROLE_ARN and AWS_IMAGE_REPOSITORY_URI first."
+            echo "::error::Set the repository secrets AWS_IMAGE_ROLE_ARN and AWS_IMAGE_REPOSITORY_URI first."
             exit 1
           fi
 
@@ -57,8 +58,9 @@ jobs:
       - name: Sign in to AWS (no stored key)
         uses: aws-actions/configure-aws-credentials@789683517d297d8e6dae7a179e3ab5483a61a739 # v6.3.3
         with:
-          role-to-assume: ${{ vars.AWS_IMAGE_ROLE_ARN }}
+          role-to-assume: ${{ secrets.AWS_IMAGE_ROLE_ARN }}
           aws-region: eu-west-2
+          mask-aws-account-id: true
 
       - name: Push the image
         run: |
