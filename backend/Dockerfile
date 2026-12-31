@@ -31,6 +31,10 @@ FROM serversideup/php:8.4-fpm-nginx AS app
 
 USER root
 RUN install-php-extensions gd intl bcmath exif
+# The base image lags Debian's security fixes (the image scan found 60 fixed
+# findings in one package), so take the current fixes at build time.
+RUN apt-get update && apt-get upgrade -y --no-install-recommends \
+    && rm -rf /var/lib/apt/lists/*
 COPY --chmod=755 docker/bin/reacti /usr/local/bin/reacti
 
 # Production PHP/nginx values. Upload ceiling matches today's nginx (64M) with

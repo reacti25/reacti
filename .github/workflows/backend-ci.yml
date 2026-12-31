@@ -161,7 +161,7 @@ jobs:
       QUEUE_CONNECTION: sync
       MAIL_MAILER: array
       BROADCAST_DRIVER: null
-      JWT_SECRET: ci-placeholder-jwt-secret-min-32-chars-long-ok
+      # No JWT value here: backend/phpunit.xml supplies the test one.
       APP_KEY_VALUE: ci-placeholder
     steps:
       - uses: actions/checkout@v4
