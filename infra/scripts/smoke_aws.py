@@ -14,6 +14,11 @@ Stdlib plus `websockets`. Exit code 0 only when every step passed.
 
   python3 smoke_aws.py --ca infra/fake-alb/certs/fullchain.pem \
       --video /tmp/smoke.mp4 --reaction /tmp/reaction.mp4
+
+Against a real stack leave --ca out (the system trust store is used), pass
+--api, --ws, --key, --password and --origin, and put the load balancer's
+entry secret in the environment variable REACTI_EDGE_SECRET. It is sent as
+X-Reacti-Edge to the API host only and is never printed.
 """
 from __future__ import annotations
 
@@ -21,17 +26,44 @@ import argparse
 import asyncio
 import json
 import mimetypes
+import os
 import ssl
 import sys
 import time
 import urllib.error
 import urllib.request
 import uuid
+from urllib.parse import urlsplit
 
 import websockets
 
 USER_A = "smoke-a@reacti.test"
 USER_B = "smoke-b@reacti.test"
+EDGE_HEADER = "X-Reacti-Edge"
+
+
+def origin_of(url: str) -> tuple[str, str]:
+    """(scheme, host[:port]) of a URL, lower-cased, for same-host checks."""
+    parts = urlsplit(url)
+    return parts.scheme.lower(), parts.netloc.lower()
+
+
+class EdgeSafeRedirects(urllib.request.HTTPRedirectHandler):
+    """Follow redirects, but drop X-Reacti-Edge when one leaves the API host."""
+
+    def __init__(self, origin: tuple[str, str]):
+        """Remember the API origin, the only place the header may go."""
+        self.origin = origin
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        """Build the follow-up request; strip the secret for a foreign host."""
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        # urllib copies the old headers onto the new request, so a redirect
+        # to a media host would otherwise carry the secret there.
+        if new is not None and origin_of(newurl) != self.origin:
+            for key in [k for k in new.headers if k.lower() == EDGE_HEADER.lower()]:
+                del new.headers[key]
+        return new
 
 
 def log(msg: str) -> None:
@@ -48,9 +80,17 @@ class Api:
     """
 
     def __init__(self, base: str, ctx: ssl.SSLContext):
-        """Remember the API base URL and trust only the given TLS context."""
+        """Remember the API base URL and trust only the given TLS context.
+
+        The edge secret (env REACTI_EDGE_SECRET, optional) is what a real
+        load balancer demands on API requests; the fake one in CI has none.
+        """
         self.base = base.rstrip("/")
-        self.opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
+        self.origin = origin_of(self.base)
+        self.edge = os.environ.get("REACTI_EDGE_SECRET", "")
+        self.opener = urllib.request.build_opener(
+            urllib.request.HTTPSHandler(context=ctx), EdgeSafeRedirects(self.origin)
+        )
 
     def _send(self, req: urllib.request.Request):
         """Send one request; turn HTTP and network errors into a status."""
@@ -65,13 +105,14 @@ class Api:
     def get(self, path: str, token: str | None = None):
         """GET an API path, or a full https URL as given."""
         url = path if path.startswith("https://") else f"{self.base}/{path}"
-        return self._send(urllib.request.Request(url, headers=self._headers(token)))
+        return self._send(urllib.request.Request(url, headers=self._headers(url, token)))
 
     def post_json(self, path: str, body: dict, token: str | None = None):
         """POST a JSON body to an API path."""
         data = json.dumps(body).encode()
-        headers = self._headers(token) | {"Content-Type": "application/json"}
-        return self._send(urllib.request.Request(f"{self.base}/{path}", data=data, headers=headers, method="POST"))
+        url = f"{self.base}/{path}"
+        headers = self._headers(url, token) | {"Content-Type": "application/json"}
+        return self._send(urllib.request.Request(url, data=data, headers=headers, method="POST"))
 
     def post_form(self, path: str, fields: dict, token: str | None = None, files: dict | None = None):
         """POST a multipart form: text fields plus files read from disk."""
@@ -81,7 +122,8 @@ class Api:
             body += f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"\r\n\r\n{value}\r\n".encode()
         for name, path_on_disk in (files or {}).items():
             ctype = mimetypes.guess_type(path_on_disk)[0] or "application/octet-stream"
-            filename = path_on_disk.rsplit("/", 1)[-1]
+            # basename, not a split on "/": a Windows path uses backslashes.
+            filename = os.path.basename(path_on_disk)
             body += (
                 f"--{boundary}\r\nContent-Disposition: form-data; name=\"{name}\"; filename=\"{filename}\"\r\n"
                 f"Content-Type: {ctype}\r\n\r\n"
@@ -90,15 +132,20 @@ class Api:
                 body += fh.read()
             body += b"\r\n"
         body += f"--{boundary}--\r\n".encode()
-        headers = self._headers(token) | {"Content-Type": f"multipart/form-data; boundary={boundary}"}
-        return self._send(urllib.request.Request(f"{self.base}/{path}", data=bytes(body), headers=headers, method="POST"))
+        url = f"{self.base}/{path}"
+        headers = self._headers(url, token) | {"Content-Type": f"multipart/form-data; boundary={boundary}"}
+        return self._send(urllib.request.Request(url, data=bytes(body), headers=headers, method="POST"))
 
-    @staticmethod
-    def _headers(token: str | None) -> dict:
-        """Headers the app sends: JSON answers and, when signed in, the token."""
+    def _headers(self, url: str, token: str | None) -> dict:
+        """Headers for one request to url: what the app sends, plus the edge
+        secret when one is set and url is on the API host."""
         h = {"Accept": "application/json", "User-Agent": "reacti-smoke/1"}
         if token:
             h["Authorization"] = f"Bearer {token}"
+        # Media URLs inside API answers can point at another host, and that
+        # host must never learn the secret.
+        if self.edge and origin_of(url) == self.origin:
+            h[EDGE_HEADER] = self.edge
         return h
 
 
@@ -208,11 +255,13 @@ async def main() -> None:
     p.add_argument("--ws", default="wss://ws.reacti.test")
     p.add_argument("--key", default="reacti-ci-key", help="REVERB_APP_KEY")
     p.add_argument("--password", default="smoke-ci-password-1", help="STAGING_SEED_PASSWORD")
-    p.add_argument("--ca", required=True, help="CA/cert PEM the fake ALB serves")
+    p.add_argument("--ca", help="CA/cert PEM the fake ALB serves; without it the system trust store is used")
+    p.add_argument("--origin", default="aws-compose", help="expected X-Reacti-Origin answer header (SERVED_BY)")
     p.add_argument("--video", required=True, help="video sent A -> B (tests the upload path)")
     p.add_argument("--reaction", required=True, help="short video B sends back as the reaction")
     args = p.parse_args()
 
+    # cafile=None loads the system trust store; verification stays on either way.
     ctx = ssl.create_default_context(cafile=args.ca)
     api = Api(args.api, ctx)
 
@@ -225,7 +274,7 @@ async def main() -> None:
             break
         time.sleep(2)
     expect(status == 200, "/up answers 200", status)
-    expect(headers.get("x-reacti-origin") == "aws-compose", "X-Reacti-Origin set by the app", headers.get("x-reacti-origin"))
+    expect(headers.get("x-reacti-origin") == args.origin, "X-Reacti-Origin set by the app", headers.get("x-reacti-origin"))
 
     # 2. Both seeded accounts log in.
     a_id, a_tok = login(api, USER_A, args.password)
@@ -288,7 +337,7 @@ async def main() -> None:
     # 7. A few authenticated reads spread over both web replicas.
     for _ in range(4):
         status, headers, _ = api.get("profile", token=a_tok)
-        expect(status == 200 and headers.get("x-reacti-origin") == "aws-compose", "profile read through the ALB", status)
+        expect(status == 200 and headers.get("x-reacti-origin") == args.origin, "profile read through the ALB", status)
 
     await b_sock.close()
     await a_sock.close()

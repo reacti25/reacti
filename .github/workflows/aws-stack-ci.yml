@@ -38,6 +38,11 @@ jobs:
       - name: Host boot script and start check
         run: bash scripts/test_host_boot.sh
 
+      # No network: the smoke script sends the load balancer's entry secret
+      # to the API host only, never to another host.
+      - name: Smoke script keeps the edge header on the API host
+        run: python3 scripts/test_smoke_aws.py
+
       - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
 
       - name: Build image
