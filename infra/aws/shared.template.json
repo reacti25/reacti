@@ -1,0 +1,38 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Reacti shared: the one container image repository of the account. Staging and production both pull from it. One stack per account.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Resources": {
+    "Repository": {
+      "Type": "AWS::ECR::Repository",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Holds the server images. Every pushed image is scanned for known vulnerabilities. Only the last 10 images are kept, enough to roll back without paying for old ones.",
+          "must": ["Keep both policies Retain: deleting this stack must never delete the images the servers run."]
+        }
+      },
+      "Properties": {
+        "ImageScanningConfiguration": { "ScanOnPush": true },
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"Keep the last 10 images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}"
+        }
+      }
+    }
+  },
+  "Outputs": {
+    "RepositoryArn": {
+      "Description": "ARN of the image repository. Pass it as ImageRepositoryArn to the server stack.",
+      "Value": { "Fn::GetAtt": ["Repository", "Arn"] }
+    },
+    "RepositoryUri": {
+      "Description": "URI of the image repository. ImageUri is this plus a tag.",
+      "Value": { "Fn::GetAtt": ["Repository", "RepositoryUri"] }
+    }
+  }
+}

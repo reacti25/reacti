@@ -1,0 +1,639 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Reacti step 1: the server processes only (API and the live websocket server) in their own VPC behind one load balancer. The database and the media files stay on Hostinger. One stack per environment.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Parameters": {
+    "EnvName": {
+      "Type": "String",
+      "AllowedValues": ["staging", "production"],
+      "Description": "Which environment this stack runs. Picks the Parameter Store folder /reacti/<EnvName>/ the servers read their settings from."
+    },
+    "ImageUri": {
+      "Type": "String",
+      "Description": "Full URI of the container image to run, with its tag or digest. A new value rolls the servers."
+    },
+    "ImageRepositoryArn": {
+      "Type": "String",
+      "Description": "ARN of the ECR repository that holds ImageUri (output RepositoryArn of the shared stack). The servers may pull from this repository only."
+    },
+    "CertificateArn": {
+      "Type": "String",
+      "Description": "ARN of the ACM certificate in this region for the load balancer. It must cover the API host and the ws. host."
+    },
+    "AmiId": {
+      "Type": "AWS::SSM::Parameter::Value<AWS::EC2::Image::Id>",
+      "Default": "/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64",
+      "Description": "Public Parameter Store path of the server image (Amazon Linux 2023, arm64). Resolved on each stack update."
+    },
+    "EdgeSecretParameter": {
+      "Type": "AWS::SSM::Parameter::Name",
+      "Description": "NAME of a plain String parameter in Parameter Store that holds the X-Reacti-Edge header value Cloudflare adds. Only the name is passed here, never the value."
+    }
+  },
+  "Resources": {
+    "Vpc": {
+      "Type": "AWS::EC2::VPC",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Reacti gets its own network. The account's default VPC is not used, on the AWS architect's advice."
+        }
+      },
+      "Properties": {
+        "CidrBlock": "10.20.0.0/16",
+        "EnableDnsSupport": true,
+        "EnableDnsHostnames": true,
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-vpc" } }]
+      }
+    },
+    "InternetGateway": {
+      "Type": "AWS::EC2::InternetGateway",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "The servers reach the internet directly: ECR, Parameter Store and the Hostinger database. This replaces a NAT gateway, which would cost more than the servers."
+        }
+      },
+      "Properties": {
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-igw" } }]
+      }
+    },
+    "GatewayAttachment": {
+      "Type": "AWS::EC2::VPCGatewayAttachment",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Joins the internet gateway to the VPC. The public route and the load balancer wait for it."
+        }
+      },
+      "Properties": {
+        "VpcId": { "Ref": "Vpc" },
+        "InternetGatewayId": { "Ref": "InternetGateway" }
+      }
+    },
+    "PublicRouteTable": {
+      "Type": "AWS::EC2::RouteTable",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "One route table for both subnets. There are no private subnets in step 1."
+        }
+      },
+      "Properties": {
+        "VpcId": { "Ref": "Vpc" },
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-public" } }]
+      }
+    },
+    "PublicRoute": {
+      "Type": "AWS::EC2::Route",
+      "DependsOn": "GatewayAttachment",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Sends everything that is not local to the internet gateway."
+        }
+      },
+      "Properties": {
+        "RouteTableId": { "Ref": "PublicRouteTable" },
+        "DestinationCidrBlock": "0.0.0.0/0",
+        "GatewayId": { "Ref": "InternetGateway" }
+      }
+    },
+    "SubnetA": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "First of two subnets. A load balancer needs two zones, and a second server lands in the other zone.",
+          "must": ["Stay in a different zone from SubnetB."]
+        }
+      },
+      "Properties": {
+        "VpcId": { "Ref": "Vpc" },
+        "CidrBlock": "10.20.0.0/24",
+        "AvailabilityZone": { "Fn::Select": [0, { "Fn::GetAZs": "" }] },
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-public-a" } }]
+      }
+    },
+    "SubnetB": {
+      "Type": "AWS::EC2::Subnet",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Second subnet, in the second zone of the region.",
+          "must": ["Stay in a different zone from SubnetA."]
+        }
+      },
+      "Properties": {
+        "VpcId": { "Ref": "Vpc" },
+        "CidrBlock": "10.20.1.0/24",
+        "AvailabilityZone": { "Fn::Select": [1, { "Fn::GetAZs": "" }] },
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-public-b" } }]
+      }
+    },
+    "SubnetARoute": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Makes SubnetA public."
+        }
+      },
+      "Properties": {
+        "SubnetId": { "Ref": "SubnetA" },
+        "RouteTableId": { "Ref": "PublicRouteTable" }
+      }
+    },
+    "SubnetBRoute": {
+      "Type": "AWS::EC2::SubnetRouteTableAssociation",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Makes SubnetB public."
+        }
+      },
+      "Properties": {
+        "SubnetId": { "Ref": "SubnetB" },
+        "RouteTableId": { "Ref": "PublicRouteTable" }
+      }
+    },
+    "LoadBalancerSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "The only door from the internet: web ports 80 and 443 on the load balancer. Outbound is limited to the servers' port inside the VPC.",
+          "must": ["Never open any port other than 80 and 443 to the internet."]
+        }
+      },
+      "Properties": {
+        "GroupDescription": "Reacti load balancer: web traffic in, port 8080 to the servers out",
+        "VpcId": { "Ref": "Vpc" },
+        "SecurityGroupIngress": [
+          { "IpProtocol": "tcp", "FromPort": 80, "ToPort": 80, "CidrIp": "0.0.0.0/0" },
+          { "IpProtocol": "tcp", "FromPort": 443, "ToPort": 443, "CidrIp": "0.0.0.0/0" }
+        ],
+        "SecurityGroupEgress": [
+          { "IpProtocol": "tcp", "FromPort": 8080, "ToPort": 8080, "CidrIp": { "Fn::GetAtt": ["Vpc", "CidrBlock"] } }
+        ],
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-lb" } }]
+      }
+    },
+    "InstanceSecurityGroup": {
+      "Type": "AWS::EC2::SecurityGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "The servers take traffic from the load balancer only, on port 8080. Admin access is through Session Manager, so there is no SSH port.",
+          "must": ["Never add port 22.", "Never allow an address range in: the load balancer group is the only source."]
+        }
+      },
+      "Properties": {
+        "GroupDescription": "Reacti servers: port 8080 from the load balancer only",
+        "VpcId": { "Ref": "Vpc" },
+        "SecurityGroupIngress": [
+          {
+            "IpProtocol": "tcp",
+            "FromPort": 8080,
+            "ToPort": 8080,
+            "SourceSecurityGroupId": { "Fn::GetAtt": ["LoadBalancerSecurityGroup", "GroupId"] }
+          }
+        ],
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-server" } }]
+      }
+    },
+    "LoadBalancer": {
+      "Type": "AWS::ElasticLoadBalancingV2::LoadBalancer",
+      "DependsOn": "GatewayAttachment",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "One public entry point for the API and the websocket server. Cloudflare sits in front of it. The idle timeout is 120 seconds so a quiet websocket is not cut before its next ping, and so slow media uploads finish.",
+          "must": ["Keep dropping invalid header fields: it blocks request smuggling tricks."]
+        }
+      },
+      "Properties": {
+        "Type": "application",
+        "Scheme": "internet-facing",
+        "Subnets": [{ "Ref": "SubnetA" }, { "Ref": "SubnetB" }],
+        "SecurityGroups": [{ "Ref": "LoadBalancerSecurityGroup" }],
+        "LoadBalancerAttributes": [
+          { "Key": "routing.http.drop_invalid_header_fields.enabled", "Value": "true" },
+          { "Key": "idle_timeout.timeout_seconds", "Value": "120" }
+        ],
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-lb" } }]
+      }
+    },
+    "HttpListener": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Plain HTTP is never served. It is redirected to HTTPS."
+        }
+      },
+      "Properties": {
+        "LoadBalancerArn": { "Ref": "LoadBalancer" },
+        "Port": 80,
+        "Protocol": "HTTP",
+        "DefaultActions": [
+          {
+            "Type": "redirect",
+            "RedirectConfig": { "Protocol": "HTTPS", "Port": "443", "StatusCode": "HTTP_301" }
+          }
+        ]
+      }
+    },
+    "HttpsListener": {
+      "Type": "AWS::ElasticLoadBalancingV2::Listener",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Closed by default: a request that matches no rule gets 403. Only the two rules below let traffic through, so nobody can skip Cloudflare by calling the load balancer directly.",
+          "must": ["Keep the default action a fixed 403.", "Keep a TLS 1.2 or newer policy."]
+        }
+      },
+      "Properties": {
+        "LoadBalancerArn": { "Ref": "LoadBalancer" },
+        "Port": 443,
+        "Protocol": "HTTPS",
+        "SslPolicy": "ELBSecurityPolicy-TLS13-1-2-2021-06",
+        "Certificates": [{ "CertificateArn": { "Ref": "CertificateArn" } }],
+        "DefaultActions": [
+          {
+            "Type": "fixed-response",
+            "FixedResponseConfig": { "StatusCode": "403", "ContentType": "text/plain", "MessageBody": "Forbidden" }
+          }
+        ]
+      }
+    },
+    "LiveRule": {
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Hosts that start with ws. go to the live (Reverb) server. It comes before the API rule so websocket traffic never lands on an API server."
+        }
+      },
+      "Properties": {
+        "ListenerArn": { "Ref": "HttpsListener" },
+        "Priority": 10,
+        "Conditions": [{ "Field": "host-header", "HostHeaderConfig": { "Values": ["ws.*"] } }],
+        "Actions": [{ "Type": "forward", "TargetGroupArn": { "Ref": "LiveTargetGroup" } }]
+      }
+    },
+    "ApiRule": {
+      "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Only requests that carry the X-Reacti-Edge header Cloudflare adds reach the API. The value is read from Parameter Store when the stack is deployed, so it is never in this file, in a parameter or in git.",
+          "must": [
+            "After changing the value in Parameter Store, update the stack: the value is only read on a stack update.",
+            "Use a long random value of letters and digits: the load balancer treats * and ? as wildcards and ignores case."
+          ]
+        }
+      },
+      "Properties": {
+        "ListenerArn": { "Ref": "HttpsListener" },
+        "Priority": 20,
+        "Conditions": [
+          {
+            "Field": "http-header",
+            "HttpHeaderConfig": {
+              "HttpHeaderName": "X-Reacti-Edge",
+              "Values": [{ "Fn::Sub": "{{resolve:ssm:${EdgeSecretParameter}}}" }]
+            }
+          }
+        ],
+        "Actions": [{ "Type": "forward", "TargetGroupArn": { "Ref": "ApiTargetGroup" } }]
+      }
+    },
+    "ApiTargetGroup": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "The API servers. Health is Laravel's /up, which also answers during maintenance mode. The wait before a server is removed is 30 seconds, not the default 300: API calls are short, and a long wait makes every deploy and scale-in slow."
+        }
+      },
+      "Properties": {
+        "VpcId": { "Ref": "Vpc" },
+        "TargetType": "instance",
+        "Port": 8080,
+        "Protocol": "HTTP",
+        "HealthCheckPath": "/up",
+        "HealthCheckIntervalSeconds": 15,
+        "HealthyThresholdCount": 2,
+        "UnhealthyThresholdCount": 3,
+        "Matcher": { "HttpCode": "200" },
+        "TargetGroupAttributes": [{ "Key": "deregistration_delay.timeout_seconds", "Value": "30" }],
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-api" } }]
+      }
+    },
+    "LiveTargetGroup": {
+      "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "The live (Reverb) server. Reverb itself answers GET /up with 200. The wait before removal is 30 seconds: open websockets are cut on a deploy anyway and the apps reconnect by themselves."
+        }
+      },
+      "Properties": {
+        "VpcId": { "Ref": "Vpc" },
+        "TargetType": "instance",
+        "Port": 8080,
+        "Protocol": "HTTP",
+        "HealthCheckPath": "/up",
+        "HealthCheckIntervalSeconds": 15,
+        "HealthyThresholdCount": 2,
+        "UnhealthyThresholdCount": 3,
+        "Matcher": { "HttpCode": "200" },
+        "TargetGroupAttributes": [{ "Key": "deregistration_delay.timeout_seconds", "Value": "30" }],
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-live" } }]
+      }
+    },
+    "LogGroup": {
+      "Type": "AWS::Logs::LogGroup",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Where the servers send their logs. Kept 30 days, and kept if the stack is deleted, so the logs of a failed cutover survive it."
+        }
+      },
+      "Properties": {
+        "RetentionInDays": 30
+      }
+    },
+    "InstanceRole": {
+      "Type": "AWS::IAM::Role",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "What a server may do: be managed through Session Manager, pull its image, read its own environment's settings and write its logs. Nothing else.",
+          "must": [
+            "ecr:GetAuthorizationToken is the single statement with Resource *: AWS does not support a narrower resource for it.",
+            "Never add a * action or an admin policy."
+          ]
+        }
+      },
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            { "Effect": "Allow", "Principal": { "Service": "ec2.amazonaws.com" }, "Action": "sts:AssumeRole" }
+          ]
+        },
+        "ManagedPolicyArns": [{ "Fn::Sub": "arn:${AWS::Partition}:iam::aws:policy/AmazonSSMManagedInstanceCore" }],
+        "Policies": [
+          {
+            "PolicyName": "server",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                { "Sid": "EcrLogin", "Effect": "Allow", "Action": "ecr:GetAuthorizationToken", "Resource": "*" },
+                {
+                  "Sid": "EcrPull",
+                  "Effect": "Allow",
+                  "Action": ["ecr:BatchCheckLayerAvailability", "ecr:GetDownloadUrlForLayer", "ecr:BatchGetImage"],
+                  "Resource": { "Ref": "ImageRepositoryArn" }
+                },
+                {
+                  "Sid": "ReadSettings",
+                  "Effect": "Allow",
+                  "Action": ["ssm:GetParameter", "ssm:GetParameters", "ssm:GetParametersByPath"],
+                  "Resource": [
+                    { "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}" },
+                    { "Fn::Sub": "arn:${AWS::Partition}:ssm:${AWS::Region}:${AWS::AccountId}:parameter/reacti/${EnvName}/*" }
+                  ]
+                },
+                {
+                  "Sid": "DecryptSettings",
+                  "Effect": "Allow",
+                  "Action": "kms:Decrypt",
+                  "Resource": { "Fn::Sub": "arn:${AWS::Partition}:kms:${AWS::Region}:${AWS::AccountId}:key/*" },
+                  "Condition": { "StringEquals": { "kms:ViaService": { "Fn::Sub": "ssm.${AWS::Region}.amazonaws.com" } } }
+                },
+                {
+                  "Sid": "WriteLogs",
+                  "Effect": "Allow",
+                  "Action": ["logs:CreateLogStream", "logs:PutLogEvents"],
+                  "Resource": { "Fn::GetAtt": ["LogGroup", "Arn"] }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "InstanceProfile": {
+      "Type": "AWS::IAM::InstanceProfile",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Hands InstanceRole to the servers."
+        }
+      },
+      "Properties": {
+        "Roles": [{ "Ref": "InstanceRole" }]
+      }
+    },
+    "ApiLaunchTemplate": {
+      "Type": "AWS::EC2::LaunchTemplate",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "How an API server is built. The start script only installs Docker, pulls the image and hands over to boot.sh, which ships inside the image, so the server logic is versioned with the code and not with this file.",
+          "must": [
+            "Never put a secret in UserData: anyone who can describe the server can read it. Settings come from Parameter Store at boot.",
+            "Keep IMDSv2 required. The hop limit is 2 so the containers can reach the server role.",
+            "Keep CpuCredits standard: T4g defaults to unlimited, which can bill extra."
+          ]
+        }
+      },
+      "Properties": {
+        "LaunchTemplateData": {
+          "ImageId": { "Ref": "AmiId" },
+          "InstanceType": "t4g.small",
+          "IamInstanceProfile": { "Arn": { "Fn::GetAtt": ["InstanceProfile", "Arn"] } },
+          "CreditSpecification": { "CpuCredits": "standard" },
+          "MetadataOptions": { "HttpEndpoint": "enabled", "HttpTokens": "required", "HttpPutResponseHopLimit": 2 },
+          "NetworkInterfaces": [
+            { "DeviceIndex": 0, "AssociatePublicIpAddress": true, "Groups": [{ "Ref": "InstanceSecurityGroup" }] }
+          ],
+          "BlockDeviceMappings": [
+            {
+              "DeviceName": "/dev/xvda",
+              "Ebs": { "VolumeType": "gp3", "VolumeSize": 20, "Encrypted": true, "DeleteOnTermination": true }
+            }
+          ],
+          "UserData": {
+            "Fn::Base64": {
+              "Fn::Join": [
+                "\n",
+                [
+                  "#!/bin/bash",
+                  "set -euo pipefail",
+                  { "Fn::Sub": "IMAGE='${ImageUri}'" },
+                  { "Fn::Sub": "REGION='${AWS::Region}'" },
+                  { "Fn::Sub": "ENV_NAME='${EnvName}'" },
+                  { "Fn::Sub": "export REACTI_LOG_GROUP='${LogGroup}'" },
+                  "dnf install -y docker",
+                  "systemctl enable --now docker",
+                  "aws ecr get-login-password --region \"$REGION\" | docker login --username AWS --password-stdin \"$(echo \"$IMAGE\" | cut -d/ -f1)\"",
+                  "docker pull \"$IMAGE\"",
+                  "ID=$(docker create \"$IMAGE\")",
+                  "docker cp \"$ID\":/opt/reacti-host /opt/reacti-host",
+                  "docker rm \"$ID\"",
+                  "exec /opt/reacti-host/boot.sh api \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"",
+                  ""
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "LiveLaunchTemplate": {
+      "Type": "AWS::EC2::LaunchTemplate",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "How the live (Reverb) server is built. Same as the API server, started in the live role.",
+          "must": [
+            "Never put a secret in UserData.",
+            "Keep IMDSv2 required with hop limit 2.",
+            "Keep CpuCredits standard."
+          ]
+        }
+      },
+      "Properties": {
+        "LaunchTemplateData": {
+          "ImageId": { "Ref": "AmiId" },
+          "InstanceType": "t4g.small",
+          "IamInstanceProfile": { "Arn": { "Fn::GetAtt": ["InstanceProfile", "Arn"] } },
+          "CreditSpecification": { "CpuCredits": "standard" },
+          "MetadataOptions": { "HttpEndpoint": "enabled", "HttpTokens": "required", "HttpPutResponseHopLimit": 2 },
+          "NetworkInterfaces": [
+            { "DeviceIndex": 0, "AssociatePublicIpAddress": true, "Groups": [{ "Ref": "InstanceSecurityGroup" }] }
+          ],
+          "BlockDeviceMappings": [
+            {
+              "DeviceName": "/dev/xvda",
+              "Ebs": { "VolumeType": "gp3", "VolumeSize": 20, "Encrypted": true, "DeleteOnTermination": true }
+            }
+          ],
+          "UserData": {
+            "Fn::Base64": {
+              "Fn::Join": [
+                "\n",
+                [
+                  "#!/bin/bash",
+                  "set -euo pipefail",
+                  { "Fn::Sub": "IMAGE='${ImageUri}'" },
+                  { "Fn::Sub": "REGION='${AWS::Region}'" },
+                  { "Fn::Sub": "ENV_NAME='${EnvName}'" },
+                  { "Fn::Sub": "export REACTI_LOG_GROUP='${LogGroup}'" },
+                  "dnf install -y docker",
+                  "systemctl enable --now docker",
+                  "aws ecr get-login-password --region \"$REGION\" | docker login --username AWS --password-stdin \"$(echo \"$IMAGE\" | cut -d/ -f1)\"",
+                  "docker pull \"$IMAGE\"",
+                  "ID=$(docker create \"$IMAGE\")",
+                  "docker cp \"$ID\":/opt/reacti-host /opt/reacti-host",
+                  "docker rm \"$ID\"",
+                  "exec /opt/reacti-host/boot.sh live \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"",
+                  ""
+                ]
+              ]
+            }
+          }
+        }
+      }
+    },
+    "ApiAutoScalingGroup": {
+      "Type": "AWS::AutoScaling::AutoScalingGroup",
+      "DependsOn": ["PublicRoute", "SubnetARoute", "SubnetBRoute"],
+      "UpdatePolicy": {
+        "AutoScalingRollingUpdate": {
+          "MinInstancesInService": 1,
+          "MaxBatchSize": 1,
+          "PauseTime": "PT5M",
+          "SuspendProcesses": ["AlarmNotification", "AZRebalance", "ScheduledActions"]
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Keeps 1 API server running and adds a second under load. The load balancer's health check decides if a server is alive. A deploy is a new launch template version: servers are replaced one at a time and one always stays in service.",
+          "must": [
+            "Keep the launch template version pinned to LatestVersionNumber: that is what makes a template change roll the servers.",
+            "No DesiredCapacity here: the scaling policy owns it, and a stack update must not reset it."
+          ]
+        }
+      },
+      "Properties": {
+        "MinSize": "1",
+        "MaxSize": "2",
+        "VPCZoneIdentifier": [{ "Ref": "SubnetA" }, { "Ref": "SubnetB" }],
+        "HealthCheckType": "ELB",
+        "HealthCheckGracePeriod": 300,
+        "TargetGroupARNs": [{ "Ref": "ApiTargetGroup" }],
+        "LaunchTemplate": {
+          "LaunchTemplateId": { "Ref": "ApiLaunchTemplate" },
+          "Version": { "Fn::GetAtt": ["ApiLaunchTemplate", "LatestVersionNumber"] }
+        },
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-api" }, "PropagateAtLaunch": true }]
+      }
+    },
+    "ApiCpuScaling": {
+      "Type": "AWS::AutoScaling::ScalingPolicy",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Adds the second API server when average CPU stays above the target, and removes it when the load is gone.",
+          "must": [
+            "Keep the target below 20: with standard credits a t4g.small that has used its credits is held at 20 percent CPU, so a higher target could never be reached."
+          ]
+        }
+      },
+      "Properties": {
+        "AutoScalingGroupName": { "Ref": "ApiAutoScalingGroup" },
+        "PolicyType": "TargetTrackingScaling",
+        "TargetTrackingConfiguration": {
+          "PredefinedMetricSpecification": { "PredefinedMetricType": "ASGAverageCPUUtilization" },
+          "TargetValue": 15
+        }
+      }
+    },
+    "LiveAutoScalingGroup": {
+      "Type": "AWS::AutoScaling::AutoScalingGroup",
+      "DependsOn": ["PublicRoute", "SubnetARoute", "SubnetBRoute"],
+      "UpdatePolicy": {
+        "AutoScalingRollingUpdate": {
+          "MinInstancesInService": 0,
+          "MaxBatchSize": 1,
+          "PauseTime": "PT5M"
+        }
+      },
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Exactly one live (Reverb) server, replaced automatically if it dies. Reverb keeps its connections in memory, so two servers would need a shared Redis: not in step 1. A deploy stops the old server before the new one is up, so the apps lose live updates for a few minutes and then reconnect by themselves.",
+          "must": ["Keep min, max and desired at 1 until Reverb scaling (Redis) is set up."]
+        }
+      },
+      "Properties": {
+        "MinSize": "1",
+        "MaxSize": "1",
+        "DesiredCapacity": "1",
+        "VPCZoneIdentifier": [{ "Ref": "SubnetA" }, { "Ref": "SubnetB" }],
+        "HealthCheckType": "ELB",
+        "HealthCheckGracePeriod": 300,
+        "TargetGroupARNs": [{ "Ref": "LiveTargetGroup" }],
+        "LaunchTemplate": {
+          "LaunchTemplateId": { "Ref": "LiveLaunchTemplate" },
+          "Version": { "Fn::GetAtt": ["LiveLaunchTemplate", "LatestVersionNumber"] }
+        },
+        "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-live" }, "PropagateAtLaunch": true }]
+      }
+    }
+  },
+  "Outputs": {
+    "LoadBalancerDnsName": {
+      "Description": "DNS name of the load balancer. Cloudflare points the API host and the ws. host at it.",
+      "Value": { "Fn::GetAtt": ["LoadBalancer", "DNSName"] }
+    },
+    "VpcId": {
+      "Description": "Id of the Reacti VPC.",
+      "Value": { "Ref": "Vpc" }
+    },
+    "ApiAutoScalingGroupName": {
+      "Description": "Name of the API server group.",
+      "Value": { "Ref": "ApiAutoScalingGroup" }
+    },
+    "LiveAutoScalingGroupName": {
+      "Description": "Name of the live (Reverb) server group.",
+      "Value": { "Ref": "LiveAutoScalingGroup" }
+    }
+  }
+}
