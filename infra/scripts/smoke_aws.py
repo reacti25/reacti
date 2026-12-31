@@ -255,6 +255,8 @@ async def main() -> None:
     p.add_argument("--ws", default="wss://ws.reacti.test")
     p.add_argument("--key", default="reacti-ci-key", help="REVERB_APP_KEY")
     p.add_argument("--password", default="smoke-ci-password-1", help="STAGING_SEED_PASSWORD")
+    p.add_argument("--user-a", default=USER_A, help="email of the sending smoke account")
+    p.add_argument("--user-b", default=USER_B, help="email of the receiving smoke account")
     p.add_argument("--ca", help="CA/cert PEM the fake ALB serves; without it the system trust store is used")
     p.add_argument("--origin", default="aws-compose", help="expected X-Reacti-Origin answer header (SERVED_BY)")
     p.add_argument("--video", required=True, help="video sent A -> B (tests the upload path)")
@@ -277,8 +279,8 @@ async def main() -> None:
     expect(headers.get("x-reacti-origin") == args.origin, "X-Reacti-Origin set by the app", headers.get("x-reacti-origin"))
 
     # 2. Both seeded accounts log in.
-    a_id, a_tok = login(api, USER_A, args.password)
-    b_id, b_tok = login(api, USER_B, args.password)
+    a_id, a_tok = login(api, args.user_a, args.password)
+    b_id, b_tok = login(api, args.user_b, args.password)
 
     # 3. B listens on its receiver channel before A sends.
     b_sock = Socket(args.ws, args.key, api, b_tok, ctx)
