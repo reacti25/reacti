@@ -10,6 +10,8 @@ the app does (Pusher protocol 7), so one run proves:
   * a 1:1 message reaches the receiver live (sync broadcast -> Reverb)
   * a reaction reaches the sender live (queued broadcast -> worker -> Reverb)
   * a group message reaches the other member live
+  * the host's app-link files name the app in --app-id (the staging app
+    unless said otherwise), so an invite link opens the right app
 
 Stdlib plus `websockets`. Exit code 0 only when every step passed.
 
@@ -262,6 +264,7 @@ async def main() -> None:
     p.add_argument("--user-b", default=USER_B, help="email of the receiving smoke account")
     p.add_argument("--ca", help="CA/cert PEM the fake ALB serves; without it the system trust store is used")
     p.add_argument("--origin", default="aws-compose", help="expected X-Reacti-Origin answer header (SERVED_BY)")
+    p.add_argument("--app-id", default="com.reacti.app.staging", help="app the host's invite links must open")
     p.add_argument("--video", required=True, help="video sent A -> B (tests the upload path)")
     p.add_argument("--reaction", required=True, help="short video B sends back as the reaction")
     args = p.parse_args()
@@ -280,6 +283,12 @@ async def main() -> None:
         time.sleep(2)
     expect(status == 200, "/up answers 200", status)
     expect(headers.get("x-reacti-origin") == args.origin, "X-Reacti-Origin set by the app", headers.get("x-reacti-origin"))
+
+    # The host names the right app for invite links (iPhone file, then Android file).
+    # The closing quote keeps "com.reacti.app" from matching "com.reacti.app.staging".
+    for name in ("apple-app-site-association", "assetlinks.json"):
+        status, _, body = api.get(f"{origin}/.well-known/{name}")
+        expect(status == 200 and f'{args.app_id}"'.encode() in body, f"{name} names {args.app_id}", status)
 
     # 2. Both seeded accounts log in.
     a_id, a_tok = login(api, args.user_a, args.password)

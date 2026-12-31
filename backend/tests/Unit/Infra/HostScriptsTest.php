@@ -27,6 +27,8 @@ class HostScriptsTest extends TestCase
 
     private const START_CHECK = 'docker/entrypoint.d/5-reacti-require-file.sh';
 
+    private const APP_LINKS = 'docker/entrypoint.d/6-reacti-app-links.sh';
+
     private const LAUNCHER = 'docker/bin/reacti';
 
     private const SCRIPTS = [self::BOOT, self::MEDIA_LINKS, self::START_CHECK, self::LAUNCHER];
@@ -146,13 +148,30 @@ class HostScriptsTest extends TestCase
         natsort($hooks);
 
         $this->assertContains('&& apt-get install -y --no-install-recommends sshfs \\', self::codeLines('Dockerfile'));
-        $this->assertSame([basename(self::MEDIA_LINKS), basename(self::START_CHECK)], array_values($hooks));
+        $this->assertSame([basename(self::MEDIA_LINKS), basename(self::START_CHECK), basename(self::APP_LINKS)], array_values($hooks));
         // Unset, as on Hostinger and in CI, the whole script is skipped.
         $this->assertSame('if [ -n "${REACTI_MEDIA_ROOT:-}" ]; then', $links[0]);
         $this->assertSame('fi', end($links));
         $this->assertContains('for reacti_link in public/uploads:uploads storage/app/private/one-time:one-time; do', $links);
         // Nothing but an empty folder may give way to a link.
         $this->assertSame([], preg_grep('/\brm\b/', $links));
+    }
+
+    /** A staging server serves the staging app's link files; any other server keeps the live app's. */
+    #[Test]
+    public function a_staging_container_serves_the_staging_app_link_files(): void
+    {
+        $links = self::codeLines(self::APP_LINKS);
+
+        // Anything but staging, as in production, skips the whole script.
+        $this->assertSame('if [ "${APP_ENV:-}" = staging ]; then', $links[0]);
+        $this->assertSame('fi', end($links));
+        $this->assertContains('for reacti_file in apple-app-site-association assetlinks.json; do', $links);
+        $this->assertContains('cp "$reacti_file.staging" "$reacti_file" || {', $links);
+        foreach (['apple-app-site-association', 'assetlinks.json'] as $file) {
+            $this->assertStringContainsString('com.reacti.app.staging"', file_get_contents(self::BACKEND."public/.well-known/$file.staging"));
+            $this->assertStringNotContainsString('.staging', file_get_contents(self::BACKEND."public/.well-known/$file"));
+        }
     }
 
     /** The server copies the host scripts out of the image, and every role runs the start check. */
