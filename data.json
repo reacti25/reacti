@@ -1,31 +1,44 @@
 {
-  "generatedAt": "2026-12-31T18:54:51Z",
+  "generatedAt": "2026-12-31T18:55:06Z",
   "runs": [
     {
-      "id": 53020745908,
-      "name": "Deploy CI Dashboard",
-      "status": "pending",
+      "id": 53020778019,
+      "name": "pages build and deployment",
+      "status": "queued",
       "conclusion": "",
-      "headBranch": "develop",
-      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
-      "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-31T18:54:39Z",
-      "updatedAt": "2026-12-31T18:54:40Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53020745908",
-      "durationSec": 1
+      "headBranch": "gh-pages",
+      "headSha": "993c7a41673fad48a805ad5524dc983b11f151e9",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-31T18:54:54Z",
+      "updatedAt": "2026-12-31T18:55:03Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53020778019",
+      "durationSec": 9
     },
     {
-      "id": 53020728978,
+      "id": 53020745908,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-31T18:54:39Z",
+      "updatedAt": "2026-12-31T18:55:02Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53020745908",
+      "durationSec": 23
+    },
+    {
+      "id": 53020728978,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-31T18:54:32Z",
-      "updatedAt": "2026-12-31T18:54:46Z",
+      "updatedAt": "2026-12-31T18:54:55Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53020728978",
-      "durationSec": 14
+      "durationSec": 23
     },
     {
       "id": 53020662150,
@@ -767,19 +780,6 @@
       "updatedAt": "2026-12-31T17:18:05Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53006941577",
       "durationSec": 16
-    },
-    {
-      "id": 53006559094,
-      "name": "AWS stack CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "aws-step1-server",
-      "headSha": "5ff8df3504b61b9687be493d73fb1f5de5a24244",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2026-12-31T17:15:12Z",
-      "updatedAt": "2026-12-31T17:18:47Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53006559094",
-      "durationSec": 215
     }
   ]
 }
