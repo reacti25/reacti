@@ -99,6 +99,9 @@ class EmojiService
         [$table, $column] = $type === 'single' ? ['chats', 'room_id'] : ['group_messages', 'group_id'];
         // ponytail: one OR branch per chat; chunk the chats if a user ever has
         // close to a thousand (SQLite's expression depth limit).
+        // ponytail: loads every emoji row newer than each chat's last message
+        // and keeps the first per chat (the old query took one row). Cap the
+        // rows per chat or chunk the chats if a busy chat list feels slow.
         $rows = MessageEmoji::query()
             ->join($table, $table.'.id', '=', 'message_emojis.message_id')
             ->where('message_emojis.message_type', $type)

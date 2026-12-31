@@ -227,7 +227,14 @@ class GroupOneTimeMediaService
             $exchange = $reactions->where('reply_to_message_id', $media->id)->pluck('id')->push($media->id);
 
             // Everyone is done with the media and with every reaction to it.
-            return $exchange->intersect($pending)->isEmpty() && $this->erase($media, 'watched');
+            if ($exchange->intersect($pending)->isNotEmpty()) {
+                return false;
+            }
+            // Ask again for this one exchange right before erasing: a reaction
+            // that arrived after the snapshot above would be deleted unseen.
+            $fresh = $this->reactionsTo($media)->reject(fn (GroupMessage $r) => $r->trashed())->push($media);
+
+            return $this->pendingIds($fresh)->isEmpty() && $this->erase($media, 'watched');
         })->count();
     }
 
