@@ -519,7 +519,7 @@ class AwsStackTemplateTest extends TestCase
 
         $this->assertSame(['LiveRule', 'ApiRule'], array_keys($rules));
         $this->assertSame(
-            [['Field' => 'host-header', 'HostHeaderConfig' => ['Values' => ['ws.*', 'ws-*']]]],
+            [['Field' => 'host-header', 'HostHeaderConfig' => ['Values' => ['ws.reacti.io', 'ws-*.reacti.io']]]],
             $rules['LiveRule']['Properties']['Conditions'],
         );
         $this->assertSame(

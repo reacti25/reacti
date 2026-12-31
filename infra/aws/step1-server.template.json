@@ -261,13 +261,13 @@
       "Type": "AWS::ElasticLoadBalancingV2::ListenerRule",
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Hosts that start with ws. (production, ws.reacti.io) or ws- (staging, ws-staging.reacti.io) go to the live (Reverb) server. It comes before the API rule so websocket traffic never lands on an API server."
+          "why": "Hosts that start with ws. (production, ws.reacti.io) or ws- (staging, ws-staging.reacti.io) go to the live (Reverb) server. It comes before the API rule so websocket traffic never lands on an API server. The load balancer refuses a host pattern without a dot, so the patterns spell out the domain."
         }
       },
       "Properties": {
         "ListenerArn": { "Ref": "HttpsListener" },
         "Priority": 10,
-        "Conditions": [{ "Field": "host-header", "HostHeaderConfig": { "Values": ["ws.*", "ws-*"] } }],
+        "Conditions": [{ "Field": "host-header", "HostHeaderConfig": { "Values": ["ws.reacti.io", "ws-*.reacti.io"] } }],
         "Actions": [{ "Type": "forward", "TargetGroupArn": { "Ref": "LiveTargetGroup" } }]
       }
     },
