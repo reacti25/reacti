@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-31T02:53:32Z",
+  "generatedAt": "2026-12-31T02:59:41Z",
   "runs": [
     {
-      "id": 52889659557,
+      "id": 52890387871,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-31T02:53:21Z",
-      "updatedAt": "2026-12-31T02:53:28Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52889659557",
+      "createdAt": "2026-12-31T02:59:30Z",
+      "updatedAt": "2026-12-31T02:59:37Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52890387871",
       "durationSec": 7
+    },
+    {
+      "id": 52889685949,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "c4aba31442f687562ac96d7991c0b59f59fb74cc",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-31T02:53:34Z",
+      "updatedAt": "2026-12-31T02:54:03Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52889685949",
+      "durationSec": 29
+    },
+    {
+      "id": 52889659557,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-31T02:53:21Z",
+      "updatedAt": "2026-12-31T02:53:36Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52889659557",
+      "durationSec": 15
     },
     {
       "id": 52889428080,
@@ -186,15 +212,15 @@
     {
       "id": 52886539605,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "perf/chat-queries",
       "headSha": "e0c1b15e86cc5eff9da56fe3de264f2f3a89493a",
       "displayTitle": "perf(chat): chat list and group thread run a fixed number of queries (draft)",
       "createdAt": "2026-12-31T02:28:35Z",
-      "updatedAt": "2026-12-31T02:45:40Z",
+      "updatedAt": "2026-12-31T02:59:28Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52886539605",
-      "durationSec": 1025
+      "durationSec": 1853
     },
     {
       "id": 52886539603,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-31T00:57:58Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52874680646",
       "durationSec": 30
-    },
-    {
-      "id": 52874680626,
-      "name": "AWS stack CI",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "aws-step1-server",
-      "headSha": "f6270fada60cc7523ee0f05f0d4079cee5133709",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2026-12-31T00:57:28Z",
-      "updatedAt": "2026-12-31T00:59:09Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52874680626",
-      "durationSec": 101
-    },
-    {
-      "id": 52874680610,
-      "name": "Backend CI",
-      "status": "completed",
-      "conclusion": "failure",
-      "headBranch": "aws-step1-server",
-      "headSha": "f6270fada60cc7523ee0f05f0d4079cee5133709",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2026-12-31T00:57:28Z",
-      "updatedAt": "2026-12-31T01:00:32Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52874680610",
-      "durationSec": 184
     }
   ]
 }
