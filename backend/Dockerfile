@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 # Reacti backend image. One image, four roles: the default command runs
-# nginx + php-fpm (web); `reacti reverb|worker|scheduler|migrate|dbload`
+# nginx + php-fpm (web); `reacti reverb|worker|scheduler|migrate`
 # runs the others (see docker/bin/reacti). Built for amd64 and arm64 by
 # .github/workflows/container-ci.yml.
 
@@ -30,15 +30,7 @@ RUN composer dump-autoload --no-dev --optimize --classmap-authoritative --no-scr
 FROM serversideup/php:8.4-fpm-nginx AS app
 
 USER root
-RUN install-php-extensions gd intl bcmath exif \
-    && apt-get update \
-    && apt-get install -y --no-install-recommends default-mysql-client \
-    && rm -rf /var/lib/apt/lists/*
-# RDS TLS trust bundle for PDO (MYSQL_ATTR_SSL_CA) and the dbload command.
-RUN mkdir -p /etc/ssl/rds \
-    && curl -fsSL https://truststore.pki.rds.amazonaws.com/global/global-bundle.pem -o /etc/ssl/rds/global-bundle.pem \
-    && chmod 644 /etc/ssl/rds/global-bundle.pem \
-    && test -s /etc/ssl/rds/global-bundle.pem
+RUN install-php-extensions gd intl bcmath exif
 COPY --chmod=755 docker/bin/reacti /usr/local/bin/reacti
 
 # Production PHP/nginx values. Upload ceiling matches today's nginx (64M) with
@@ -50,9 +42,10 @@ ENV PHP_OPCACHE_ENABLE=1 \
     PHP_POST_MAX_SIZE=128M \
     NGINX_CLIENT_MAX_BODY_SIZE=128M \
     SHOW_WELCOME_MESSAGE=false \
-    # Cache config/views/events from the task's environment at start, for
-    # every role. No migrations here (own one-off task), no route cache
-    # (routes use closures), no storage:link (media is S3 or public/uploads).
+    # Cache config/views/events from the container's environment at start,
+    # for every role. No migrations here (the deploy step runs them), no
+    # route cache (routes use closures), no storage:link (media is served
+    # from public/uploads).
     AUTORUN_ENABLED=true \
     AUTORUN_LARAVEL_OPTIMIZE=false \
     AUTORUN_LARAVEL_CONFIG_CACHE=true \

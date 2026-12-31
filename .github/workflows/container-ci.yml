@@ -3,11 +3,11 @@ name: Container CI
 # Builds backend/Dockerfile natively on amd64 and arm64, boots it, and gates
 # on: /up and /healthcheck answer 200, required extensions and tools present,
 # Trivy clean (CRITICAL/HIGH, fixed only), image size under 650 MB.
-# AWS migration plan step 2.1.
+# AWS move step 1 (the image every EC2 host runs).
 
 on:
   push:
-    branches: [aws-migration]
+    branches: [aws-step1-server]
     paths:
       - 'backend/**'
       - '.github/workflows/container-ci.yml'
@@ -48,9 +48,10 @@ jobs:
           cache-to: type=gha,mode=max,scope=${{ matrix.arch }}
 
       - name: Size ceiling (900 MB uncompressed)
-        # Measured 790 MB arm64 / 804 MB amd64 on 2026-10-22 (base image ~550,
-        # intl+gd+mysql client ~100, vendor ~150). Guards against accidental
-        # bloat, not a target.
+        # Measured 790 MB arm64 / 804 MB amd64 on 2026-10-22, when the image
+        # still carried a MySQL client (base image ~550, extensions and that
+        # client ~100, vendor ~150). Guards against accidental bloat, not a
+        # target.
         run: |
           size=$(docker image inspect reacti-backend:ci --format '{{.Size}}')
           echo "size: $((size / 1024 / 1024)) MB"
@@ -65,9 +66,8 @@ jobs:
           for ext in gd intl bcmath exif pdo_mysql opcache pcntl zip; do
             grep -qiE "^(Zend )?$ext$" mods.txt || { echo "missing ext: $ext"; exit 1; }
           done
-          run_img mysql --version
-          run_img ls -la /etc/ssl/rds/ public/build/
-          run_img sh -c 'test -s /etc/ssl/rds/global-bundle.pem && test -s public/build/manifest.json'
+          run_img ls -la public/build/
+          run_img sh -c 'test -s public/build/manifest.json'
           run_img reacti php artisan --version
 
       - name: Boot web and probe /up and /healthcheck
@@ -77,7 +77,7 @@ jobs:
             -e APP_KEY="base64:$(openssl rand -base64 32)" \
             -e LOG_CHANNEL=stderr -e DB_CONNECTION=sqlite -e DB_DATABASE=/tmp/ci.sqlite \
             -e CACHE_STORE=array -e SESSION_DRIVER=array -e QUEUE_CONNECTION=sync \
-            -e BROADCAST_CONNECTION=log -e MEDIA_DISK=local -e SERVED_BY=container-ci \
+            -e BROADCAST_CONNECTION=log -e SERVED_BY=container-ci \
             reacti-backend:ci
           for i in $(seq 1 30); do
             if curl -fsS -o /dev/null http://localhost:8080/up; then ok=1; break; fi
@@ -92,7 +92,7 @@ jobs:
         # The composer packages inside the image are the Dependency Audit
         # job's domain (backend-ci.yml); this gate is about the OS layer and
         # the tools we add to it.
-        uses: aquasecurity/trivy-action@v0.36.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: reacti-backend:ci
           severity: CRITICAL,HIGH

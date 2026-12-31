@@ -2,11 +2,12 @@ name: AWS stack CI
 
 # Boots the production-shaped stack (infra/compose.aws.yaml) with the image
 # from backend/Dockerfile and runs the websocket end-to-end smoke
-# (infra/scripts/smoke_aws.py). AWS migration plan step 2.2.
+# (infra/scripts/smoke_aws.py). AWS move step 1: the server only, with the
+# database and the media folders reached over links to Hostinger.
 
 on:
   push:
-    branches: [aws-migration]
+    branches: [aws-step1-server]
     paths:
       - 'backend/**'
       - 'infra/**'
@@ -49,9 +50,9 @@ jobs:
           openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
             -keyout fake-alb/certs/privkey.pem -out fake-alb/certs/fullchain.pem \
             -subj "/CN=reacti.test" \
-            -addext "subjectAltName=DNS:api.reacti.test,DNS:ws.reacti.test,DNS:media.reacti.test"
+            -addext "subjectAltName=DNS:api.reacti.test,DNS:ws.reacti.test"
           chmod 644 fake-alb/certs/*.pem
-          echo "127.0.0.1 api.reacti.test ws.reacti.test media.reacti.test" | sudo tee -a /etc/hosts
+          echo "127.0.0.1 api.reacti.test ws.reacti.test" | sudo tee -a /etc/hosts
 
       - name: Test media (a 40 MB "video" and a small reaction clip)
         # The API validates uploads by MIME sniffing (an ISO media `ftyp` box)
@@ -72,31 +73,30 @@ jobs:
       - name: Start the stack
         run: docker compose -f compose.aws.yaml up -d --wait --wait-timeout 240
 
-      - name: Smoke (API through the ALB, media through the bucket, events over the websocket)
+      - name: Smoke (API and media through the ALB, events over the websocket)
         run: |
           pip install --quiet websockets==15.0.1
           python3 scripts/smoke_aws.py --ca fake-alb/certs/fullchain.pem --video /tmp/smoke.mp4 --reaction /tmp/reaction.mp4
 
-      - name: Bucket diagnostics
-        if: failure()
-        env:
-          AWS_ACCESS_KEY_ID: reacti-ci
-          AWS_SECRET_ACCESS_KEY: reacti-ci-secret-key
-          AWS_DEFAULT_REGION: il-central-1
+      - name: Both web replicas see the same media files
+        # The ALB picks a replica at random, so the smoke's repeated fetches
+        # only make it likely that both answered. This asks each replica
+        # directly: the file lists and checksums must match, and must not be
+        # empty (the smoke has just uploaded two files).
         run: |
-          aws --endpoint-url http://localhost:9000 s3 ls --recursive s3://reacti-media/ | tail -5
-          key=$(aws --endpoint-url http://localhost:9000 s3 ls --recursive s3://reacti-media/uploads/ | awk '{print $4}' | head -1)
-          echo "key: $key"
-          echo "-- object ACL"; aws --endpoint-url http://localhost:9000 s3api get-object-acl --bucket reacti-media --key "$key" || true
-          echo "-- anonymous direct GET"; curl -s -o /dev/null -w '%{http_code}\n' "http://localhost:9000/reacti-media/$key"
-          echo "-- anonymous GET with Host rustfs:9000"; curl -s -o /dev/null -w '%{http_code}\n' -H 'Host: rustfs:9000' "http://localhost:9000/reacti-media/$key"
-          echo "-- anonymous GET of probe"; curl -s -o /dev/null -w '%{http_code}\n' "http://localhost:9000/reacti-media/probe.txt"
+          for i in 1 2; do
+            docker compose -f compose.aws.yaml exec -T --index="$i" web \
+              sh -c 'cd public/uploads && find . -type f -exec sha256sum {} + | sort' > "uploads-$i.txt"
+          done
+          cat uploads-1.txt
+          test -s uploads-1.txt
+          diff uploads-1.txt uploads-2.txt
 
       - name: Scheduler and queue state
         run: |
           docker compose -f compose.aws.yaml exec -T scheduler php artisan schedule:list | tee schedule.txt
-          grep -q 'chat:prune-stale-staging' schedule.txt
-          grep -q 'media:prune-orphans' schedule.txt
+          grep -q 'chat:prune-one-time' schedule.txt
+          grep -q 'push:prune-stale-tokens' schedule.txt
           pending=$(docker compose -f compose.aws.yaml exec -T mysql mysql -N -ureacti -preacti-ci reacti -e 'select count(*) from jobs')
           echo "jobs pending: $pending"; test "$pending" = "0"
           failed=$(docker compose -f compose.aws.yaml exec -T mysql mysql -N -ureacti -preacti-ci reacti -e 'select count(*) from failed_jobs')

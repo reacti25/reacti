@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""End-to-end smoke for the production-shaped stack (AWS plan step 2.2).
+"""End-to-end smoke for the production-shaped stack (AWS move step 1).
 
 Drives the real API through the fake ALB and listens on the websocket like
 the app does (Pusher protocol 7), so one run proves:
 
   * two web replicas behind a TLS proxy serve the API with https URLs
-  * media lands in the S3 emulator and is readable through the media host
+  * uploaded media comes back byte for byte through the API host, whichever
+    web replica answers (both mount the same uploads folder)
   * a 1:1 message reaches the receiver live (sync broadcast -> Reverb)
   * a reaction reaches the sender live (queued broadcast -> worker -> Reverb)
 
@@ -34,15 +35,25 @@ USER_B = "smoke-b@reacti.test"
 
 
 def log(msg: str) -> None:
+    """Print one progress line, flushed so CI shows it in order."""
     print(f"[smoke] {msg}", flush=True)
 
 
 class Api:
+    """Minimal HTTPS client for the API behind the fake ALB.
+
+    Every call returns (status, lower-cased headers, body bytes) and never
+    raises on an HTTP or network error (status 0 means no answer), so the
+    caller can report what it got.
+    """
+
     def __init__(self, base: str, ctx: ssl.SSLContext):
+        """Remember the API base URL and trust only the given TLS context."""
         self.base = base.rstrip("/")
         self.opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=ctx))
 
     def _send(self, req: urllib.request.Request):
+        """Send one request; turn HTTP and network errors into a status."""
         try:
             with self.opener.open(req, timeout=120) as res:
                 return res.status, {k.lower(): v for k, v in res.headers.items()}, res.read()
@@ -52,15 +63,18 @@ class Api:
             return 0, {}, str(e).encode()
 
     def get(self, path: str, token: str | None = None):
+        """GET an API path, or a full https URL as given."""
         url = path if path.startswith("https://") else f"{self.base}/{path}"
         return self._send(urllib.request.Request(url, headers=self._headers(token)))
 
     def post_json(self, path: str, body: dict, token: str | None = None):
+        """POST a JSON body to an API path."""
         data = json.dumps(body).encode()
         headers = self._headers(token) | {"Content-Type": "application/json"}
         return self._send(urllib.request.Request(f"{self.base}/{path}", data=data, headers=headers, method="POST"))
 
     def post_form(self, path: str, fields: dict, token: str | None = None, files: dict | None = None):
+        """POST a multipart form: text fields plus files read from disk."""
         boundary = f"----smoke{uuid.uuid4().hex}"
         body = bytearray()
         for name, value in fields.items():
@@ -81,6 +95,7 @@ class Api:
 
     @staticmethod
     def _headers(token: str | None) -> dict:
+        """Headers the app sends: JSON answers and, when signed in, the token."""
         h = {"Accept": "application/json", "User-Agent": "reacti-smoke/1"}
         if token:
             h["Authorization"] = f"Bearer {token}"
@@ -88,6 +103,7 @@ class Api:
 
 
 def expect(cond: bool, what: str, detail: object = "") -> None:
+    """Log the step as ok, or log the failure with its detail and exit 1."""
     if not cond:
         log(f"FAIL: {what} {detail}")
         sys.exit(1)
@@ -111,18 +127,21 @@ class Socket:
     """One Pusher-protocol connection, authorised through /api/broadcasting/auth."""
 
     def __init__(self, ws_base: str, key: str, api: Api, token: str, ctx: ssl.SSLContext):
+        """Build the websocket URL; nothing connects until connect()."""
         self.url = f"{ws_base.rstrip('/')}/app/{key}?protocol=7&client=reacti-smoke&version=1&flash=false"
         self.api, self.token, self.ctx = api, token, ctx
         self.ws = None
         self.socket_id = None
 
     async def connect(self):
+        """Open the websocket and keep the socket id the server hands out."""
         self.ws = await websockets.connect(self.url, ssl=self.ctx, open_timeout=20)
         hello = json.loads(await asyncio.wait_for(self.ws.recv(), 20))
         expect(hello.get("event") == "pusher:connection_established", "websocket handshake", hello)
         self.socket_id = json.loads(hello["data"])["socket_id"]
 
     async def subscribe(self, channel: str):
+        """Join a private channel, signing the request through the API."""
         status, _, body = self.api.post_form(
             "broadcasting/auth", {"socket_id": self.socket_id, "channel_name": channel}, token=self.token
         )
@@ -138,6 +157,7 @@ class Socket:
                 expect(False, f"subscribe {channel}", msg)
 
     async def wait_for(self, predicate, timeout: float, what: str) -> dict:
+        """Return the first event predicate(event, data) accepts; fail on timeout."""
         deadline = time.monotonic() + timeout
         while True:
             remaining = deadline - time.monotonic()
@@ -163,11 +183,13 @@ class Socket:
             log(f"  ... other event on {msg.get('channel')}: {msg.get('event')}")
 
     async def close(self):
+        """Close the websocket if it was opened."""
         if self.ws:
             await self.ws.close()
 
 
 def login(api: Api, email: str, password: str) -> tuple[int, str]:
+    """Log a seeded account in and return (user id, token)."""
     status, _, body = api.post_json("login", {"email": email, "password": password})
     expect(status == 200, f"login {email}", body[:300])
     data = json.loads(body)["data"]
@@ -175,14 +197,15 @@ def login(api: Api, email: str, password: str) -> tuple[int, str]:
 
 
 def mentions(data, message_id: int) -> bool:
+    """True when the event payload carries the message id anywhere."""
     return str(message_id) in json.dumps(data)
 
 
 async def main() -> None:
+    """Run the seven smoke steps in order; the first failure exits 1."""
     p = argparse.ArgumentParser()
     p.add_argument("--api", default="https://api.reacti.test/api")
     p.add_argument("--ws", default="wss://ws.reacti.test")
-    p.add_argument("--media-host", default="https://media.reacti.test/")
     p.add_argument("--key", default="reacti-ci-key", help="REVERB_APP_KEY")
     p.add_argument("--password", default="smoke-ci-password-1", help="STAGING_SEED_PASSWORD")
     p.add_argument("--ca", required=True, help="CA/cert PEM the fake ALB serves")
@@ -194,7 +217,8 @@ async def main() -> None:
     api = Api(args.api, ctx)
 
     # 1. The stack answers.
-    up_url = args.api.rsplit("/api", 1)[0] + "/up"
+    origin = args.api.rsplit("/api", 1)[0]
+    up_url = origin + "/up"
     for _ in range(60):
         status, headers, _ = api.get(up_url)
         if status == 200:
@@ -213,7 +237,9 @@ async def main() -> None:
     await b_sock.subscribe(f"private-chat-receiver.{b_id}")
 
     # 4. A sends a video to B. The response must carry only https URLs and a
-    #    media URL on the media host; the object must be readable there.
+    #    media URL on the API host. Fetching that URL several times spreads
+    #    over both web replicas, and every answer must be the uploaded bytes:
+    #    the replicas share one uploads folder (on AWS, the Hostinger one).
     status, _, body = api.post_form(
         f"auth/chat/send/{b_id}", {"text": "[smoke] video", "message_type": "normal"}, token=a_tok, files={"file": args.video}
     )
@@ -222,15 +248,16 @@ async def main() -> None:
     message_id, room_id, file_url = int(chat["id"]), chat["room_id"], chat["file"]
     urls = http_urls(chat, [])
     expect(all(u.startswith("https://") for u in urls), "every URL in the send response is https", urls)
-    expect(isinstance(file_url, str) and file_url.startswith(args.media_host), "media URL is on the media host", file_url)
-    status, headers, blob = api._send(urllib.request.Request(file_url))
+    expect(isinstance(file_url, str) and file_url.startswith(origin + "/"), "media URL is on the API host", file_url)
     with open(args.video, "rb") as fh:
-        size = len(fh.read())
-    expect(
-        status == 200 and len(blob) == size,
-        "media readable through the media host, byte-exact",
-        (status, len(blob), size, blob[:300] if status != 200 else b""),
-    )
+        sent = fh.read()
+    for _ in range(4):
+        status, _, blob = api.get(file_url)
+        expect(
+            status == 200 and blob == sent,
+            "media read back through the API host, byte-exact",
+            (status, len(blob), len(sent), blob[:300] if status != 200 else b""),
+        )
 
     # 5. B received the message live (sync broadcast through Reverb).
     await b_sock.wait_for(lambda ev, d: mentions(d, message_id), 20, "B receives the message over the websocket")

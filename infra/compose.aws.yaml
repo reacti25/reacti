@@ -1,17 +1,26 @@
-# Production-shaped stack for the AWS target, runnable anywhere Docker runs.
-# AWS plan step 2.2. Mirrors the ECS layout: two web tasks behind a load
+# Production-shaped stack for AWS step 1 (the server only), runnable anywhere
+# Docker runs. Mirrors the EC2 layout: two web containers behind a load
 # balancer that terminates TLS and sets the forwarded headers, one Reverb,
-# one queue worker, one scheduler, MySQL 8.4 for RDS, an S3 emulator with
-# a path-style media host for S3 + CloudFront, and the two one-off tasks
-# (migrate, then seed the smoke accounts).
+# one queue worker, one scheduler, and the two one-off commands (migrate,
+# then seed the smoke accounts).
+#
+# In step 1 the database and the media files stay on Hostinger, and every AWS
+# host keeps two links to it. Both links have a stand-in here:
+#
+#   * db-link: the encrypted tunnel that makes the Hostinger MySQL answer on
+#     the host's own port 3306. MySQL sits on a network of its own
+#     (`hostinger`) that no app service joins, so the link is the only way in.
+#   * hostinger-uploads and hostinger-one-time: the two Hostinger media
+#     folders each host mounts. Every app service shares the same two
+#     volumes, so a file saved by one web container is served by the other.
 #
 #   docker build -t reacti-backend:ci backend
 #   docker compose -f infra/compose.aws.yaml up -d --wait
 #   python3 infra/scripts/smoke_aws.py ...   (see .github/workflows/aws-stack-ci.yml)
 #
-# Hostnames api/ws/media.reacti.test must resolve to the ALB (CI adds them to
-# /etc/hosts). Certificates come from infra/fake-alb/certs (generated in CI).
-# Every credential here is a throwaway for this stack.
+# Hostnames api.reacti.test and ws.reacti.test must resolve to the ALB (CI
+# adds them to /etc/hosts). Certificates come from infra/fake-alb/certs
+# (generated in CI). Every credential here is a throwaway for this stack.
 
 x-app-env: &app-env
   APP_NAME: Reacti
@@ -22,7 +31,7 @@ x-app-env: &app-env
   LOG_CHANNEL: stderr
   LOG_LEVEL: info
   DB_CONNECTION: mysql
-  DB_HOST: mysql
+  DB_HOST: db-link             # on AWS: 127.0.0.1, the host's end of the tunnel
   DB_PORT: "3306"
   DB_DATABASE: reacti
   DB_USERNAME: reacti
@@ -37,17 +46,9 @@ x-app-env: &app-env
   REVERB_APP_ID: "1001"
   REVERB_APP_KEY: reacti-ci-key
   REVERB_APP_SECRET: reacti-ci-secret
-  REVERB_HOST: reverb          # where the app posts events (task to task)
+  REVERB_HOST: reverb          # where the app posts events; on AWS the public ws address, over https
   REVERB_PORT: "8080"
   REVERB_SCHEME: http
-  MEDIA_DISK: s3
-  AWS_ACCESS_KEY_ID: reacti-ci
-  AWS_SECRET_ACCESS_KEY: reacti-ci-secret-key
-  AWS_DEFAULT_REGION: il-central-1
-  AWS_BUCKET: reacti-media
-  AWS_ENDPOINT: http://rustfs:9000
-  AWS_USE_PATH_STYLE_ENDPOINT: "true"
-  AWS_URL: https://media.reacti.test   # CloudFront stand-in (fake ALB -> bucket)
   MAIL_MAILER: log
   TRUSTED_PROXIES: "*"
   SERVED_BY: aws-compose
@@ -57,15 +58,21 @@ x-app-env: &app-env
 x-app: &app
   image: ${REACTI_IMAGE:-reacti-backend:ci}
   environment: *app-env
+  # The two Hostinger media folders, at the paths the app already uses.
+  volumes: &media-folders
+    - hostinger-uploads:/var/www/html/public/uploads
+    - hostinger-one-time:/var/www/html/storage/app/private/one-time
   depends_on:
-    mysql:
-      condition: service_healthy
+    db-link:
+      condition: service_started
     migrate:
       condition: service_completed_successfully
-    rustfs:
-      condition: service_started
+    media-owner:
+      condition: service_completed_successfully
 
 services:
+  # Stands in for the MySQL that stays on Hostinger. It joins only the
+  # `hostinger` network, so the app cannot reach it except through db-link.
   mysql:
     image: mysql:8.4
     environment:
@@ -74,57 +81,45 @@ services:
       MYSQL_USER: reacti
       MYSQL_PASSWORD: reacti-ci
     command: --character-set-server=utf8mb4 --collation-server=utf8mb4_unicode_ci
+    networks:
+      - hostinger
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot-ci"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  rustfs:
-    image: rustfs/rustfs:latest
-    ports:
-      - "9000:9000"   # diagnostics only (aws-stack-ci.yml inspects the bucket on failure)
-    environment:
-      RUSTFS_ACCESS_KEY: reacti-ci
-      RUSTFS_SECRET_KEY: reacti-ci-secret-key
-      RUSTFS_ADDRESS: ":9000"
-    command: /data
-
-  # Creates the media bucket once the emulator answers (idempotent). The
-  # read policy stands in for CloudFront's origin access: on AWS the bucket
-  # stays private and CloudFront signs its reads; here the fake ALB proxies
-  # anonymously, so the emulator bucket allows GetObject.
-  s3-init:
-    image: amazon/aws-cli:2.27.50
-    environment:
-      AWS_ACCESS_KEY_ID: reacti-ci
-      AWS_SECRET_ACCESS_KEY: reacti-ci-secret-key
-      AWS_DEFAULT_REGION: il-central-1
-    entrypoint: ["/bin/sh", "-c"]
-    command:
-      - |
-        until aws --endpoint-url http://rustfs:9000 s3 ls >/dev/null 2>&1; do sleep 2; done
-        aws --endpoint-url http://rustfs:9000 s3api head-bucket --bucket reacti-media 2>/dev/null \
-          || aws --endpoint-url http://rustfs:9000 s3 mb s3://reacti-media
-        aws --endpoint-url http://rustfs:9000 s3api put-bucket-policy --bucket reacti-media --policy \
-          '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"AWS":["*"]},"Action":["s3:GetObject"],"Resource":["arn:aws:s3:::reacti-media/*"]}]}'
-        # Prove anonymous reads work before the app depends on them.
-        echo probe > /tmp/probe.txt
-        aws --endpoint-url http://rustfs:9000 s3 cp /tmp/probe.txt s3://reacti-media/probe.txt
-        aws --endpoint-url http://rustfs:9000 --no-sign-request s3 cp s3://reacti-media/probe.txt - | grep -q probe
-        # The app uploads with x-amz-acl: bucket-owner-full-control (what a
-        # real ACL-disabled bucket accepts). Report whether the emulator still
-        # honours the bucket policy for such objects.
-        aws --endpoint-url http://rustfs:9000 s3 cp /tmp/probe.txt s3://reacti-media/probe-acl.txt --acl bucket-owner-full-control
-        aws --endpoint-url http://rustfs:9000 --no-sign-request s3 cp s3://reacti-media/probe-acl.txt - \
-          && echo "anonymous read of an ACL-tagged object: OK" || echo "anonymous read of an ACL-tagged object: DENIED"
+  # Stands in for the encrypted tunnel each AWS host keeps to Hostinger. The
+  # real one makes the database answer on the host's 127.0.0.1:3306; this one
+  # listens on 3306 and passes every connection on to MySQL, so the app,
+  # migrate and seed all reach the database through a link here too.
+  # No healthcheck: socat listens as soon as it starts, and a probe would
+  # open and drop a MySQL connection every few seconds.
+  db-link:
+    image: alpine/socat:1.8.1.3
+    command: ["TCP-LISTEN:3306,fork,reuseaddr", "TCP:mysql:3306"]
+    networks:
+      - default
+      - hostinger
     depends_on:
-      rustfs:
-        condition: service_started
+      mysql:
+        condition: service_healthy
+
+  # One-off: gives the two media volumes to www-data, the user the image runs
+  # as. Docker creates a new volume owned by root, which the app could not
+  # write to. Compose only: on AWS the mount of the real folder sets the
+  # owner. Overriding the entrypoint skips the image's start-up scripts, so
+  # this runs one chown as root and exits.
+  media-owner:
+    image: ${REACTI_IMAGE:-reacti-backend:ci}
+    user: root
+    entrypoint: ["chown", "www-data:www-data", "/var/www/html/public/uploads", "/var/www/html/storage/app/private/one-time"]
+    volumes: *media-folders
 
   # One-off: schema. CACHE_STORE=array only here: `--isolated` takes a cache
   # lock and the cache table does not exist yet on an empty database. On AWS
-  # the first migrate runs after the dump is loaded, so the table exists.
+  # step 1 the database is the live Hostinger one, where the table exists,
+  # and migrations run only from the deploy step.
   migrate:
     image: ${REACTI_IMAGE:-reacti-backend:ci}
     command: ["reacti", "migrate"]
@@ -132,8 +127,8 @@ services:
       <<: *app-env
       CACHE_STORE: array
     depends_on:
-      mysql:
-        condition: service_healthy
+      db-link:
+        condition: service_started
 
   # One-off: the two smoke accounts, their friendship and shared group.
   seed:
@@ -144,13 +139,6 @@ services:
     <<: *app
     deploy:
       replicas: 2
-    depends_on:
-      mysql:
-        condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
-      s3-init:
-        condition: service_completed_successfully
 
   reverb:
     <<: *app
@@ -163,7 +151,7 @@ services:
 
   # The image's healthcheck probes nginx, which these roles do not run, and
   # `compose up --wait` refuses a disabled healthcheck, so: "PID 1 (the
-  # exec'd artisan process) is alive". ECS uses its own container checks.
+  # exec'd artisan process) is alive". This check is for compose only.
   worker:
     <<: *app
     command: ["reacti", "worker"]
@@ -183,7 +171,7 @@ services:
       retries: 3
 
   # Fake ALB: TLS termination, forwarded headers, host routing, websocket
-  # upgrade, media host to the bucket. See fake-alb/nginx.conf.
+  # upgrade. See fake-alb/nginx.conf.
   alb:
     image: nginx:1.27-alpine
     ports:
@@ -200,3 +188,13 @@ services:
       # dependency; this also means "ALB up" implies "accounts seeded".
       seed:
         condition: service_completed_successfully
+
+networks:
+  # Hostinger's side of the database link: MySQL and the far end of db-link.
+  hostinger: {}
+
+volumes:
+  # The Hostinger folders every AWS host mounts: the public uploads folder
+  # and the private one-time media folder.
+  hostinger-uploads: {}
+  hostinger-one-time: {}
