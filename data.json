@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-31T01:12:43Z",
+  "generatedAt": "2026-12-31T01:26:19Z",
   "runs": [
     {
-      "id": 52876708552,
+      "id": 52878538618,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2026-12-31T01:12:28Z",
-      "updatedAt": "2026-12-31T01:12:36Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52876708552",
+      "createdAt": "2026-12-31T01:26:05Z",
+      "updatedAt": "2026-12-31T01:26:13Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52878538618",
       "durationSec": 8
+    },
+    {
+      "id": 52876747645,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "183f361081087f6b67f02d898d721d8626b53e38",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-31T01:12:46Z",
+      "updatedAt": "2026-12-31T01:13:27Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52876747645",
+      "durationSec": 41
+    },
+    {
+      "id": 52876708552,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-31T01:12:28Z",
+      "updatedAt": "2026-12-31T01:12:47Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52876708552",
+      "durationSec": 19
     },
     {
       "id": 52876296965,
@@ -82,15 +108,15 @@
     {
       "id": 52876022012,
       "name": "Flutter CI",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "aws-step1-server",
       "headSha": "1b497668a67e27935fe1e338ec2d56cf4918b239",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T01:07:21Z",
-      "updatedAt": "2026-12-31T01:07:21Z",
+      "updatedAt": "2026-12-31T01:22:03Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52876022012",
-      "durationSec": 0
+      "durationSec": 882
     },
     {
       "id": 52876021972,
@@ -147,15 +173,15 @@
     {
       "id": 52876021919,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "aws-step1-server",
       "headSha": "1b497668a67e27935fe1e338ec2d56cf4918b239",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T01:07:21Z",
-      "updatedAt": "2026-12-31T01:08:12Z",
+      "updatedAt": "2026-12-31T01:23:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52876021919",
-      "durationSec": 51
+      "durationSec": 953
     },
     {
       "id": 52876016730,
@@ -238,15 +264,15 @@
     {
       "id": 52874680650,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "failure",
       "headBranch": "aws-step1-server",
       "headSha": "f6270fada60cc7523ee0f05f0d4079cee5133709",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T00:57:28Z",
-      "updatedAt": "2026-12-31T01:12:30Z",
+      "updatedAt": "2026-12-31T01:26:03Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52874680650",
-      "durationSec": 902
+      "durationSec": 1715
     },
     {
       "id": 52874680646,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-30T06:03:46Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52691016793",
       "durationSec": 229
-    },
-    {
-      "id": 52647756423,
-      "name": "Staging Chat Prune",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
-      "displayTitle": "Staging Chat Prune",
-      "createdAt": "2026-12-30T00:40:10Z",
-      "updatedAt": "2026-12-30T00:40:23Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52647756423",
-      "durationSec": 13
-    },
-    {
-      "id": 52636622136,
-      "name": "Insights site",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "develop",
-      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
-      "displayTitle": "Insights site",
-      "createdAt": "2026-12-29T23:26:19Z",
-      "updatedAt": "2026-12-29T23:28:03Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52636622136",
-      "durationSec": 104
     }
   ]
 }
