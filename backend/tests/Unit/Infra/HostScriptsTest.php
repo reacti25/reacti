@@ -167,6 +167,22 @@ class HostScriptsTest extends TestCase
         $this->assertFileExists(self::BACKEND.self::START_CHECK);
     }
 
+    /** Two servers on one database must not both run the schedule: the standby switch sits in front of schedule:work. */
+    #[Test]
+    public function the_scheduler_role_idles_instead_of_running_the_schedule_when_switched_off(): void
+    {
+        $launcher = self::codeLines(self::LAUNCHER);
+        $role = array_slice($launcher, array_search('scheduler)', $launcher, true) + 1, 5);
+
+        $this->assertSame([
+            'if [ "${REACTI_SCHEDULER:-on}" = off ]; then',
+            'echo "scheduler off (REACTI_SCHEDULER=off): another server runs the schedule"',
+            'exec sleep infinity',
+            'fi',
+            'exec php artisan schedule:work ;;',
+        ], $role);
+    }
+
     /** Host values become parts of a command line, so each is checked for a plain shape before any unit is written. */
     #[Test]
     public function the_boot_script_checks_every_host_value_before_it_uses_one(): void
