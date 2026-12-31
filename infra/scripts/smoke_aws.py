@@ -9,6 +9,7 @@ the app does (Pusher protocol 7), so one run proves:
     web replica answers (both mount the same uploads folder)
   * a 1:1 message reaches the receiver live (sync broadcast -> Reverb)
   * a reaction reaches the sender live (queued broadcast -> worker -> Reverb)
+  * a group message reaches the other member live
 
 Stdlib plus `websockets`. Exit code 0 only when every step passed.
 
@@ -39,6 +40,8 @@ import websockets
 
 USER_A = "smoke-a@reacti.test"
 USER_B = "smoke-b@reacti.test"
+# Same name the staging seeder gives the pair's shared group, so it is reused.
+GROUP_NAME = "Smoke Test Group"
 EDGE_HEADER = "X-Reacti-Edge"
 
 
@@ -249,7 +252,7 @@ def mentions(data, message_id: int) -> bool:
 
 
 async def main() -> None:
-    """Run the seven smoke steps in order; the first failure exits 1."""
+    """Run the eight smoke steps in order; the first failure exits 1."""
     p = argparse.ArgumentParser()
     p.add_argument("--api", default="https://api.reacti.test/api")
     p.add_argument("--ws", default="wss://ws.reacti.test")
@@ -340,6 +343,27 @@ async def main() -> None:
     for _ in range(4):
         status, headers, _ = api.get("profile", token=a_tok)
         expect(status == 200 and headers.get("x-reacti-origin") == args.origin, "profile read through the ALB", status)
+
+    # 8. Group chat: A sends to a group both accounts are in, B hears it on
+    #    its own group channel. The group is reused between runs and made
+    #    once where the accounts have none (the AWS smoke pair starts bare).
+    status, _, body = api.get("auth/group/list", token=a_tok)
+    expect(status == 200, "A lists its groups", body[:300])
+    group = next((g for g in json.loads(body)["groups"] if g["name"] == GROUP_NAME), None)
+    if group is None:
+        status, _, body = api.post_form("auth/group/create", {"name": GROUP_NAME, "members[0]": str(b_id)}, token=a_tok)
+        expect(status in (200, 201) and json.loads(body).get("success"), "A creates the smoke group", body[:500])
+        group = json.loads(body)["data"]
+    await b_sock.subscribe(f"private-group-message.{b_id}")
+    status, _, body = api.post_form(f"auth/group/{group['id']}/send", {"text": "[smoke] group"}, token=a_tok)
+    # This endpoint answers 200 with success:false for "not a member".
+    expect(status == 200 and json.loads(body).get("success"), "A sends a message to the group", body[:500])
+    group_message_id = int(json.loads(body)["data"]["message"]["id"])
+    await b_sock.wait_for(
+        lambda ev, d: ev.endswith("GroupMessageSendEvent") and mentions(d, group_message_id),
+        20,
+        "B receives the group message over the websocket",
+    )
 
     await b_sock.close()
     await a_sock.close()
