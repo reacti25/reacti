@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2026-12-31T11:50:47Z",
+  "generatedAt": "2026-12-31T12:10:52Z",
   "runs": [
     {
-      "id": 52959427491,
+      "id": 52962164346,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2026-12-31T12:10:40Z",
+      "updatedAt": "2026-12-31T12:10:48Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52962164346",
+      "durationSec": 8
+    },
+    {
+      "id": 52959457640,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "14d78cdb95c66f6085c4e7d080395520e84ff6ac",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2026-12-31T11:50:50Z",
+      "updatedAt": "2026-12-31T11:51:39Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/52959457640",
+      "durationSec": 49
+    },
+    {
+      "id": 52959427491,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2026-12-31T11:50:37Z",
-      "updatedAt": "2026-12-31T11:50:43Z",
+      "updatedAt": "2026-12-31T11:50:51Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52959427491",
-      "durationSec": 6
+      "durationSec": 14
     },
     {
       "id": 52958699903,
@@ -69,15 +95,15 @@
     {
       "id": 52958283734,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "aws-step1-server",
       "headSha": "17b71bcac732508d04035040fdd3e5477622fc55",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T11:42:05Z",
-      "updatedAt": "2026-12-31T11:42:12Z",
+      "updatedAt": "2026-12-31T12:10:38Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52958283734",
-      "durationSec": 7
+      "durationSec": 1713
     },
     {
       "id": 52958283729,
@@ -147,15 +173,15 @@
     {
       "id": 52958283651,
       "name": "Testing lab",
-      "status": "queued",
+      "status": "in_progress",
       "conclusion": "",
       "headBranch": "aws-step1-server",
       "headSha": "17b71bcac732508d04035040fdd3e5477622fc55",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2026-12-31T11:42:05Z",
-      "updatedAt": "2026-12-31T11:45:20Z",
+      "updatedAt": "2026-12-31T12:00:22Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52958283651",
-      "durationSec": 195
+      "durationSec": 1097
     },
     {
       "id": 52958277017,
@@ -754,32 +780,6 @@
       "updatedAt": "2026-12-31T02:31:29Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/52886887122",
       "durationSec": 16
-    },
-    {
-      "id": 52886539685,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "cancelled",
-      "headBranch": "perf/chat-queries",
-      "headSha": "e0c1b15e86cc5eff9da56fe3de264f2f3a89493a",
-      "displayTitle": "perf(chat): chat list and group thread run a fixed number of queries (draft)",
-      "createdAt": "2026-12-31T02:28:35Z",
-      "updatedAt": "2026-12-31T02:51:28Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52886539685",
-      "durationSec": 1373
-    },
-    {
-      "id": 52886539670,
-      "name": "Secret scan",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "perf/chat-queries",
-      "headSha": "e0c1b15e86cc5eff9da56fe3de264f2f3a89493a",
-      "displayTitle": "perf(chat): chat list and group thread run a fixed number of queries (draft)",
-      "createdAt": "2026-12-31T02:28:35Z",
-      "updatedAt": "2026-12-31T02:28:53Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/52886539670",
-      "durationSec": 18
     }
   ]
 }
