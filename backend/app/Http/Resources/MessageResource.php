@@ -128,13 +128,15 @@ class MessageResource extends JsonResource
         // member has viewed it. Drives the sender's reaction "watched" dot in
         // groups (the recipient-side is_viewed above is per-viewer and can't tell
         // the sender that). Computed only for own messages.
-        // ponytail: one EXISTS per own message — fine at group sizes; eager-load
-        // an aggregate if a huge group's inbox ever feels slow.
+        // The thread works these out for the whole page at once and leaves them
+        // on the message as `receipts` (GroupMessageService::attachReceipts);
+        // a single message (send, edit) has none and is asked about here.
         $message = $this->resource;
-        $seen_by_others = false;
-        $seen_by_all = false;
-        $delivered_to_all = false;
-        if ((int) $message->sender_id === (int) $userId) {
+        $receipts = $message->getAttribute('receipts');
+        $seen_by_others = $receipts['seen_by_others'] ?? false;
+        $seen_by_all = $receipts['seen_by_all'] ?? false;
+        $delivered_to_all = $receipts['delivered_to_all'] ?? false;
+        if ($receipts === null && (int) $message->sender_id === (int) $userId) {
             if ($this->message_type === 'reaction') {
                 // Reaction "watched" dot greens ONLY when the ORIGINAL media
                 // sender watched it — not just any member. The reaction replies
@@ -180,7 +182,7 @@ class MessageResource extends JsonResource
             && (int) $this->resource->sender_id === (int) $userId
             && $this->message_type !== 'reaction'
             && $this->one_time_erased_at === null
-            ? GroupOneTimeMediaService::openedOf($this->resource)
+            ? ($receipts['opened_of'] ?? GroupOneTimeMediaService::openedOf($this->resource))
             : null;
 
         $row = [
