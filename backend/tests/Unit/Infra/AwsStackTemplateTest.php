@@ -491,6 +491,22 @@ class AwsStackTemplateTest extends TestCase
         $this->assertSame([['CertificateArn' => ['Ref' => 'CertificateArn']]], $https['Certificates']);
     }
 
+    /** Staging's live host is ws-staging, not ws.: both forms must reach Reverb, and no API host may. */
+    #[Test]
+    public function the_live_rule_matches_the_production_and_the_staging_live_hosts_only(): void
+    {
+        $rules = self::ofType(self::template(self::STEP1), 'AWS::ElasticLoadBalancingV2::ListenerRule');
+        $patterns = $rules['LiveRule']['Properties']['Conditions'][0]['HostHeaderConfig']['Values'];
+        $matches = static fn (string $host): bool => array_filter($patterns, static fn (string $p): bool => fnmatch($p, $host)) !== [];
+
+        foreach (['ws.reacti.io', 'ws-staging.reacti.io', 'ws-aws-staging.reacti.io'] as $live) {
+            $this->assertTrue($matches($live), $live);
+        }
+        foreach (['reacti.io', 'staging.reacti.io', 'aws-staging.reacti.io'] as $api) {
+            $this->assertFalse($matches($api), $api);
+        }
+    }
+
     /** The two doors through the 403: the ws. host to Reverb, and the Cloudflare header (read from Parameter Store) to the API. */
     #[Test]
     public function only_the_ws_host_and_the_edge_header_are_forwarded(): void
@@ -499,7 +515,7 @@ class AwsStackTemplateTest extends TestCase
 
         $this->assertSame(['LiveRule', 'ApiRule'], array_keys($rules));
         $this->assertSame(
-            [['Field' => 'host-header', 'HostHeaderConfig' => ['Values' => ['ws.*']]]],
+            [['Field' => 'host-header', 'HostHeaderConfig' => ['Values' => ['ws.*', 'ws-*']]]],
             $rules['LiveRule']['Properties']['Conditions'],
         );
         $this->assertSame(
