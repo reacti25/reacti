@@ -33,8 +33,9 @@ return Application::configure(basePath: dirname(__DIR__))
         ['prefix' => 'api', 'middleware' => [RejectTokensFromBeforePasswordChange::class, 'auth:api']],
     )
     ->withMiddleware(function (Middleware $middleware) {
-        // TLS ends at a proxy (CloudPanel's nginx, later the AWS load balancer);
-        // believe its X-Forwarded-* headers. Which proxies: TRUSTED_PROXIES.
+        // Trust no proxy unless told: X-Forwarded-* headers are believed only
+        // from the proxies named in TRUSTED_PROXIES. Unset means none (the
+        // Hostinger server); the AWS server sets it for its load balancer.
         $middleware->replace(Illuminate\Http\Middleware\TrustProxies::class, TrustProxies::class);
         // Health checks must keep answering during `artisan down`, or the load
         // balancer would pull every task the moment maintenance starts.

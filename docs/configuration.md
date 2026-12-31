@@ -60,6 +60,7 @@ reaction/viewed events. Without it, chat falls back to no live updates.
 | Reverb | `REVERB_*`, `VITE_REVERB_*` | Self-hosted realtime alternative to Pusher; usually disabled in prod. |
 | Redis / Memcached | `REDIS_*`, `MEMCACHED_HOST` | Only if you switch cache/queue drivers off the file/database defaults. |
 | Stripe | `STRIPE_*` | Billing (Cashier) — being removed per DG6; leave blank. |
+| Behind a proxy (AWS) | `TRUSTED_PROXIES`, `SERVED_BY` | `TRUSTED_PROXIES` names the proxies whose `X-Forwarded-*` headers are believed: `*` or a comma-separated list of IPs/CIDRs. **Unset or empty trusts no proxy**, which is how the Hostinger server runs: leave it empty there. The AWS server sets `*` because only the load balancer can reach the instance. `SERVED_BY` (`hostinger` by default, `aws` there) is sent as `X-Reacti-Origin` on every response. Pinned by `backend/tests/Feature/Ops/EdgeReadinessTest.php`. |
 | Session/cache tuning | `SESSION_DRIVER`, `SESSION_LIFETIME`, `SESSION_SECURE_COOKIE`, `CACHE_STORE`, `QUEUE_CONNECTION` | Have sane defaults; override only intentionally. `SESSION_SECURE_COOKIE` must stay `true` outside plain-HTTP local dev. |
 
 ## Deploying checklist

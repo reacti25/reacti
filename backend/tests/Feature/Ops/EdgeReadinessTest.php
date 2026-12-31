@@ -39,6 +39,27 @@ class EdgeReadinessTest extends TestCase
         $this->get('/up')->assertHeader('X-Reacti-Origin', 'aws');
     }
 
+    /**
+     * Trust no proxy unless told: with nothing set (today's Hostinger server)
+     * the address and the scheme come from the connection, as before this branch.
+     */
+    #[Test]
+    public function forwarded_headers_are_ignored_when_no_proxy_is_named(): void
+    {
+        Route::get('/_probe', fn () => [request()->ip(), url()->current(), request()->isSecure()]);
+        $headers = ['X-Forwarded-Proto' => 'https', 'X-Forwarded-For' => '203.0.113.9', 'X-Forwarded-Host' => 'reacti.io'];
+        $asConnected = ['127.0.0.1', 'http://localhost/_probe', false];
+
+        $this->assertSame('', config('app.trusted_proxies'), 'The default must name no proxy.');
+        $this->get('http://localhost/_probe', $headers)->assertExactJson($asConnected);
+
+        foreach ([null, '', ' '] as $empty) {
+            config(['app.trusted_proxies' => $empty]);
+            $this->get('http://localhost/_probe', $headers)->assertExactJson($asConnected);
+        }
+    }
+
+    /** A server that names its proxy (AWS: the load balancer) believes that proxy's headers and no other's. */
     #[Test]
     public function forwarded_headers_are_believed_from_a_trusted_proxy_only(): void
     {

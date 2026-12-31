@@ -59,9 +59,11 @@ return [
     'served_by' => env('SERVED_BY', 'hostinger'),
 
     // Proxies whose X-Forwarded-* headers are believed: '*' or a comma-separated
-    // list of IPs/CIDRs. The app is only reachable through its proxy on both
-    // Hostinger (nginx on the same box) and AWS (load balancer), so '*' is safe.
-    'trusted_proxies' => env('TRUSTED_PROXIES', '*'),
+    // list of IPs/CIDRs. Unset or empty trusts no proxy, which is how the
+    // Hostinger server has always run, so nothing changes there. Only a server
+    // that can be reached through its proxy alone (AWS: the load balancer is
+    // the only way in) sets '*'.
+    'trusted_proxies' => env('TRUSTED_PROXIES', ''),
 
     /*
     |--------------------------------------------------------------------------
