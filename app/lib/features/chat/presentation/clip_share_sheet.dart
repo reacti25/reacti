@@ -201,7 +201,9 @@ class _ClipShareSheetState extends State<ClipShareSheet> {
     if (path == null) return;
     final box = context.findRenderObject() as RenderBox?;
     final inviteLine =
-        _inviteOn ? '$_madeWith\n${_inviteLink ?? 'https://reacti.io'}' : null;
+        _inviteOn
+            ? '$_madeWith\n${_inviteLink ?? InviteService.instance.siteRoot}'
+            : null;
     // WhatsApp and Instagram on iPhone accept one thing from the share list:
     // given a video and words, they keep the video and drop the words. So the
     // line is copied too, ready to paste under the clip. Not waited for and

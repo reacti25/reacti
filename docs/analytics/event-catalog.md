@@ -204,6 +204,7 @@ media actually being on screen (the headline authenticity number).
 | `inviteShared` | `invite_shared` | _(globals only)_ — share sheet invoked for a contact |
 | `inviteOpened` | `invite_opened` | _(globals only)_ — "Connect with {Inviter}" screen shown |
 | `inviteConnected` | `invite_connected` | _(globals only)_ — invitee tapped Connect (friendship created) |
+| `inviteLookupFailed` | `invite_lookup_failed` | `reason` (the Dio error type name, e.g. `connectionError`\|`badResponse`\|`cancel`\|`unknown`, or `badBody`), `error_type` (as on `message_sent`), `http_status` (int; only when the server answered). Looking up a tapped invite failed on the first try and on its one retry, so "Couldn't open this invite" was shown. Not sent for a real "no such invite" (HTTP 404). Never the invite code or the address |
 
 > **`friend_added` counts having a friend, not tapping Accept.** It fired in
 > one place only until 2026-09-28, and the other two routes were silent: your

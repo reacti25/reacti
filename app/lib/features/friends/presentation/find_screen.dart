@@ -581,7 +581,7 @@ class _FindScreenState extends State<FindScreen> with WidgetsBindingObserver {
     final link =
         code != null
             ? InviteService.instance.linkFor(code)
-            : 'https://reacti.io';
+            : InviteService.instance.siteRoot;
     return '${_myFirstName()} invited you to Reacti!\n'
         "Send photos and videos and see each other's genuine first reactions.\n"
         'Get Reacti: $link';

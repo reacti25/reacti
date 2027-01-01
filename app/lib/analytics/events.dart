@@ -127,6 +127,11 @@ final class Events {
   /// The invitee tapped Connect and the friendship was created.
   static const String inviteConnected = 'invite_connected';
 
+  /// Looking up a tapped invite failed twice (the first try and its one
+  /// retry), so the person saw "Couldn't open this invite". Not sent when the
+  /// server answered that the invite does not exist.
+  static const String inviteLookupFailed = 'invite_lookup_failed';
+
   // --- Onboarding / activation (demo Reacti) ---
   /// The one-time practice Reacti was started (Step 1 CTA tapped).
   /// A walkthrough step was shown. `step` says which.
@@ -247,6 +252,7 @@ final class Events {
     inviteShared,
     inviteOpened,
     inviteConnected,
+    inviteLookupFailed,
     permissionResult,
     pushOpened,
     pushPrimerAnswered,
@@ -334,8 +340,14 @@ final class Props {
   /// media sealed). On `signup_form_blocked`: the rule that stopped the form,
   /// `first_name_missing` | `last_name_short` | `email_missing` |
   /// `email_invalid` | `dob_missing` | `under_age` | `password_missing` |
-  /// `password_short` | `terms`.
+  /// `password_short` | `terms`. On `invite_lookup_failed`: the kind of
+  /// failure, a Dio error type name (`connectionError`, `badResponse`,
+  /// `cancel`, ...) or `badBody` for an answer that could not be read.
   static const String reason = 'reason';
+
+  /// The HTTP status the server answered with on a failed request, e.g. `503`.
+  /// Absent when no answer came back at all.
+  static const String httpStatus = 'http_status';
   static const String elapsedMs = 'elapsed_ms';
 
   /// How something was done. Sign-in and sign-up: `google` | `apple`, absent
@@ -650,6 +662,8 @@ const Map<String, Set<String>> eventAllowlist = {
   Events.inviteShared: {},
   Events.inviteOpened: {},
   Events.inviteConnected: {},
+  // The kind of failure only, still never the code or the address.
+  Events.inviteLookupFailed: {Props.reason, Props.errorType, Props.httpStatus},
   // OS permission dialogs. `permission` + `result` only - never which contact,
   // never what was captured once permission was given.
   Events.permissionResult: {
