@@ -78,8 +78,21 @@ serve_host_requests() {
   done
 }
 
+# Saves what the phone itself logged about the app during a failed journey.
+# A journey that "did not complete" leaves no crash report when iOS ends the
+# app or the test tool loses it (signup, labs of 2026-12-31 and 2027-01-01):
+# the phone's log is then the only place that says which of the two it was.
+# 25 minutes back covers a whole journey. Capped, and a failed capture never
+# changes the lab's result.
+save_phone_log() {
+  perl -e 'alarm shift; exec @ARGV' 120 xcrun simctl spawn "$sim" log show --last 25m --style compact \
+    --predicate "process == \"Runner\" OR eventMessage CONTAINS \"$app\"" \
+    >> "lab-phone-logs/$journey.log" 2>&1 || true
+}
+
 # Runs one journey file on a fresh install; returns its exit status.
 run_journey() {
+  local rc
   # The workflow boots the phone, but it can be shut down by the time a
   # journey starts (after the long Xcode build, lab of 2026-12-07: "No
   # supported devices found", every journey failed). -b boots it if needed
@@ -97,10 +110,12 @@ run_journey() {
   # hangs fails instead of holding the lab. macOS has no `timeout`.
   (cd app && perl -e 'alarm shift; exec @ARGV' 1200 flutter test "$1" -d "$sim" --reporter expanded \
     "${E2E_DEFINES[@]}") | serve_host_requests
-  return "${PIPESTATUS[0]}"
+  rc=${PIPESTATUS[0]}
+  [ "$rc" -eq 0 ] || save_phone_log
+  return "$rc"
 }
 
-mkdir -p lab-shots
+mkdir -p lab-shots lab-phone-logs
 # A photo and a video in the library, for media_send to pick.
 xcrun simctl addmedia "$sim" app/assets/images/on_board_image1.png app/assets/demo/friend_moment.mp4
 # The first Xcode build can take over 20 minutes on a slow runner: do it
