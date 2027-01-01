@@ -50,6 +50,13 @@ class EnvExampleProdSafeTest extends TestCase
         $this->assertSame('error', $env['LOG_LEVEL'] ?? null, 'LOG_LEVEL must default to error, not debug');
     }
 
+    /** Trust no proxy unless told: the template a Hostinger `.env` is copied from must name none. */
+    #[Test]
+    public function it_names_no_trusted_proxy(): void
+    {
+        $this->assertSame('', $this->envExample()['TRUSTED_PROXIES'] ?? null, 'TRUSTED_PROXIES must ship empty (only the AWS contract sets it)');
+    }
+
     /** Secret-bearing keys must ship empty in the example — never a real value. */
     #[Test]
     public function it_contains_no_committed_secret_values(): void

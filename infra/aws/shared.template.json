@@ -1,0 +1,112 @@
+{
+  "AWSTemplateFormatVersion": "2010-09-09",
+  "Description": "Reacti shared: the one container image repository of the account, and the role that lets GitHub push images into it without a stored key. Staging and production both pull from it. One stack per account.",
+  "Metadata": {
+    "AWSToolsMetrics": {
+      "AWSAgentToolkit": "aws-cloudformation@3"
+    }
+  },
+  "Resources": {
+    "Repository": {
+      "Type": "AWS::ECR::Repository",
+      "DeletionPolicy": "Retain",
+      "UpdateReplacePolicy": "Retain",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Holds the server images. Every pushed image is scanned for known vulnerabilities. A tag, once pushed, can never be pointed at a different image, so the version a server stack names is always the image that was built for it. Only the last 10 images are kept, enough to roll back without paying for old ones.",
+          "must": ["Keep both policies Retain: deleting this stack must never delete the images the servers run."]
+        }
+      },
+      "Properties": {
+        "ImageScanningConfiguration": { "ScanOnPush": true },
+        "ImageTagMutability": "IMMUTABLE",
+        "LifecyclePolicy": {
+          "LifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"Keep the last 10 images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}"
+        }
+      }
+    },
+    "GitHubOidcProvider": {
+      "Type": "AWS::IAM::OIDCProvider",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "Lets AWS check the short-lived tokens GitHub Actions hands to a run, so no AWS key is stored in GitHub.",
+          "must": ["An account can hold only one provider for this address. If another stack ever needs it, read it from here; never create a second one."]
+        }
+      },
+      "Properties": {
+        "Url": "https://token.actions.githubusercontent.com",
+        "ClientIdList": ["sts.amazonaws.com"]
+      }
+    },
+    "ImagePushRole": {
+      "Type": "AWS::IAM::Role",
+      "Metadata": {
+        "com.aws.cloudformation.Context": {
+          "why": "The only identity that may push images. A GitHub Actions run takes it for the length of that run; it can push to this one repository and do nothing else.",
+          "must": [
+            "Keep both conditions, with StringEquals: without the sub condition any GitHub repository could take this role.",
+            "The sub names one repository and one branch, no wildcards. A workflow job that names an environment, or a renamed or transferred repository, gets a different sub: change it here first.",
+            "ecr:GetAuthorizationToken is the single statement with Resource *: AWS does not support a narrower resource for it.",
+            "Never add a * action or an admin policy."
+          ]
+        }
+      },
+      "Properties": {
+        "AssumeRolePolicyDocument": {
+          "Version": "2012-10-17",
+          "Statement": [
+            {
+              "Effect": "Allow",
+              "Principal": { "Federated": { "Ref": "GitHubOidcProvider" } },
+              "Action": "sts:AssumeRoleWithWebIdentity",
+              "Condition": {
+                "StringEquals": {
+                  "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
+                  "token.actions.githubusercontent.com:sub": "repo:reacti25/reacti:ref:refs/heads/aws-step1-server"
+                }
+              }
+            }
+          ]
+        },
+        "Policies": [
+          {
+            "PolicyName": "push-image",
+            "PolicyDocument": {
+              "Version": "2012-10-17",
+              "Statement": [
+                { "Sid": "EcrLogin", "Effect": "Allow", "Action": "ecr:GetAuthorizationToken", "Resource": "*" },
+                {
+                  "Sid": "EcrPush",
+                  "Effect": "Allow",
+                  "Action": [
+                    "ecr:BatchCheckLayerAvailability",
+                    "ecr:InitiateLayerUpload",
+                    "ecr:UploadLayerPart",
+                    "ecr:CompleteLayerUpload",
+                    "ecr:PutImage",
+                    "ecr:BatchGetImage"
+                  ],
+                  "Resource": { "Fn::GetAtt": ["Repository", "Arn"] }
+                }
+              ]
+            }
+          }
+        ]
+      }
+    }
+  },
+  "Outputs": {
+    "RepositoryArn": {
+      "Description": "ARN of the image repository. Pass it as ImageRepositoryArn to the server stack.",
+      "Value": { "Fn::GetAtt": ["Repository", "Arn"] }
+    },
+    "RepositoryUri": {
+      "Description": "URI of the image repository. ImageUri is this plus a tag.",
+      "Value": { "Fn::GetAtt": ["Repository", "RepositoryUri"] }
+    },
+    "ImagePushRoleArn": {
+      "Description": "ARN of the role GitHub Actions takes to push images. Goes into the GitHub repository secret AWS_IMAGE_ROLE_ARN.",
+      "Value": { "Fn::GetAtt": ["ImagePushRole", "Arn"] }
+    }
+  }
+}

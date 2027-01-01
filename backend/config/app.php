@@ -54,6 +54,17 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    // Which origin serves this instance; sent as X-Reacti-Origin on every
+    // response so a check through Cloudflare can tell hostinger from aws.
+    'served_by' => env('SERVED_BY', 'hostinger'),
+
+    // Proxies whose X-Forwarded-* headers are believed: '*' or a comma-separated
+    // list of IPs/CIDRs. Unset or empty trusts no proxy, which is how the
+    // Hostinger server has always run, so nothing changes there. Only a server
+    // that can be reached through its proxy alone (AWS: the load balancer is
+    // the only way in) sets '*'.
+    'trusted_proxies' => env('TRUSTED_PROXIES', ''),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

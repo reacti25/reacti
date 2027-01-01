@@ -1,8 +1,10 @@
 <?php
 
+use App\Http\Middleware\AddServedByHeader;
 use App\Http\Middleware\AdminMiddleware;
 use App\Http\Middleware\RejectTokensFromBeforePasswordChange;
 use App\Http\Middleware\TrackApiMetrics;
+use App\Http\Middleware\TrustProxies;
 use Illuminate\Auth\Middleware\Authenticate;
 use Illuminate\Cookie\Middleware\AddQueuedCookiesToResponse;
 use Illuminate\Foundation\Application;
@@ -31,6 +33,15 @@ return Application::configure(basePath: dirname(__DIR__))
         ['prefix' => 'api', 'middleware' => [RejectTokensFromBeforePasswordChange::class, 'auth:api']],
     )
     ->withMiddleware(function (Middleware $middleware) {
+        // Trust no proxy unless told: X-Forwarded-* headers are believed only
+        // from the proxies named in TRUSTED_PROXIES. Unset means none (the
+        // Hostinger server); the AWS server sets it for its load balancer.
+        $middleware->replace(Illuminate\Http\Middleware\TrustProxies::class, TrustProxies::class);
+        // Health checks must keep answering during `artisan down`, or the load
+        // balancer would pull every task the moment maintenance starts.
+        $middleware->preventRequestsDuringMaintenance(except: ['up']);
+        // X-Reacti-Origin: which origin answered (hostinger / aws), see SERVED_BY.
+        $middleware->append(AddServedByHeader::class);
 
         $middleware->appendToGroup('web', [
             // CorsMiddleware::class, // for CORS

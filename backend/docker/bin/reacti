@@ -1,0 +1,40 @@
+#!/bin/sh
+# Role switch for the Reacti image. The image's default command runs the web
+# server; a container that needs another role runs `reacti <role>` instead. The
+# image entrypoint has already run the start-up automations (config cache)
+# before this executes.
+#
+#   reacti reverb      websocket server on 0.0.0.0:8080
+#   reacti worker      queue worker (no --max-time: the worker is the
+#                      container's main process, so its exit would stop the
+#                      container on the EC2 host; deploys replace it)
+#   reacti scheduler   schedule:work; with REACTI_SCHEDULER=off it idles
+#                      instead (another server still runs the schedule)
+#   reacti migrate     one-off: migrate --force --isolated
+#   reacti <anything>  run it as given (e.g. reacti php artisan tinker)
+set -eu
+cd "${APP_BASE_DIR:-/var/www/html}"
+
+# Refuse to start without the Hostinger files folder (does nothing unless
+# REACTI_REQUIRE_FILE is set). The base entrypoint already ran it; this covers a
+# container started with a replaced entrypoint.
+sh /etc/entrypoint.d/5-reacti-require-file.sh
+
+case "${1:-}" in
+  reverb)    exec php artisan reverb:start --host=0.0.0.0 --port=8080 ;;
+  worker)    exec php artisan queue:work --tries=3 --sleep=3 ;;
+  scheduler)
+    # Two servers on one database must not both run the schedule. The standby
+    # idles instead of exiting: the host restarts a container that exits.
+    if [ "${REACTI_SCHEDULER:-on}" = off ]; then
+      echo "scheduler off (REACTI_SCHEDULER=off): another server runs the schedule"
+      exec sleep infinity
+    fi
+    exec php artisan schedule:work ;;
+  # On AWS step 1 the database is the live Hostinger one, shared with the
+  # Hostinger server. Migrations therefore run only from the deploy step, on
+  # purpose: no container runs this role when it starts.
+  migrate)   exec php artisan migrate --force --isolated ;;
+  "")        echo "usage: reacti reverb|worker|scheduler|migrate|<command...>" >&2; exit 64 ;;
+  *)         exec "$@" ;;
+esac

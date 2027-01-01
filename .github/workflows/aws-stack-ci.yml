@@ -1,0 +1,139 @@
+name: AWS stack CI
+
+# Boots the production-shaped stack (infra/compose.aws.yaml) with the image
+# from backend/Dockerfile and runs the websocket end-to-end smoke
+# (infra/scripts/smoke_aws.py). AWS move step 1: the server only, with the
+# database and the media folders reached over links to Hostinger.
+
+on:
+  push:
+    branches: [aws-step1-server]
+    paths:
+      - 'backend/**'
+      - 'infra/**'
+      - '.github/workflows/aws-stack-ci.yml'
+  pull_request:
+    paths:
+      - 'backend/**'
+      - 'infra/**'
+      - '.github/workflows/aws-stack-ci.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stack:
+    name: Compose stack + websocket smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: infra
+    steps:
+      - uses: actions/checkout@v4
+
+      # Runs boot.sh against stand-ins for aws, docker and systemctl, so it
+      # needs no AWS account and fails before the slow image build.
+      - name: Host boot script and start check
+        run: bash scripts/test_host_boot.sh
+
+      # No network: the smoke script sends the load balancer's entry secret
+      # to the API host only, never to another host.
+      - name: Smoke script keeps the edge header on the API host
+        run: python3 scripts/test_smoke_aws.py
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+
+      - name: Build image
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
+        with:
+          context: backend
+          load: true
+          tags: reacti-backend:ci
+          cache-from: type=gha,scope=amd64
+          cache-to: type=gha,mode=max,scope=amd64
+
+      # The negative path of the start check, in the real image: with the
+      # marker file missing no command may start, neither through the image's
+      # entrypoint nor through the role launcher by itself. The first line is
+      # the control: with the setting unset the same command starts.
+      - name: A container refuses to start without the Hostinger files folder
+        run: |
+          refused() {
+            if out="$(docker run --rm -e REACTI_REQUIRE_FILE=/nonexistent/marker "$@" 2>&1)"; then
+              echo "started without the marker file: docker run $*"
+              exit 1
+            fi
+            grep -q 'refusing to start' <<<"$out" || { echo "$out"; exit 1; }
+          }
+          docker run --rm reacti-backend:ci true
+          refused reacti-backend:ci true
+          refused --entrypoint reacti reacti-backend:ci php -v
+
+      - name: Fake ALB certificate and hostnames
+        run: |
+          mkdir -p fake-alb/certs
+          openssl req -x509 -newkey rsa:2048 -nodes -days 2 \
+            -keyout fake-alb/certs/privkey.pem -out fake-alb/certs/fullchain.pem \
+            -subj "/CN=reacti.test" \
+            -addext "subjectAltName=DNS:api.reacti.test,DNS:ws.reacti.test"
+          chmod 644 fake-alb/certs/*.pem
+
+      - name: Test media (a 40 MB "video" and a small reaction clip)
+        # The API validates uploads by MIME sniffing (an ISO media `ftyp` box)
+        # and caps them at 50 MB (SendChatMessageRequest). A real container
+        # header plus random payload exercises the full upload path without
+        # installing an encoder on the runner.
+        run: |
+          python3 - <<'EOF'
+          import os
+          hdr = b"\x00\x00\x00\x18ftypmp42\x00\x00\x00\x00mp42isom"
+          for path, size in (("/tmp/smoke.mp4", 40 * 1024 * 1024), ("/tmp/reaction.mp4", 512 * 1024)):
+              with open(path, "wb") as f:
+                  f.write(hdr + os.urandom(size - len(hdr)))
+          EOF
+          file /tmp/smoke.mp4 /tmp/reaction.mp4
+          ls -la /tmp/*.mp4
+
+      - name: Start the stack
+        # The test hostnames point at the ALB container's own address, so
+        # the stack needs no port on the runner (443 there is sometimes taken).
+        run: |
+          docker compose -f compose.aws.yaml up -d --wait --wait-timeout 240
+          alb_ip="$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose -f compose.aws.yaml ps -q alb)")"
+          [[ "$alb_ip" =~ ^[0-9.]+$ ]] || { echo "no ALB address: '$alb_ip'"; exit 1; }
+          echo "$alb_ip api.reacti.test ws.reacti.test" | sudo tee -a /etc/hosts
+
+      - name: Smoke (API and media through the ALB, events over the websocket)
+        run: |
+          pip install --quiet websockets==15.0.1
+          python3 scripts/smoke_aws.py --ca fake-alb/certs/fullchain.pem --video /tmp/smoke.mp4 --reaction /tmp/reaction.mp4
+
+      - name: Both web replicas see the same media files
+        # The ALB picks a replica at random, so the smoke's repeated fetches
+        # only make it likely that both answered. This asks each replica
+        # directly: the file lists and checksums must match, and must not be
+        # empty (the smoke has just uploaded two files).
+        run: |
+          for i in 1 2; do
+            docker compose -f compose.aws.yaml exec -T --index="$i" web \
+              sh -c 'cd public/uploads && find . -type f -exec sha256sum {} + | sort' > "uploads-$i.txt"
+          done
+          cat uploads-1.txt
+          test -s uploads-1.txt
+          diff uploads-1.txt uploads-2.txt
+
+      - name: Scheduler and queue state
+        run: |
+          docker compose -f compose.aws.yaml exec -T scheduler php artisan schedule:list | tee schedule.txt
+          grep -q 'chat:prune-one-time' schedule.txt
+          grep -q 'push:prune-stale-tokens' schedule.txt
+          pending=$(docker compose -f compose.aws.yaml exec -T mysql mysql -N -ureacti -preacti-ci reacti -e 'select count(*) from jobs')
+          echo "jobs pending: $pending"; test "$pending" = "0"
+          failed=$(docker compose -f compose.aws.yaml exec -T mysql mysql -N -ureacti -preacti-ci reacti -e 'select count(*) from failed_jobs')
+          echo "jobs failed: $failed"; test "$failed" = "0"
+
+      - name: Stack logs
+        if: always()
+        run: docker compose -f compose.aws.yaml logs --no-color --tail=150
