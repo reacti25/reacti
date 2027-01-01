@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2027-01-01T06:55:09Z",
+  "generatedAt": "2027-01-01T07:16:53Z",
   "runs": [
     {
-      "id": 53103469103,
+      "id": 53105752890,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2027-01-01T07:16:47Z",
+      "updatedAt": "2027-01-01T07:16:49Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53105752890",
+      "durationSec": 2
+    },
+    {
+      "id": 53103490987,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "03c7ace6822f19d75b3218ed69b71025ccae0d1a",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2027-01-01T06:55:12Z",
+      "updatedAt": "2027-01-01T06:55:34Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53103490987",
+      "durationSec": 22
+    },
+    {
+      "id": 53103469103,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
       "createdAt": "2027-01-01T06:55:01Z",
-      "updatedAt": "2027-01-01T06:55:04Z",
+      "updatedAt": "2027-01-01T06:55:14Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53103469103",
-      "durationSec": 3
+      "durationSec": 13
     },
     {
       "id": 53103211810,
@@ -30,15 +56,15 @@
     {
       "id": 53103211764,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "chore/lab-phone-log-on-failure",
       "headSha": "862cfc79d4162b208921fed310fd7dbd33a5aa13",
       "displayTitle": "chore(lab): keep the phone's own log when an iPhone journey fails",
       "createdAt": "2027-01-01T06:52:30Z",
-      "updatedAt": "2027-01-01T06:52:53Z",
+      "updatedAt": "2027-01-01T07:16:45Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53103211764",
-      "durationSec": 23
+      "durationSec": 1455
     },
     {
       "id": 53103211761,
@@ -754,32 +780,6 @@
       "updatedAt": "2027-01-01T02:04:25Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53069337078",
       "durationSec": 2121
-    },
-    {
-      "id": 53069337018,
-      "name": "Migration Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "aws-step1-server",
-      "headSha": "fccc6452eb913a7df1468a58b26d9abd7cb0f7bf",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2027-01-01T01:29:04Z",
-      "updatedAt": "2027-01-01T01:30:03Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53069337018",
-      "durationSec": 59
-    },
-    {
-      "id": 53069337017,
-      "name": "Contract Tests",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "aws-step1-server",
-      "headSha": "fccc6452eb913a7df1468a58b26d9abd7cb0f7bf",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2027-01-01T01:29:04Z",
-      "updatedAt": "2027-01-01T01:29:36Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53069337017",
-      "durationSec": 32
     }
   ]
 }
