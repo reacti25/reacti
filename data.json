@@ -1,18 +1,44 @@
 {
-  "generatedAt": "2027-01-01T01:31:17Z",
+  "generatedAt": "2027-01-01T01:33:55Z",
   "runs": [
     {
-      "id": 53069580758,
+      "id": 53069876148,
       "name": "Deploy CI Dashboard",
       "status": "in_progress",
       "conclusion": "",
       "headBranch": "develop",
       "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
       "displayTitle": "Deploy CI Dashboard",
-      "createdAt": "2027-01-01T01:31:09Z",
-      "updatedAt": "2027-01-01T01:31:12Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53069580758",
+      "createdAt": "2027-01-01T01:33:48Z",
+      "updatedAt": "2027-01-01T01:33:51Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53069876148",
       "durationSec": 3
+    },
+    {
+      "id": 53069600103,
+      "name": "pages build and deployment",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "gh-pages",
+      "headSha": "5080321f1cb184476a394dbb33a5a9f96898b65b",
+      "displayTitle": "pages build and deployment",
+      "createdAt": "2027-01-01T01:31:19Z",
+      "updatedAt": "2027-01-01T01:31:45Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53069600103",
+      "durationSec": 26
+    },
+    {
+      "id": 53069580758,
+      "name": "Deploy CI Dashboard",
+      "status": "completed",
+      "conclusion": "success",
+      "headBranch": "develop",
+      "headSha": "edd039b90676e3f0f48fa6de2874f918a5ae9937",
+      "displayTitle": "Deploy CI Dashboard",
+      "createdAt": "2027-01-01T01:31:09Z",
+      "updatedAt": "2027-01-01T01:31:21Z",
+      "url": "https://github.com/reacti25/reacti/actions/runs/53069580758",
+      "durationSec": 12
     },
     {
       "id": 53069424260,
@@ -30,15 +56,15 @@
     {
       "id": 53069337488,
       "name": "AWS stack CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "aws-step1-server",
       "headSha": "fccc6452eb913a7df1468a58b26d9abd7cb0f7bf",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2027-01-01T01:29:04Z",
-      "updatedAt": "2027-01-01T01:29:48Z",
+      "updatedAt": "2027-01-01T01:31:40Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53069337488",
-      "durationSec": 44
+      "durationSec": 156
     },
     {
       "id": 53069337078,
@@ -446,15 +472,15 @@
     {
       "id": 53065226737,
       "name": "Flutter CI",
-      "status": "in_progress",
-      "conclusion": "",
+      "status": "completed",
+      "conclusion": "success",
       "headBranch": "aws-step1-server",
       "headSha": "631d031675592ba044364c23ecc2d88642d83702",
       "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
       "createdAt": "2027-01-01T00:53:26Z",
-      "updatedAt": "2027-01-01T01:26:37Z",
+      "updatedAt": "2027-01-01T01:33:46Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53065226737",
-      "durationSec": 1991
+      "durationSec": 2420
     },
     {
       "id": 53065226685,
@@ -754,32 +780,6 @@
       "updatedAt": "2027-01-01T00:35:21Z",
       "url": "https://github.com/reacti25/reacti/actions/runs/53063010804",
       "durationSec": 48
-    },
-    {
-      "id": 53063010799,
-      "name": "Testing lab",
-      "status": "completed",
-      "conclusion": "cancelled",
-      "headBranch": "aws-step1-server",
-      "headSha": "f27422914a122c761ae81e1f82b7007d6ed4475a",
-      "displayTitle": "feat(aws): step 1, move only the server to AWS (draft, do not merge)",
-      "createdAt": "2027-01-01T00:34:33Z",
-      "updatedAt": "2027-01-01T00:58:35Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53063010799",
-      "durationSec": 1442
-    },
-    {
-      "id": 53063005167,
-      "name": "AWS image",
-      "status": "completed",
-      "conclusion": "success",
-      "headBranch": "aws-step1-server",
-      "headSha": "f27422914a122c761ae81e1f82b7007d6ed4475a",
-      "displayTitle": "perf(aws): optional emulated prepares and persistent DB connections",
-      "createdAt": "2027-01-01T00:34:29Z",
-      "updatedAt": "2027-01-01T00:36:22Z",
-      "url": "https://github.com/reacti25/reacti/actions/runs/53063005167",
-      "durationSec": 113
     }
   ]
 }
