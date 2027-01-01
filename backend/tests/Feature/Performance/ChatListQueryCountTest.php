@@ -12,6 +12,7 @@ use App\Models\GroupMessageUserStatus;
 use App\Models\MessageEmoji;
 use App\Models\Room;
 use App\Models\User;
+use Illuminate\Cache\DatabaseStore;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
@@ -66,7 +67,14 @@ class ChatListQueryCountTest extends TestCase
         // messages (1) + their senders (1) + the person's view state of them
         // (1) + group unread counts (1) + group emoji previews (2: rows, who
         // reacted). Signing in adds none here (actingAs); a real token adds one.
-        $this->assertSame(18, $forTen);
+        //
+        // Plus one where the cache itself lives in the database (the
+        // "PHP Tests (MySQL 8.4)" job, as on AWS): the "cleanup already ran
+        // this hour?" check of sweepEverywhereHourly reads its cache row,
+        // `select * from cache where key in (?)`. The array cache of the
+        // plain job answers that from memory. Still fixed per open.
+        $cacheReads = Cache::getStore() instanceof DatabaseStore ? 1 : 0;
+        $this->assertSame(18 + $cacheReads, $forTen);
     }
 
     /** Opens the chat list as [$viewer] and returns how many queries it ran. */
