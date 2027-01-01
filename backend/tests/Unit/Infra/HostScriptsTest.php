@@ -235,13 +235,13 @@ class HostScriptsTest extends TestCase
     {
         $boot = self::codeLines(self::BOOT);
         $template = file_get_contents(self::BACKEND.'../infra/aws/step1-server.template.json');
-        preg_match_all('/"(exec \/opt\/reacti-host\/boot\.sh [^\n]*)",\n/', $template, $calls);
+        preg_match_all('/"(\/opt\/reacti-host\/boot\.sh [^\n]*)",\n/', $template, $calls);
 
         $this->assertContains('[ "$#" -eq 4 ] || { echo "usage: boot.sh <api|live> <env> <image> <region>" >&2; exit 64; }', $boot);
         $this->assertContains('ROLE="$1" ENV_NAME="$2" IMAGE="$3" REGION="$4"', $boot);
         $this->assertSame([
-            'exec /opt/reacti-host/boot.sh api \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"',
-            'exec /opt/reacti-host/boot.sh live \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"',
+            '/opt/reacti-host/boot.sh api \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"',
+            '/opt/reacti-host/boot.sh live \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"',
         ], $calls[1]);
     }
 

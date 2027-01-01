@@ -434,7 +434,8 @@
           "must": [
             "Never put a secret in UserData: anyone who can describe the server can read it. Settings come from Parameter Store at boot.",
             "Keep IMDSv2 required with hop limit 2. boot.sh keeps the container user away from the server role.",
-            "Keep CpuCredits standard: T4g defaults to unlimited, which can bill extra."
+            "Keep CpuCredits standard: T4g defaults to unlimited, which can bill extra.",
+            "Keep the EXIT trap, and call boot.sh without exec (exec would skip the trap): the trap tells CloudFormation how the start ended. The wait on /up plus 15 seconds lets the load balancer's two checks pass first, so a version change removes the old server only once the new one answers, and a broken image fails the change at once."
           ]
         }
       },
@@ -463,6 +464,7 @@
                   "set -euo pipefail",
                   { "Fn::Sub": "IMAGE='${ImageUri}'" },
                   { "Fn::Sub": "REGION='${AWS::Region}'" },
+                  { "Fn::Sub": "trap '/opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackName} --resource ApiAutoScalingGroup --region \"$REGION\" || true' EXIT" },
                   { "Fn::Sub": "ENV_NAME='${EnvName}'" },
                   { "Fn::Sub": "export REACTI_LOG_GROUP='${LogGroup}'" },
                   "dnf install -y docker fuse3",
@@ -472,7 +474,9 @@
                   "ID=$(docker create \"$IMAGE\")",
                   "docker cp \"$ID\":/opt/reacti-host /opt/reacti-host",
                   "docker rm \"$ID\"",
-                  "exec /opt/reacti-host/boot.sh api \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"",
+                  "/opt/reacti-host/boot.sh api \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"",
+                  "timeout 180 bash -c 'until curl -fsS -o /dev/null http://127.0.0.1:8080/up; do sleep 2; done'",
+                  "sleep 15",
                   ""
                 ]
               ]
@@ -489,7 +493,8 @@
           "must": [
             "Never put a secret in UserData.",
             "Keep IMDSv2 required with hop limit 2.",
-            "Keep CpuCredits standard."
+            "Keep CpuCredits standard.",
+            "Keep the EXIT trap and the wait on /up, as on the API server."
           ]
         }
       },
@@ -518,6 +523,7 @@
                   "set -euo pipefail",
                   { "Fn::Sub": "IMAGE='${ImageUri}'" },
                   { "Fn::Sub": "REGION='${AWS::Region}'" },
+                  { "Fn::Sub": "trap '/opt/aws/bin/cfn-signal -e $? --stack ${AWS::StackName} --resource LiveAutoScalingGroup --region \"$REGION\" || true' EXIT" },
                   { "Fn::Sub": "ENV_NAME='${EnvName}'" },
                   { "Fn::Sub": "export REACTI_LOG_GROUP='${LogGroup}'" },
                   "dnf install -y docker fuse3",
@@ -527,7 +533,9 @@
                   "ID=$(docker create \"$IMAGE\")",
                   "docker cp \"$ID\":/opt/reacti-host /opt/reacti-host",
                   "docker rm \"$ID\"",
-                  "exec /opt/reacti-host/boot.sh live \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"",
+                  "/opt/reacti-host/boot.sh live \"$ENV_NAME\" \"$IMAGE\" \"$REGION\"",
+                  "timeout 180 bash -c 'until curl -fsS -o /dev/null http://127.0.0.1:8080/up; do sleep 2; done'",
+                  "sleep 15",
                   ""
                 ]
               ]
@@ -543,7 +551,8 @@
         "AutoScalingRollingUpdate": {
           "MinInstancesInService": 1,
           "MaxBatchSize": 1,
-          "PauseTime": "PT5M",
+          "PauseTime": "PT15M",
+          "WaitOnResourceSignals": true,
           "SuspendProcesses": ["AlarmNotification", "AZRebalance", "ScheduledActions"]
         }
       },
@@ -553,7 +562,8 @@
           "must": [
             "Keep the launch template version pinned to LatestVersionNumber: that is what makes a template change roll the servers.",
             "No DesiredCapacity here: the scaling policy owns it, and a stack update must not reset it.",
-            "Keep DefaultInstanceWarmup: a server's start-up CPU burst is above the scaling target, and without the warm-up every new server made the group launch a second one (seen on staging 2026-12-31)."
+            "Keep DefaultInstanceWarmup: a server's start-up CPU burst is above the scaling target, and without the warm-up every new server made the group launch a second one (seen on staging 2026-12-31).",
+            "Keep WaitOnResourceSignals: with a fixed 5 minute pause the old server was removed while the new one was still starting (a few 502s). PauseTime is now only the time limit for the signal the start script sends; a server launched outside a stack change has nothing to signal."
           ]
         }
       },
@@ -598,13 +608,17 @@
         "AutoScalingRollingUpdate": {
           "MinInstancesInService": 0,
           "MaxBatchSize": 1,
-          "PauseTime": "PT5M"
+          "PauseTime": "PT15M",
+          "WaitOnResourceSignals": true
         }
       },
       "Metadata": {
         "com.aws.cloudformation.Context": {
           "why": "Exactly one live (Reverb) server, replaced automatically if it dies. Reverb keeps its connections in memory, so two servers would need a shared Redis: not in step 1. A deploy stops the old server before the new one is up, so the apps lose live updates for a few minutes and then reconnect by themselves.",
-          "must": ["Keep min, max and desired at 1 until Reverb scaling (Redis) is set up."]
+          "must": [
+            "Keep min, max and desired at 1 until Reverb scaling (Redis) is set up.",
+            "Keep WaitOnResourceSignals, as on the API group: a live server that never answers fails the change."
+          ]
         }
       },
       "Properties": {

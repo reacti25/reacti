@@ -335,8 +335,8 @@ class AwsStackTemplateTest extends TestCase
             $lines = $userData['Fn::Base64']['Fn::Join'][1];
 
             $this->assertSame('#!/bin/bash', $lines[0], $id);
-            $this->assertContains("exec /opt/reacti-host/boot.sh $role \"\$ENV_NAME\" \"\$IMAGE\" \"\$REGION\"", $lines, $id);
-            $this->assertSame(['ImageUri', 'AWS::Region', 'EnvName', 'LogGroup'], self::subVariables($userData), $id);
+            $this->assertContains("/opt/reacti-host/boot.sh $role \"\$ENV_NAME\" \"\$IMAGE\" \"\$REGION\"", $lines, $id);
+            $this->assertSame(['ImageUri', 'AWS::Region', 'AWS::StackName', 'EnvName', 'LogGroup'], self::subVariables($userData), $id);
             $this->assertStringNotContainsString('resolve:', json_encode($userData), $id);
         }
     }
@@ -353,6 +353,35 @@ class AwsStackTemplateTest extends TestCase
 
             $this->assertSame(['dnf install -y docker fuse3'], array_values(preg_grep('/\b(dnf|yum)\b/', $lines)), $id);
             $this->assertSame([], preg_grep('/sshfs/i', $lines), $id);
+        }
+    }
+
+    /** A version change removes the old server only once the new one reports that it answers; a start that fails anywhere fails the change. */
+    #[Test]
+    public function a_version_change_waits_until_each_new_server_signals_that_it_answers(): void
+    {
+        $resources = self::template(self::STEP1)['Resources'];
+
+        foreach (['Api' => 'api', 'Live' => 'live'] as $kind => $role) {
+            $update = $resources[$kind.'AutoScalingGroup']['UpdatePolicy']['AutoScalingRollingUpdate'];
+            $lines = $resources[$kind.'LaunchTemplate']['Properties']['LaunchTemplateData']['UserData']['Fn::Base64']['Fn::Join'][1];
+            $trap = ['Fn::Sub' => "trap '/opt/aws/bin/cfn-signal -e \$? --stack \${AWS::StackName} --resource {$kind}AutoScalingGroup --region \"\$REGION\" || true' EXIT"];
+
+            $this->assertTrue($update['WaitOnResourceSignals'], $kind);
+            // With the signal switched on this is the time limit for it, not a fixed pause.
+            $this->assertSame('PT15M', $update['PauseTime'], $kind);
+            // Set before the first step that can fail, so a failed install or pull is reported too.
+            $this->assertContains($trap, $lines, $kind);
+            $this->assertLessThan(array_search('dnf install -y docker fuse3', $lines, true), array_search($trap, $lines, true), $kind);
+            // An exec would replace the script, and its EXIT trap would never run.
+            $this->assertSame([], preg_grep('/\bexec\b/', array_filter($lines, 'is_string')), $kind);
+            // The 15 seconds cover the load balancer's own two checks, 5 seconds apart.
+            $this->assertSame([
+                "/opt/reacti-host/boot.sh $role \"\$ENV_NAME\" \"\$IMAGE\" \"\$REGION\"",
+                "timeout 180 bash -c 'until curl -fsS -o /dev/null http://127.0.0.1:8080/up; do sleep 2; done'",
+                'sleep 15',
+                '',
+            ], array_slice($lines, -4), $kind);
         }
     }
 
