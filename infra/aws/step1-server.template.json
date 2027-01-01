@@ -301,7 +301,7 @@
       "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "The API servers. Health is Laravel's /up, which also answers during maintenance mode. The wait before a server is removed is 30 seconds, not the default 300: API calls are short, and a long wait makes every deploy and scale-in slow."
+          "why": "The API servers. Health is Laravel's /up, which also answers during maintenance mode. The wait before a server is removed is 30 seconds, not the default 300: API calls are short, and a long wait makes every deploy and scale-in slow. The check runs every 5 seconds and two misses take a server out, so a dead server gets traffic for about 10 seconds, not 45."
         }
       },
       "Properties": {
@@ -310,9 +310,10 @@
         "Port": 8080,
         "Protocol": "HTTP",
         "HealthCheckPath": "/up",
-        "HealthCheckIntervalSeconds": 15,
+        "HealthCheckIntervalSeconds": 5,
+        "HealthCheckTimeoutSeconds": 3,
         "HealthyThresholdCount": 2,
-        "UnhealthyThresholdCount": 3,
+        "UnhealthyThresholdCount": 2,
         "Matcher": { "HttpCode": "200" },
         "TargetGroupAttributes": [{ "Key": "deregistration_delay.timeout_seconds", "Value": "30" }],
         "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-api" } }]
@@ -322,7 +323,7 @@
       "Type": "AWS::ElasticLoadBalancingV2::TargetGroup",
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "The live (Reverb) server. Reverb itself answers GET /up with 200. The wait before removal is 30 seconds: open websockets are cut on a deploy anyway and the apps reconnect by themselves."
+          "why": "The live (Reverb) server. Reverb itself answers GET /up with 200. The wait before removal is 30 seconds: open websockets are cut on a deploy anyway and the apps reconnect by themselves. Checked every 5 seconds, out after two misses, like the API servers."
         }
       },
       "Properties": {
@@ -331,9 +332,10 @@
         "Port": 8080,
         "Protocol": "HTTP",
         "HealthCheckPath": "/up",
-        "HealthCheckIntervalSeconds": 15,
+        "HealthCheckIntervalSeconds": 5,
+        "HealthCheckTimeoutSeconds": 3,
         "HealthyThresholdCount": 2,
-        "UnhealthyThresholdCount": 3,
+        "UnhealthyThresholdCount": 2,
         "Matcher": { "HttpCode": "200" },
         "TargetGroupAttributes": [{ "Key": "deregistration_delay.timeout_seconds", "Value": "30" }],
         "Tags": [{ "Key": "Name", "Value": { "Fn::Sub": "${AWS::StackName}-live" } }]

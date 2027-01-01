@@ -565,6 +565,22 @@ class AwsStackTemplateTest extends TestCase
         }
     }
 
+    /** A dead server stops getting traffic after about 10 seconds (two missed checks, 5 seconds apart), not 45. */
+    #[Test]
+    public function both_target_groups_take_a_dead_server_out_after_two_checks_five_seconds_apart(): void
+    {
+        foreach (self::ofType(self::template(self::STEP1), 'AWS::ElasticLoadBalancingV2::TargetGroup') as $id => $group) {
+            $properties = $group['Properties'];
+
+            // The timeout must stay below the interval, or AWS refuses the stack.
+            $this->assertSame(
+                [5, 3, 2, 2],
+                [$properties['HealthCheckIntervalSeconds'], $properties['HealthCheckTimeoutSeconds'], $properties['UnhealthyThresholdCount'], $properties['HealthyThresholdCount']],
+                $id,
+            );
+        }
+    }
+
     /** The load balancer is public, spans both subnets, drops malformed headers and waits 120 s on idle connections. */
     #[Test]
     public function load_balancer_is_public_in_both_subnets_and_drops_invalid_headers(): void
