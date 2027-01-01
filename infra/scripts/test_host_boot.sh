@@ -128,7 +128,7 @@ has "$STUB_LOG" 'get-parameters-by-path --region eu-west-2 --path /reacti/test/a
 # Database link unit: a pinned-host-key forward that restarts for ever.
 UNIT="$R/etc/systemd/system/reacti-db-link.service"
 for text in '/usr/bin/ssh -N -L 127.0.0.1:3306:127.0.0.1:3306' "-i $R/etc/reacti/db-link.key" '-p 2222' \
-    'ExitOnForwardFailure=yes' 'ServerAliveInterval=15' 'StrictHostKeyChecking=yes' \
+    'ExitOnForwardFailure=yes' 'ConnectTimeout=10' 'ServerAliveInterval=5' 'StrictHostKeyChecking=yes' \
     "UserKnownHostsFile=$R/etc/reacti/known_hosts" 'siteuser@files.example.test' 'Restart=always'; do
     has "$UNIT" "$text"
 done
@@ -148,7 +148,7 @@ for name in uploads one-time; do
         "-v $R/etc/reacti/known_hosts:/run/reacti/known_hosts:ro" \
         " example.test/reacti:1 -f siteuser@files.example.test:/home/siteuser/$name $R/srv/reacti/$name -o " \
         'IdentityFile=/run/reacti/files-link.key' 'port=2222' 'BatchMode=yes' 'reconnect' \
-        'ServerAliveInterval=15' 'StrictHostKeyChecking=yes' \
+        'ConnectTimeout=10' 'ServerAliveInterval=5' 'StrictHostKeyChecking=yes' \
         'UserKnownHostsFile=/run/reacti/known_hosts' 'allow_other,uid=33,gid=33'; do
         has "$UNIT" "$text"
     done

@@ -187,6 +187,9 @@ UNIT
 # Database link: MySQL on Hostinger appears on this server's 127.0.0.1:3306.
 # ExitOnForwardFailure and the keepalives make a dead link exit, so systemd
 # starts a fresh one instead of leaving a silent, broken forward.
+# Keepalive 5 s x 3 notices a dead link in about 15 s (was 45 s of hanging
+# requests in the 2027-01-01 link-cut test); ConnectTimeout stops a reconnect
+# attempt from waiting two minutes on an unreachable host.
 start_db_link() {
     start_unit reacti-db-link <<UNIT
 [Unit]
@@ -195,7 +198,7 @@ After=network-online.target
 Wants=network-online.target
 
 [Service]
-ExecStart=/usr/bin/ssh -N -L 127.0.0.1:3306:127.0.0.1:3306 -i $CONF/db-link.key -p $LINK_PORT -o BatchMode=yes -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ServerAliveInterval=15 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$CONF/known_hosts $LINK_USER@$LINK_HOST
+ExecStart=/usr/bin/ssh -N -L 127.0.0.1:3306:127.0.0.1:3306 -i $CONF/db-link.key -p $LINK_PORT -o BatchMode=yes -o IdentitiesOnly=yes -o ExitOnForwardFailure=yes -o ConnectTimeout=10 -o ServerAliveInterval=5 -o ServerAliveCountMax=3 -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$CONF/known_hosts $LINK_USER@$LINK_HOST
 Restart=always
 RestartSec=10
 
@@ -254,7 +257,7 @@ Wants=network-online.target docker.service
 [Service]
 ExecStartPre=-/usr/bin/docker rm -f reacti-files-$name
 ExecStartPre=-/usr/bin/umount -l $MOUNTS/$name
-ExecStart=/usr/bin/docker run --rm --name reacti-files-$name --network host --user root --cap-add SYS_ADMIN --device /dev/fuse --entrypoint sshfs -v $MOUNTS:$MOUNTS:rshared -v $CONF/files-link.key:/run/reacti/files-link.key:ro -v $CONF/known_hosts:/run/reacti/known_hosts:ro $IMAGE -f $LINK_USER@$LINK_HOST:$remote $MOUNTS/$name -o IdentityFile=/run/reacti/files-link.key,port=$LINK_PORT,BatchMode=yes,IdentitiesOnly=yes,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,StrictHostKeyChecking=yes,UserKnownHostsFile=/run/reacti/known_hosts,allow_other,uid=33,gid=33
+ExecStart=/usr/bin/docker run --rm --name reacti-files-$name --network host --user root --cap-add SYS_ADMIN --device /dev/fuse --entrypoint sshfs -v $MOUNTS:$MOUNTS:rshared -v $CONF/files-link.key:/run/reacti/files-link.key:ro -v $CONF/known_hosts:/run/reacti/known_hosts:ro $IMAGE -f $LINK_USER@$LINK_HOST:$remote $MOUNTS/$name -o IdentityFile=/run/reacti/files-link.key,port=$LINK_PORT,BatchMode=yes,IdentitiesOnly=yes,reconnect,ConnectTimeout=10,ServerAliveInterval=5,ServerAliveCountMax=3,StrictHostKeyChecking=yes,UserKnownHostsFile=/run/reacti/known_hosts,allow_other,uid=33,gid=33
 ExecStopPost=-/usr/bin/umount -l $MOUNTS/$name
 Restart=always
 RestartSec=10
