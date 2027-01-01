@@ -124,6 +124,7 @@ Set<String> _knownPropKeys() => {
   Props.rasterMaxMs,
   Props.quietFrameCount,
   Props.errorType,
+  Props.httpStatus,
   Props.permission,
   Props.pushKind,
   Props.setting,

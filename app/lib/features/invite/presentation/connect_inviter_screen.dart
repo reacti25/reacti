@@ -30,8 +30,8 @@ class ConnectInviterScreen extends StatefulWidget {
 }
 
 class _ConnectInviterScreenState extends State<ConnectInviterScreen> {
-  Inviter? _inviter;
-  bool _loading = true;
+  /// What the lookup came to; null while it runs (the spinner).
+  InviteLookup? _lookup;
   bool _connecting = false;
 
   @override
@@ -41,20 +41,25 @@ class _ConnectInviterScreenState extends State<ConnectInviterScreen> {
   }
 
   Future<void> _resolve() async {
-    final inviter = await InviteService.instance.resolveInviter(widget.code);
+    final lookup = await InviteService.instance.resolveInviter(widget.code);
     if (!mounted) return;
-    setState(() {
-      _inviter = inviter;
-      _loading = false;
-    });
-    if (inviter != null) {
+    setState(() => _lookup = lookup);
+    if (lookup is InviteFound) {
       analytics.track(Events.inviteOpened, const {});
     }
   }
 
+  /// Looks the invite up again from "Try again", back on the spinner so the
+  /// tap visibly did something.
+  void _retry() {
+    setState(() => _lookup = null);
+    _resolve();
+  }
+
   Future<void> _connect() async {
-    final inviter = _inviter;
-    if (inviter == null || _connecting) return;
+    final lookup = _lookup;
+    if (lookup is! InviteFound || _connecting) return;
+    final inviter = lookup.inviter;
     setState(() => _connecting = true);
 
     final id = await InviteService.instance.connect(widget.code);
@@ -91,43 +96,67 @@ class _ConnectInviterScreenState extends State<ConnectInviterScreen> {
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.symmetric(horizontal: 24.w, vertical: 16.h),
-          child:
-              _loading
-                  ? const Center(child: CircularProgressIndicator())
-                  : _inviter == null
-                  ? _buildNotFound(context)
-                  : _buildConnect(context, _inviter!),
+          child: switch (_lookup) {
+            null => const Center(child: CircularProgressIndicator()),
+            InviteFound(:final inviter) => _buildConnect(context, inviter),
+            InviteNotFound() => _buildNotFound(context),
+            InviteLookupFailed() => _buildFailed(context),
+          },
         ),
       ),
     );
   }
 
-  Widget _buildNotFound(BuildContext context) {
+  /// The server said there is no such invite.
+  Widget _buildNotFound(BuildContext context) => _buildNotice(
+    context,
+    title: 'Invite not found',
+    body: "This invite link isn't valid or has expired.",
+    // Not a dead end. Whoever tapped that link was being shown Reacti,
+    // and a bad code is no reason to send them away with nothing.
+    action: 'See how a Reacti works',
+    onAction: () => _openDemo(context),
+  );
+
+  /// No answer came back. That says nothing about the invite itself, so this
+  /// offers another try instead of calling a good link bad.
+  Widget _buildFailed(BuildContext context) => _buildNotice(
+    context,
+    title: "Couldn't open this invite",
+    body: 'Check your connection and try again.',
+    action: 'Try again',
+    onAction: _retry,
+  );
+
+  /// A centred [title], one line of [body], one main button and Close.
+  Widget _buildNotice(
+    BuildContext context, {
+    required String title,
+    required String body,
+    required String action,
+    required VoidCallback onAction,
+  }) {
     return Center(
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            'Invite not found',
+            title,
+            textAlign: TextAlign.center,
             style: TextFontStyle.headline20w600CFFFFFFPoppins.copyWith(
               color: context.reacti.textPrimary,
             ),
           ),
           UIHelper.verticalSpace(12.h),
           Text(
-            "This invite link isn't valid or has expired.",
+            body,
             textAlign: TextAlign.center,
             style: TextFontStyle.headline16w400CCCCCCCPoppins.copyWith(
               color: context.reacti.textSecondary,
             ),
           ),
           UIHelper.verticalSpace(24.h),
-          // Not a dead end. Whoever tapped that link was being shown Reacti,
-          // and a bad code is no reason to send them away with nothing.
-          FilledButton(
-            onPressed: () => _openDemo(context),
-            child: const Text('See how a Reacti works'),
-          ),
+          FilledButton(onPressed: onAction, child: Text(action)),
           UIHelper.verticalSpace(8.h),
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
