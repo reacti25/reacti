@@ -188,6 +188,8 @@ class GroupMessageController extends Controller
 
         // One query for the whole page's emoji, not one per message.
         (new EloquentCollection(collect($result['messages'])->all()))->load('emojis.user:id,first_name,last_name');
+        // Every message is in this group: hand it over, or each one fetches it again.
+        collect($result['messages'])->each->setRelation('group', $group);
 
         return response()->json([
             'success' => true,

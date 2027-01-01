@@ -8,6 +8,7 @@ use App\Events\GroupMessageViewedEvent;
 use App\Events\GroupOneTimeChangedEvent;
 use App\Helpers\Helper;
 use App\Http\Controllers\Api\Chat\Group\GroupMessageController;
+use App\Http\Resources\MessageResource;
 use App\Models\Group;
 use App\Models\GroupMember;
 use App\Models\GroupMessage;
@@ -16,6 +17,7 @@ use App\Models\GroupMessageRead;
 use App\Models\GroupMessageUserStatus;
 use App\Models\User;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\Request;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
@@ -497,6 +499,7 @@ class GroupMessageService
             $messages = $rows->take($limit)->values(); // newest-first
 
             $this->backfillMissingStatus($messages, $authUserId);
+            $this->attachReceipts($messages, $group_id, $authUserId);
             $messages = $this->hideSpentOneTime(
                 $this->gateGroupReactions($messages, $group_id, $authUserId),
                 $authUserId
@@ -521,6 +524,7 @@ class GroupMessageService
         $paginator = $base->orderBy('created_at', 'asc')->paginate($perPage);
 
         $this->backfillMissingStatus($paginator->getCollection(), $authUserId);
+        $this->attachReceipts($paginator->getCollection(), $group_id, $authUserId);
         $paginator->setCollection($this->hideSpentOneTime(
             $this->gateGroupReactions($paginator->getCollection(), $group_id, $authUserId),
             $authUserId
@@ -664,17 +668,76 @@ class GroupMessageService
         // insertOrIgnore — a concurrent insert just gets skipped, never errors.
         GroupMessageUserStatus::insertOrIgnore($rows);
 
-        // Re-attach the freshly created status rows.
-        $messages->each(function ($message) use ($authUserId) {
-            if ($message->messageStatus->isEmpty()) {
-                $message->setRelation(
-                    'messageStatus',
-                    GroupMessageUserStatus::where('message_id', $message->id)
-                        ->where('user_id', $authUserId)
-                        ->get()
+        // Re-attach the freshly created status rows, read back in one query.
+        $withoutStatus = $messages->filter(fn ($message) => $message->messageStatus->isEmpty());
+        $fresh = GroupMessageUserStatus::whereIn('message_id', $withoutStatus->pluck('id'))
+            ->where('user_id', $authUserId)
+            ->get()
+            ->groupBy('message_id');
+        $withoutStatus->each(fn ($message) => $message->setRelation(
+            'messageStatus',
+            $fresh->get($message->id, new EloquentCollection)
+        ));
+    }
+
+    /**
+     * Work out the receipts of the viewer's own messages on this page (seen by
+     * others, seen by all, delivered to all, how many opened a one-timer) in
+     * two queries, and put them on each message as the unsaved `receipts`
+     * attribute. {@see MessageResource} reads it; without it the
+     * resource asks the same questions once per message.
+     *
+     * @param  Collection  $messages  Loaded GroupMessage models, with `reads` and `replyTo`.
+     * @param  int|string  $groupId  The group all of them belong to.
+     */
+    private function attachReceipts($messages, $groupId, int $authUserId): void
+    {
+        $own = $messages->filter(fn ($message) => (int) $message->sender_id === $authUserId);
+        if ($own->isEmpty()) {
+            return;
+        }
+
+        // Each member with the time their phone last fetched its chat list.
+        $deliveredUpTo = GroupMember::where('group_members.group_id', $groupId)
+            ->leftJoin('users', 'users.id', '=', 'group_members.user_id')
+            ->pluck('users.delivered_up_to', 'group_members.user_id');
+        $others = $deliveredUpTo->keys()->map(fn ($id) => (int) $id)
+            ->reject(fn (int $id) => $id === $authUserId)->values();
+        // ponytail: every member's row for each own message, as plain rows; sum
+        // them in SQL (group by message_id) if a huge thread ever needs it.
+        $statuses = GroupMessageUserStatus::whereIn('message_id', $own->pluck('id'))
+            ->toBase()
+            ->get(['message_id', 'user_id', 'is_viewed', 'opened_at'])
+            ->groupBy('message_id');
+
+        foreach ($own as $message) {
+            $rows = $statuses->get($message->id, collect());
+            $toOthers = $rows->filter(fn ($row) => (int) $row->user_id !== $authUserId);
+            if ($message->message_type === 'reaction') {
+                // A reaction is seen once the sender of the media it answers saw it.
+                $mediaSenderId = $message->replyTo?->sender_id;
+                $seenByOthers = $mediaSenderId !== null && $rows->contains(
+                    fn ($row) => (int) $row->user_id === (int) $mediaSenderId && $row->is_viewed
                 );
+            } else {
+                $seenByOthers = $toOthers->contains(fn ($row) => (bool) $row->is_viewed);
             }
-        });
+
+            $readBy = $message->reads->pluck('user_id')->filter()->map(fn ($id) => (int) $id);
+            // Same test as the database's `delivered_up_to >= created_at`.
+            $sentAt = $message->created_at->toDateTimeString();
+            $deliveredTo = $others->filter(fn (int $id) => $deliveredUpTo[$id] !== null && $deliveredUpTo[$id] >= $sentAt);
+            $seenByAll = $others->isNotEmpty()
+                && $readBy->reject(fn (int $id) => $id === $authUserId)->unique()->count() >= $others->count();
+
+            $message->setAttribute('receipts', [
+                'seen_by_others' => $seenByOthers,
+                'seen_by_all' => $seenByAll,
+                'delivered_to_all' => $seenByAll || ($others->isNotEmpty()
+                    && $readBy->intersect($others)->merge($deliveredTo)->unique()->count() >= $others->count()),
+                'opened_of' => [$toOthers->whereNotNull('opened_at')->count(), $toOthers->count()],
+            ]);
+        }
     }
 
     /**
