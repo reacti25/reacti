@@ -638,9 +638,9 @@ class AwsStackTemplateTest extends TestCase
         );
     }
 
-    /** Deleting or replacing the shared stack must never delete the images the servers run. */
+    /** Deleting or replacing the shared stack must never delete the images the servers run, and a pushed tag must never be pointed at another image. */
     #[Test]
-    public function image_repository_is_retained_scanned_and_keeps_ten_images(): void
+    public function image_repository_is_retained_scanned_immutable_and_keeps_ten_images(): void
     {
         $template = self::template(self::SHARED);
         $repository = $template['Resources']['Repository'];
@@ -648,6 +648,7 @@ class AwsStackTemplateTest extends TestCase
 
         $this->assertSame(['Retain', 'Retain'], [$repository['DeletionPolicy'], $repository['UpdateReplacePolicy']]);
         $this->assertTrue($repository['Properties']['ImageScanningConfiguration']['ScanOnPush']);
+        $this->assertSame('IMMUTABLE', $repository['Properties']['ImageTagMutability']);
         $this->assertSame(
             ['tagStatus' => 'any', 'countType' => 'imageCountMoreThan', 'countNumber' => 10],
             $rules[0]['selection'],
@@ -694,21 +695,22 @@ class AwsStackTemplateTest extends TestCase
         $this->assertSame(['Fn::GetAtt' => ['Repository', 'Arn']], $statements['EcrPush']['Resource']);
     }
 
-    /** The push workflow runs only for the branch the role trusts, holds only the two rights it needs, pins what sees the AWS access, and keeps the account number out of this public repo. */
+    /** The push workflow runs only for the branch the role trusts, holds only the two rights it needs, pins every action to a commit, and keeps the account number out of this public repo. */
     #[Test]
     public function image_push_workflow_runs_only_on_the_aws_branch_with_two_permissions(): void
     {
         $workflow = file_get_contents(self::DIR.'../../.github/workflows/aws-image.yml');
         preg_match('/^on:\n((?: .*\n)+)/m', $workflow, $trigger);
         preg_match_all('/^ *permissions:\n((?: +.*\n)+)/m', $workflow, $permissions);
-        preg_match_all('/uses: (?!actions\/)\S+/', $workflow, $thirdParty);
+        preg_match_all('/uses: \S+/', $workflow, $actions);
 
         $this->assertSame(
             "  push:\n    branches: [aws-step1-server]\n    paths:\n      - 'backend/**'\n      - '.github/workflows/aws-image.yml'\n",
             $trigger[1],
         );
         $this->assertSame(["  contents: read\n  id-token: write\n"], $permissions[1]);
-        $this->assertSame([], preg_grep('/@[0-9a-f]{40}$/', $thirdParty[0], PREG_GREP_INVERT));
+        $this->assertCount(2, $actions[0]);
+        $this->assertSame([], preg_grep('/@[0-9a-f]{40}$/', $actions[0], PREG_GREP_INVERT));
         $this->assertDoesNotMatchRegularExpression('/(?<![0-9a-f])\d{12}(?![0-9a-f])/', $workflow);
     }
 

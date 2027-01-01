@@ -13,12 +13,13 @@
       "UpdateReplacePolicy": "Retain",
       "Metadata": {
         "com.aws.cloudformation.Context": {
-          "why": "Holds the server images. Every pushed image is scanned for known vulnerabilities. Only the last 10 images are kept, enough to roll back without paying for old ones.",
+          "why": "Holds the server images. Every pushed image is scanned for known vulnerabilities. A tag, once pushed, can never be pointed at a different image, so the version a server stack names is always the image that was built for it. Only the last 10 images are kept, enough to roll back without paying for old ones.",
           "must": ["Keep both policies Retain: deleting this stack must never delete the images the servers run."]
         }
       },
       "Properties": {
         "ImageScanningConfiguration": { "ScanOnPush": true },
+        "ImageTagMutability": "IMMUTABLE",
         "LifecyclePolicy": {
           "LifecyclePolicyText": "{\"rules\":[{\"rulePriority\":1,\"description\":\"Keep the last 10 images\",\"selection\":{\"tagStatus\":\"any\",\"countType\":\"imageCountMoreThan\",\"countNumber\":10},\"action\":{\"type\":\"expire\"}}]}"
         }
@@ -104,7 +105,7 @@
       "Value": { "Fn::GetAtt": ["Repository", "RepositoryUri"] }
     },
     "ImagePushRoleArn": {
-      "Description": "ARN of the role GitHub Actions takes to push images. Goes into the GitHub repository variable AWS_IMAGE_ROLE_ARN.",
+      "Description": "ARN of the role GitHub Actions takes to push images. Goes into the GitHub repository secret AWS_IMAGE_ROLE_ARN.",
       "Value": { "Fn::GetAtt": ["ImagePushRole", "Arn"] }
     }
   }

@@ -44,7 +44,8 @@ jobs:
             exit 1
           fi
 
-      - uses: actions/checkout@v4
+      # Pinned like the AWS sign-in below: what this step fetches is what gets built and pushed.
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       # Same context, Dockerfile and (no) build args as container-ci.yml.
       # Built before the AWS sign-in, so the build never sees AWS access.
@@ -62,6 +63,8 @@ jobs:
           aws-region: eu-west-2
           mask-aws-account-id: true
 
+      # The repository refuses to overwrite a tag, so running this again for a
+      # commit whose image is already there stops here. That image is the one to use.
       - name: Push the image
         run: |
           set -euo pipefail
