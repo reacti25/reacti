@@ -481,7 +481,8 @@ class AwsStackTemplateTest extends TestCase
         $this->assertSame('2', $properties['MaxSize']);
         $this->assertArrayNotHasKey('DesiredCapacity', $properties);
         $this->assertSame('ELB', $properties['HealthCheckType']);
-        $this->assertSame(300, $properties['HealthCheckGracePeriod']);
+        // A start takes about 5 minutes plus the readiness wait; judging health earlier replaces a server that is still starting.
+        $this->assertSame(600, $properties['HealthCheckGracePeriod']);
         // Start-up CPU must not count toward the scaling target, or every new server launches a second one.
         $this->assertSame(300, $properties['DefaultInstanceWarmup']);
         $this->assertSame([['Ref' => 'SubnetA'], ['Ref' => 'SubnetB']], $properties['VPCZoneIdentifier']);

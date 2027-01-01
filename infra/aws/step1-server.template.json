@@ -572,7 +572,7 @@
         "MaxSize": "2",
         "VPCZoneIdentifier": [{ "Ref": "SubnetA" }, { "Ref": "SubnetB" }],
         "HealthCheckType": "ELB",
-        "HealthCheckGracePeriod": 300,
+        "HealthCheckGracePeriod": 600,
         "DefaultInstanceWarmup": 300,
         "TargetGroupARNs": [{ "Ref": "ApiTargetGroup" }],
         "LaunchTemplate": {
@@ -627,7 +627,7 @@
         "DesiredCapacity": "1",
         "VPCZoneIdentifier": [{ "Ref": "SubnetA" }, { "Ref": "SubnetB" }],
         "HealthCheckType": "ELB",
-        "HealthCheckGracePeriod": 300,
+        "HealthCheckGracePeriod": 600,
         "TargetGroupARNs": [{ "Ref": "LiveTargetGroup" }],
         "LaunchTemplate": {
           "LaunchTemplateId": { "Ref": "LiveLaunchTemplate" },
