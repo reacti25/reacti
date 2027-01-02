@@ -14,6 +14,10 @@ use Illuminate\Support\Facades\DB;
  * messages) and their media files older than the configured age, so the staging
  * environment doesn't keep test content forever.
  *
+ * The chats with people stay: the newest message of each pair of users is not
+ * deleted but emptied into a short note, so the thread is still in the chat
+ * list and testers do not have to find each other again every day.
+ *
  * This command is destructive, so it is guarded by TWO independent gates and
  * **no-ops unless both pass** — see config/staging.php:
  *   1. config('staging.prune_enabled') — the staging-only opt-in switch.
@@ -66,11 +70,21 @@ class PruneStaleStagingChat extends Command
         // --- 1:1 chats (includes reaction- and reply-type messages) ---
         // withTrashed(): also clear already soft-deleted rows; forceDelete():
         // actually remove the row (a plain delete would only soft-delete).
+        $newestPerPair = $this->newestMessageIdPerPair();
+        $threadsKept = 0;
+
         Chat::withTrashed()
             ->where('created_at', '<', $cutoff)
-            ->chunkById(500, function ($rows) use (&$files, &$chats) {
+            ->chunkById(500, function ($rows) use (&$files, &$chats, &$threadsKept, $newestPerPair) {
                 foreach ($rows as $chat) {
                     $files += Helper::deleteFiles([$chat->file, $chat->thumbnail]);
+
+                    if (isset($newestPerPair[$chat->id])) {
+                        $threadsKept += (int) $this->emptyIntoThreadMarker($chat);
+
+                        continue;
+                    }
+
                     $chat->forceDelete();
                     $chats++;
                 }
@@ -92,8 +106,68 @@ class PruneStaleStagingChat extends Command
                 }
             });
 
-        $this->info("Pruned {$chats} chats, {$groupMessages} group messages, {$files} media files.");
+        $this->info("Pruned {$chats} chats, {$groupMessages} group messages, {$files} media files. Kept {$threadsKept} chat threads.");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Ids of the newest message each pair of users still has, as a lookup set.
+     *
+     * A person shows in the chat list only while at least one message with
+     * them exists, so this one row per pair is what keeps the thread listed.
+     * Grouped by the pair, not the room: a pair can own more than one room.
+     * Messages the users deleted themselves are not counted, so a deleted
+     * conversation keeps nothing.
+     *
+     * @return array<int, true>
+     */
+    private function newestMessageIdPerPair(): array
+    {
+        $ids = Chat::query()
+            ->selectRaw('MAX(id) as id')
+            ->groupByRaw(
+                'CASE WHEN sender_id < receiver_id THEN sender_id ELSE receiver_id END, '
+                .'CASE WHEN sender_id < receiver_id THEN receiver_id ELSE sender_id END'
+            )
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return array_fill_keys($ids, true);
+    }
+
+    /**
+     * Strip a message down to a read, content-free note so the chat with that
+     * person stays in the list with nothing of the old conversation in it.
+     *
+     * @return bool True when the row changed; false when it was already a note,
+     *              which is what makes a second run a no-op.
+     */
+    private function emptyIntoThreadMarker(Chat $chat): bool
+    {
+        $chat->forceFill([
+            'text' => 'Older messages were cleared.',
+            'file' => null,
+            'file_type' => null,
+            'thumbnail' => null,
+            'message_type' => 'normal',
+            // Read, open and viewed: the note must never count as unread or
+            // show as sealed media waiting for a reaction.
+            'status' => 'read',
+            'read_at' => $chat->read_at ?? now(),
+            'is_blurred' => false,
+            'is_viewed' => 1,
+            'one_time' => false,
+            'reply_to_id' => null,
+            'forwarded_from' => null,
+            'edited_at' => null,
+        ]);
+
+        if (! $chat->isDirty()) {
+            return false;
+        }
+
+        return $chat->saveQuietly();
     }
 }
