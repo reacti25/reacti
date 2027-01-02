@@ -5,6 +5,7 @@ namespace Tests\Feature\Staging;
 use App\Models\Chat;
 use App\Models\GroupMessage;
 use App\Models\GroupMessageUserStatus;
+use App\Models\Room;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\File;
@@ -30,6 +31,33 @@ class PruneStaleStagingChatTest extends TestCase
             'staging.prune_hours' => 24,
             'app.url' => 'https://staging.reacti.io',
         ]);
+    }
+
+    /**
+     * Two users and the room they share.
+     *
+     * @return array{0: User, 1: User, 2: Room}
+     */
+    private function pair(): array
+    {
+        $a = User::factory()->create();
+        $b = User::factory()->create();
+
+        return [$a, $b, Room::factory()->between($a, $b)->create()];
+    }
+
+    /**
+     * One message from $from to $to in their room.
+     *
+     * @param  array<string, mixed>  $attributes
+     */
+    private function message(User $from, User $to, Room $room, array $attributes = []): Chat
+    {
+        return Chat::factory()->create([
+            'sender_id' => $from->id,
+            'receiver_id' => $to->id,
+            'room_id' => $room->id,
+        ] + $attributes);
     }
 
     public function test_it_does_nothing_when_the_opt_in_switch_is_off(): void
@@ -65,11 +93,16 @@ class PruneStaleStagingChatTest extends TestCase
     {
         $this->enableStagingGates();
 
-        $oldChat = Chat::factory()->create(['created_at' => now()->subHours(25)]);
-        $recentChat = Chat::factory()->create(['created_at' => now()->subHours(2)]);
-        $oldReaction = Chat::factory()->create([
+        // One pair of users, oldest message first, as ids grow in real life.
+        [$alice, $bob, $room] = $this->pair();
+        $oldReaction = $this->message($bob, $alice, $room, [
             'message_type' => 'reaction',
             'created_at' => now()->subHours(30),
+        ]);
+        $oldChat = $this->message($alice, $bob, $room, ['created_at' => now()->subHours(25)]);
+        $recentChat = $this->message($bob, $alice, $room, [
+            'text' => 'still here',
+            'created_at' => now()->subHours(2),
         ]);
 
         $oldGroup = GroupMessage::factory()->create(['created_at' => now()->subHours(25)]);
@@ -92,8 +125,81 @@ class PruneStaleStagingChatTest extends TestCase
         $this->assertDatabaseMissing('group_message_user_statuses', ['message_id' => $oldGroup->id]);
 
         // Recent content survives.
-        $this->assertDatabaseHas('chats', ['id' => $recentChat->id]);
+        $this->assertDatabaseHas('chats', ['id' => $recentChat->id, 'text' => 'still here']);
         $this->assertDatabaseHas('group_messages', ['id' => $recentGroup->id]);
+    }
+
+    /**
+     * The point of the kept note: a tester's chat with a person must not vanish
+     * from the chat list when its content is pruned, and the note must never
+     * look like an unread message or sealed media.
+     */
+    public function test_it_keeps_the_chat_with_a_person_listed_after_its_content_is_pruned(): void
+    {
+        $this->enableStagingGates();
+
+        [$alice, $bob, $room] = $this->pair();
+        $older = $this->message($alice, $bob, $room, ['created_at' => now()->subHours(40)]);
+        $newest = $this->message($bob, $alice, $room, [
+            'text' => 'secret caption',
+            'file' => 'uploads/prune-test/sealed.mp4',
+            'file_type' => 'video',
+            'is_blurred' => true,
+            'created_at' => now()->subHours(30),
+        ]);
+
+        $this->artisan('chat:prune-stale-staging')->assertSuccessful();
+
+        $this->assertDatabaseMissing('chats', ['id' => $older->id]);
+        $this->assertDatabaseHas('chats', [
+            'id' => $newest->id,
+            'text' => 'Older messages were cleared.',
+            'file' => null,
+            'file_type' => null,
+            'message_type' => 'normal',
+            'status' => 'read',
+            'is_blurred' => 0,
+            'is_viewed' => 1,
+        ]);
+
+        $chats = $this->actingAs($alice, 'api')->getJson('/api/auth/chat/list')->assertOk()->json('data.chats');
+
+        $this->assertCount(1, $chats);
+        $this->assertSame($bob->id, $chats[0]['id']);
+        $this->assertSame('Older messages were cleared.', $chats[0]['last_message']);
+        $this->assertSame(0, $chats[0]['unread_count']);
+    }
+
+    /** A conversation the user deleted themselves is not brought back as a note. */
+    public function test_it_removes_a_conversation_the_user_deleted(): void
+    {
+        $this->enableStagingGates();
+
+        [$alice, $bob, $room] = $this->pair();
+        $deleted = $this->message($alice, $bob, $room, ['created_at' => now()->subHours(30)]);
+        $deleted->delete();
+
+        $this->artisan('chat:prune-stale-staging')->assertSuccessful();
+
+        $this->assertDatabaseMissing('chats', ['id' => $deleted->id]);
+    }
+
+    /** The command runs every hour, so a second run must leave the note alone. */
+    public function test_a_second_run_changes_nothing(): void
+    {
+        $this->enableStagingGates();
+
+        [$alice, $bob, $room] = $this->pair();
+        $this->message($alice, $bob, $room, ['created_at' => now()->subHours(30)]);
+
+        $this->artisan('chat:prune-stale-staging')
+            ->expectsOutputToContain('Kept 1 chat threads')
+            ->assertSuccessful();
+        $this->artisan('chat:prune-stale-staging')
+            ->expectsOutputToContain('Pruned 0 chats, 0 group messages, 0 media files. Kept 0 chat threads')
+            ->assertSuccessful();
+
+        $this->assertDatabaseCount('chats', 1);
     }
 
     public function test_it_deletes_the_media_file_of_a_pruned_message(): void
