@@ -1016,9 +1016,18 @@ class _ReceiverMessageWidgetState extends State<ReceiverMessageWidget>
   /// Invoked only from the unblur path, so it never auto-plays videos while the
   /// thread is merely scrolled. One-shot and self-cleaning; the
   /// [PlaybackStartDetector] still pauses any other playing video.
+  ///
+  /// The pause button and the progress bar are hidden for this first watch: a
+  /// tap brings them back, and they return by themselves when the video ends.
   void _playVideoOnUnblur() {
     final controller = _flickManager?.flickVideoManager?.videoPlayerController;
     if (controller == null) return;
+    // The player keeps its controls up while a video is not playing, and its
+    // timer to hide them only starts when playback goes through its control
+    // manager. We call play() on the controller, so without this they would
+    // cover the picture for the whole first watch, the one the reaction is
+    // recorded on.
+    _flickManager?.flickDisplayManager?.hidePlayerControls();
     if (controller.value.isInitialized) {
       controller.play();
       return;

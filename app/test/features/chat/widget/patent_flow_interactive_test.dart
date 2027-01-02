@@ -42,6 +42,7 @@ import 'package:reacti_app/features/tour/first_run_tour.dart';
 import 'package:reacti_app/helpers/call_status.dart';
 import 'package:reacti_app/helpers/di.dart';
 import 'package:reacti_app/helpers/navigation_service.dart';
+import 'package:reacti_app/helpers/video_controller_cache.dart';
 import 'package:reacti_app/networks/api_access.dart' as api_access;
 import 'package:camera/camera.dart';
 import 'package:dio/dio.dart';
@@ -51,7 +52,9 @@ import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:rxdart/subjects.dart';
+import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
+import '../../../support/fake_video_player_platform.dart';
 import '../../../support/test_storage.dart';
 
 /// Fake viewInboxImageRx — captures the id and returns success
@@ -1007,6 +1010,72 @@ void main() {
     expect(fakeView.callCount, 1);
     expect(fakeRecorder.callCount, 1);
     expect(fakeSend.lastType, 'reaction');
+  });
+
+  group('a sealed video', () {
+    const address = 'https://example.invalid/first-watch.mp4';
+    late VideoPlayerPlatform realPlatform;
+
+    setUp(() => realPlatform = installFakeVideoPlayerPlatform());
+
+    tearDown(() async {
+      await VideoControllerCache.clear();
+      VideoPlayerPlatform.instance = realPlatform;
+    });
+
+    // The first watch is the one the reaction is recorded on, so nothing may
+    // sit over the picture: no pause button, no progress bar. They stay one
+    // tap away.
+    testWidgets('opens and plays with no controls over the picture, and a tap '
+        'brings them back', (tester) async {
+      await tester.pumpWidget(
+        _wrap(
+          ReceiverMessageWidget(
+            message: '',
+            avatar: '',
+            firstName: 'Maya',
+            file: address,
+            fileType: 'video',
+            isBlurred: true,
+            messageId: 9,
+            userId: 42,
+            onUnblur: () {},
+            onReply: () {},
+            onLongPress: (_) {},
+          ),
+        ),
+      );
+      await tester.pump();
+      final player = VideoControllerCache.getFlickManager(address);
+      // Sealed: the player shows its controls, as it does for any video that
+      // is not playing.
+      expect(player.flickDisplayManager!.showPlayerControls, isTrue);
+
+      await tester.tap(find.byKey(const Key('sealed-media-card')));
+      await drainAsync(tester);
+
+      // The loop still ran: opened, recorded, sent as a reaction.
+      expect(fakeView.lastId, 9);
+      expect(fakeRecorder.callCount, 1);
+      expect(fakeSend.lastType, 'reaction');
+      // And the video plays with a clean picture.
+      expect(
+        player.flickVideoManager!.videoPlayerController!.value.isPlaying,
+        isTrue,
+      );
+      expect(player.flickDisplayManager!.showPlayerControls, isFalse);
+
+      player.flickDisplayManager!.handleVideoTap();
+      expect(player.flickDisplayManager!.showPlayerControls, isTrue);
+
+      // Close the player and let its own timers run out.
+      await tester.runAsync(
+        () => player.flickVideoManager!.videoPlayerController!.pause(),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.runAsync(VideoControllerCache.clear);
+      await tester.pump(const Duration(seconds: 6));
+    });
   });
 }
 
