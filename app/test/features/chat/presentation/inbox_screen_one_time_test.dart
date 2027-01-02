@@ -640,6 +640,13 @@ void main() {
     expect(fakeSend.callCount, 1);
     expect(find.byType(FullScreenVideoViewer), findsNothing);
     expect(find.byType(FlickVideoPlayer), findsOneWidget);
+    // The first watch is clean: the in-chat controls stay hidden until a tap.
+    expect(find.byIcon(Icons.fullscreen), findsNothing);
+
+    VideoControllerCache.getFlickManager(
+      url,
+    ).flickDisplayManager!.handleVideoTap();
+    await tester.pump();
     expect(find.byIcon(Icons.fullscreen), findsOneWidget);
 
     await _stopPlayer(url);
