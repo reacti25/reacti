@@ -288,6 +288,7 @@ jobs:
             lab-ios.png
             lab-shots/
             lab-crashes/
+            lab-phone-logs/
             e2e-*.log
             backend/storage/logs/*.log
           if-no-files-found: warn
